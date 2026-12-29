@@ -8,7 +8,7 @@ use std::fmt::Write;
 use std::process::Command;
 
 #[expect(clippy::disallowed_methods, reason = "the compiler's and the program's own messages")]
-fn text(bytes: &[u8]) -> String {
+pub(crate) fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n")
 }
 

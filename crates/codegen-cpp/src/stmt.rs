@@ -37,6 +37,15 @@ impl Emitter<'_> {
             out.push(format!("exit_code={};", self.value(code)));
             if code.may_raise() && !self.try_test.is_empty() {
                 out.push(self.try_test.clone());
+            } else if let ExprKind::Convert { how, .. } = &code.kind
+                && how.may_raise()
+            {
+                // In the edition `next` a code that a `LONG` does not hold raises error 6, and the program must not
+                // end before it is serviced.
+                out.push(format!(
+                    "if(qbevent){{evnt({});}}",
+                    self.evnt_args(file, line, include_line)
+                ));
             }
         }
     }

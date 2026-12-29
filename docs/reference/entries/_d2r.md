@@ -32,9 +32,10 @@ A floating-point number.
 pi.
 <!-- src: language/builtin-functions "Hyperbolic and gradian functions"; verification\v22_f_functions; tests\reference\examples\_d2r_1 -->
 
-In a `CONST`, `_D2G(90)` gives 99.99999999900001, the value of QB64pe's constant evaluator, where a statement gives
-100.
-<!-- src: language/builtin-functions "Hyperbolic and gradian functions"; verification\v58_f05_d2g_const -->
+In a `CONST`, `_D2G(90)` gives 99.99999999900001, the value of QB64pe's constant evaluator, where a statement
+gives 100. `_R2G` and `_G2R` have each other's factor there. In [the edition `next`](../chapters/editions.md) a `CONST` gives
+what a statement gives.
+<!-- src: language/builtin-functions "Hyperbolic and gradian functions"; verification\v58_f05_d2g_const; crates\driver\tests\it\numbers\functions.bas -->
 
 ## Errors
 

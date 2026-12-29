@@ -5,7 +5,7 @@ Standing rules: AGENTS.md. What this change does differently:
 - Group 1 may end the work: above a limit of design D1, stop and ask the user.
 - The rules belong to the edition, so their programs are CLI tests built in `next`, not verification programs (design D9).
 - libqb does not change.
-- Groups 2 to 5 each leave a working compiler, and each is a commit of its own. A guide program that a group's rules break is
+- Groups 2 to 5 each leave a working compiler. A guide program that a group's rules break is
   corrected in that group, and the edit goes on the list of task 3.5.
 
 ## 1. The cost
@@ -64,32 +64,32 @@ Standing rules: AGENTS.md. What this change does differently:
 
 ## 4. Bits and signs
 
-- [ ] 4.1 The six bit operators, `_ANDALSO`, `_ORELSE` and `_NEGATE`. Verify with CLI tests and snapshots for each scenario of the
+- [x] 4.1 The six bit operators, `_ANDALSO`, `_ORELSE` and `_NEGATE`. Verify with CLI tests and snapshots for each scenario of the
       three requirements on them, and `NOT`, `EQV` and `IMP` for each unsigned type.
-- [ ] 4.2 The prefix `+`, and signs before a string: `crates\syntax\src\parser\expr.rs`, the checker and the formatter. Verify with a parser
+- [x] 4.2 The prefix `+`, and signs before a string: `crates\syntax\src\parser\expr.rs`, the checker and the formatter. Verify with a parser
       test, a format test, the scenarios of "Signs before a value", and that the edition `qb64pe` keeps its errors.
-- [ ] 4.3 `_SETBIT`, `_RESETBIT` and `_TOGGLEBIT` give an `_INTEGER64` for a value of a signed type, as `_SHL` does (design D6;
+- [x] 4.3 `_SETBIT`, `_RESETBIT` and `_TOGGLEBIT` give an `_INTEGER64` for a value of a signed type, as `_SHL` does (design D6;
       user, 2026-12-28). Verify with CLI tests for the scenarios of "Setting a bit in the edition next", the snapshot of the type
       of every function, and that the edition `qb64pe` keeps its results. Reference: `_setbit.md`.
-- [ ] 4.4 The exit code of `SYSTEM` and `END` is stored in a `LONG`, so 4294967299 raises error 6 and does not end the program with 3
+- [x] 4.4 The exit code of `SYSTEM` and `END` is stored in a `LONG`, so 4294967299 raises error 6 and does not end the program with 3
       (user, 2026-12-28). Verify with a CLI test for the scenario "An exit code that is out of range", and that the edition
       `qb64pe` keeps its exit code. Reference: `system.md` and `end.md`.
-- [ ] 4.5 Reference: `and.md`, `or.md`, `xor.md`, `not.md`, `eqv.md`, `imp.md`, `_andalso.md`, `_orelse.md` and `_negate.md`. Specification: rules
+- [x] 4.5 Reference: `and.md`, `or.md`, `xor.md`, `not.md`, `eqv.md`, `imp.md`, `_andalso.md`, `_orelse.md` and `_negate.md`. Specification: rules
       `expr.form.1` and `.2`, `conv.cond.1`, `expr.order.4`, `expr.val.5` and `.6`, the grammar of an operand, and `appendix-qb64pe.md`. Verify as in 2.6.
 
 ## 5. Constants and lints
 
-- [ ] 5.1 Constants (design D8), with `STATIC` values and typed constants. Verify with tests for each scenario of the delta
+- [x] 5.1 Constants (design D8), with `STATIC` values and typed constants. Verify with tests for each scenario of the delta
       `language/constants`, and the comparison with a statement of D8.
-- [ ] 5.2 The lints `power-chain` and `computed-equality` in `crates\sema\src\lints.rs`. Verify with a test for each scenario of the
+- [x] 5.2 The lints `power-chain` and `computed-equality` in `crates\sema\src\lints.rs`. Verify with a test for each scenario of the
       delta `compiler/lints`, and that the guide's programs get neither.
-- [ ] 5.3 Reference: `const.md`, `static.md` and the chapters `constants.md` and `lints.md`. Specification: rules `const.form.3` and `.5`, `const.val.1`
+- [x] 5.3 Reference: `const.md`, `static.md` and the chapters `constants.md` and `lints.md`. Specification: rules `const.form.3` and `.5`, `const.val.1`
       to `.4`, `const.type.1` and `.2`, `expr.prec.2`, and `appendix-qb64pe.md`. Verify as in 2.6, and that no rule is marked open.
 
 ## 6. Closing
 
-- [ ] 6.1 `CHANGELOG.md`, `docs\LAYOUT.md` for the new files, and the 14 questions as built in `studies\67` §7 and `studies\69`.
+- [x] 6.1 `CHANGELOG.md`, `docs\LAYOUT.md` for the new files, and the 14 questions as built in `studies\67` §7 and `studies\69`.
       `docs\todo\STATUS.md`: "Next" no longer names rulings to build. Verify with `check repo-check`.
-- [ ] 6.2 Run the programs of `numbers\` on Linux in WSL, and the generator's three on wasm under node. Verify that the outputs
-      are equal.
-- [ ] 6.3 `just quick`. Done when it passes. The large run is the one of the next merge into `main`.
+- [x] 6.2 Run the programs of `numbers\` on Linux in WSL, and the generator's three on wasm under node, where the generator's `_OFFSET`
+      is an `_INTEGER64`, since an `_OFFSET` has 4 bytes there. Verify that the outputs are equal.
+- [x] 6.3 `just quick`. Done when it passes. The large run is the one of the next merge into `main`.

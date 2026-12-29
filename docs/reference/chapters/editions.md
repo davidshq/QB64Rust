@@ -82,6 +82,9 @@ Each of these is a compile error in `next`, in every file of the program, and no
 | A written number that does not fit, as `i = 70000` with an INTEGER | A wider or an unsigned type |
 | A 32-bit color in a LONG, `c = _RGB32(255, 0, 0)` | `DIM c AS _UNSIGNED LONG` |
 | A value that may be a fraction for a whole number, `n = a / b` with `n` a LONG | `n = a \ b`, `n = CLNG(a / b)`, or a DOUBLE |
+| A value that may be a fraction for `AND`, `OR`, `XOR`, `EQV`, `IMP` or `NOT`: `IF d OR ready` | `IF d <> 0 OR ready` |
+| A sign before a string, `"a" + - -"b"` | `"a" + "b"` |
+| A constant or a first value of `STATIC` that its type does not hold, `CONST n% = 2.5` | `CONST n% = _ROUND(2.5)`, or another type |
 | [`$IF`](../entries/meta-if.md) with parentheses, or with a name that no `$LET` sets above it | `$IF DEBUG = DEFINED THEN`, or `$LET DEBUG = 0` above it |
 <!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
 
@@ -97,6 +100,7 @@ QB64pe refuses each of these, and `next` accepts it:
 |---|---|
 | A parameter whose `TYPE` stands below its SUB or FUNCTION | `next` itself |
 | `_ANDALSO`, `_ORELSE` and `_NEGATE` in a [`CONST`](../entries/const.md) | `next` itself |
+| `PRINT +5`, a `+` before any number | `next` itself |
 | [`BYREF REDIM a() AS LONG`](../entries/byref.md), a parameter that may resize the caller's array | `next` itself |
 | `CONST total AS LONG = 3`, a constant with a type | `DIMINIT` |
 | [`STATIC`](../entries/static.md) `calls AS LONG = 10`, a first value stored when the program starts | `DIMINIT` |
@@ -242,6 +246,8 @@ number that does not fit raises error 6 where it lost its high bits before: use 
 are wanted. A 32-bit color needs an `_UNSIGNED LONG`. `&HFFFF` is 65535. `s = 2.1` stays true for a SINGLE set to 2.1, but a
 SINGLE beside a DOUBLE now compares and computes in DOUBLE. A value that may be a fraction needs `\`, `CLNG`, `INT` or `FIX`
 to become a whole number. `/` by 0 raises error 11, an infinite result error 6, and a `FOR` no longer rounds its limit.
+`AND`, `OR` and `NOT` need `d <> 0` for a fraction, and `_SHL(1, k)` for `2 ^ k`. A `CONST` groups `^` from the left:
+`CONST c = 2 ^ 3 ^ 2` was 512 and is 64.
 <!-- src: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\written.bas; tests\frontend\next_numbers_errors.bas -->
 
 An unused label became an error in `next` after release 0.8.0, and it breaks programs that have one. Take the

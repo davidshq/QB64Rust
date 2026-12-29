@@ -145,6 +145,26 @@ true after `s = 2.1`. It is a `_FLOAT` beside a `_FLOAT`, and a DOUBLE everywher
 beside one. A suffix or the exponent letter `D` or `F` gives the number a type of its own; `E` does not.
 <!-- src: crates\driver\tests\it\numbers\written.bas -->
 
+**The bit operators work on whole numbers.** `AND`, `OR`, `XOR`, `EQV`, `IMP` and `NOT` with a value that may be a fraction are
+compile errors: "compare it, as in `d <> 0`, or write `CLNG(…)`, `INT(…)` or `FIX(…)`". For `flags AND 2 ^ k` the message names
+`_SHL(1, k)`. Two unsigned operands give the wider one's type, and `NOT` of an unsigned number changes only that number's bits:
+`NOT b` is 254 for an `_UNSIGNED _BYTE` of 1. With an `_UNSIGNED _INTEGER64` operand the result is one too, and any other result is an
+`_INTEGER64`.
+<!-- src: crates\driver\tests\it\numbers\bits.bas; tests\frontend\next_bits_errors.bas -->
+
+**A fraction is true when it is not 0.** `_ANDALSO`, `_ORELSE` and `_NEGATE` take an operand as `IF` does: `.4 _ANDALSO 1` is -1.
+<!-- src: crates\driver\tests\it\numbers\bits.bas -->
+
+**A `+` may stand before a number**, and changes nothing: `PRINT +5; 5 * +3`. A `+` or `-` before a string is a compile error,
+also after another operator, as in `"a" + - -"b"`.
+<!-- src: crates\driver\tests\it\numbers\bits.bas; tests\frontend\next_bits_errors.bas -->
+
+**A `CONST` computes as a statement does** ([Constants in the edition next](constants.md#constants-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\constants.bas -->
+
+Two [lints](lints.md) warn of numbers in `next` only: `power-chain` for `2 ^ 3 ^ 2`, and `computed-equality` for `x + y = .3`.
+<!-- src: tests\frontend\lints_next_warnings_next.bas -->
+
 **`&H`, `&O` and `&B` write the number their digits say.** `&HFFFF` is 65535, never -1, also in a
 `CONST`, as an enum member's value and in `STRING * n`.
 <!-- src: crates\driver\tests\it\numbers\written.bas -->
@@ -164,4 +184,4 @@ These are compile errors:
 A check is made only where the types do not already say that the result fits. `a(i + 1)` needs none. A loop that does little
 but add up a total takes about four times as long in a default build, and 1.1 times with `-O2`; other loops take up to 1.8
 times as long in a default build.
-<!-- src: tests\frontend\next_numbers_cpp.bas; docs\studies\69-numbers-in-next.md -->
+<!-- src: tests\frontend\next_numbers_cpp.bas; docs\studies\archive\69-numbers-in-next.md -->

@@ -14,6 +14,7 @@ mod byref;
 mod collections;
 mod compound;
 mod constants;
+mod constants_next;
 mod decl;
 mod embed;
 mod enums;
@@ -226,6 +227,7 @@ fn check_once(
         color_consts: HashSet::new(),
         plain_consts: HashSet::new(),
         marks: HashMap::new(),
+        in_next_const: false,
         color_set: None,
         first_color: None,
         redim_locals,
@@ -1029,6 +1031,8 @@ struct Checker<'a> {
     /// In the edition `next`, what is known of the literal nodes at these places from how they are written: written
     /// numbers, with the parentheses and signs around them, and colors.
     marks: HashMap<Span, numbers::Mark>,
+    /// The expression being checked is a constant's value in the edition `next` ([`Self::next_constant`]).
+    in_next_const: bool,
     color_set: Option<u8>,
     first_color: Option<u32>,
 }
@@ -2116,7 +2120,7 @@ impl Checker<'_> {
                     return Err(self.error(e.span, format!("the exit code of `{word}` must be a number")));
                 }
                 Some(if self.next_numbers(e.span) {
-                    self.next_whole(e, numbers::Taker::Slot)
+                    self.next_store(e, Ty::I32, None)
                 } else if e.ty.is_float() {
                     expr::conv(e, Ty::I32, crate::ConvKind::RoundEven)
                 } else {

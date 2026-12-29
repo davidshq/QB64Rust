@@ -82,11 +82,5 @@ Appendix C: each rule that leaves something to the platform or to the implementa
 ## Open rules
 
 <!-- begin generated: open -->
-- `const.form.5` (open: Q1), in [08-constant-expressions.md](08-constant-expressions.md)
-- `expr.form.1` (open: Q1), in [07-expressions.md](07-expressions.md)
-- `expr.form.2` (open: Q2), in [07-expressions.md](07-expressions.md)
-- `const.val.1` (open: Q9), in [08-constant-expressions.md](08-constant-expressions.md)
-- `const.val.2` (open: Q9), in [08-constant-expressions.md](08-constant-expressions.md)
-- `expr.prec.2` (open: Q9), in [07-expressions.md](07-expressions.md)
-- `conv.cond.1` (open: Q18), in [06-conversions.md](06-conversions.md)
+No rule is open.
 <!-- end generated -->

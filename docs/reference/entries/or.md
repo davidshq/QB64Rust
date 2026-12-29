@@ -28,6 +28,13 @@ INTEGER and LONG operands are worked in 32 bits, and an `_INTEGER64` operand mak
 operand is first rounded half to even: `2.5 OR 0` is 2.
 <!-- src: language/numeric-semantics "Logical operators"; verification\v17_g_ops -->
 
+In the edition `next`, an operand that may be a fraction is a compile error. `IF d OR ready THEN` says to compare, as in
+`d <> 0`. The result has the wider type of two unsigned operands, and a
+written number that this type holds counts as one of it. It is an `_UNSIGNED _INTEGER64` when either operand is one, and
+otherwise an `_INTEGER64`
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\bits.bas; tests\frontend\next_bits_errors.bas -->
+
 Both operands are always evaluated, also when the left one is not 0. `_ORELSE` skips the right operand instead.
 <!-- src: language/numeric-semantics "Logical operators"; verification\qb45\q45_and_short_circuit -->
 

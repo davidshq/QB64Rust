@@ -298,9 +298,9 @@ fn a_refused_const_gives_no_second_error() {
     assert_eq!(
         errors,
         [
-            "p.bas:1:15: error: cannot mix strings and numbers",
+            "p.bas:1:11: error: cannot mix strings and numbers",
             "p.bas:6:5: error: variable `nothere` (SINGLE) is not declared (`OPTION _EXPLICIT`)",
-            "p.bas:10:17: error: cannot mix strings and numbers",
+            "p.bas:10:15: error: cannot mix strings and numbers",
         ],
         "{out}"
     );
@@ -562,10 +562,10 @@ fn next_allows_more_forms() {
     let errors = [
         "4:10: error: `a&` has a type suffix, so it takes no `AS`",
         "5:9: error: a constant of an enum takes its type from the member: leave out `AS`",
-        "6:22: error: the value does not fit the `INTEGER` constant",
+        "6:22: error: `40000` does not fit an `INTEGER`, which holds -32768 to 32767; `AS _UNSIGNED INTEGER` holds it (the edition `next`)",
         "7:9: error: a constant of an enum takes no `AS`: `CONST name = Hue.Red`",
         "11:25: error: `v` is a variable, not a constant",
-        "12:28: error: the value does not fit the `INTEGER` variable",
+        "12:28: error: `40000` does not fit an `INTEGER`, which holds -32768 to 32767; `AS _UNSIGNED INTEGER` holds it (the edition `next`)",
         "13:26: error: the array `s3` cannot be given a value in its `STATIC`: assign its elements below",
         "14:23: error: a `STATIC` variable of the type `PT` takes no value: assign it in the procedure",
         "15:24: error: the first value of a `STATIC` enum variable is one of its members",

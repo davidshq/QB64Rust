@@ -213,10 +213,10 @@ Expression     = Operand Tail .
 Tail           = { Operation } .
 Operation      = BinaryOperator Operand | "^" PowerOperand .
 Operand        = { PrefixOperator } Primary .
-PowerOperand   = [ ( "-" { "+" } | "NOT" ) { PrefixOperator } ] Primary .
-PrefixOperator = "-" { "+" } | "NOT" | "_NEGATE" .
+PowerOperand   = [ ( "+" | "-" | "NOT" ) { PrefixOperator } ] Primary .
+PrefixOperator = "+" | "-" | "NOT" | "_NEGATE" .
 BinaryOperator = "=" | OtherOperator .
-OtherOperator  = ( "+" | "-" ) { "+" } | "*" | "/" | "\" | "MOD" | "<>" | "<" | ">" | "<=" | ">="
+OtherOperator  = "+" | "-" | "*" | "/" | "\" | "MOD" | "<>" | "<" | ">" | "<=" | ">="
                | "AND" | "OR" | "XOR" | "EQV" | "IMP" | "_ANDALSO" | "_ORELSE" .
 ```
 
@@ -244,7 +244,7 @@ InterpolatedString = interp_start { interp_text | "{" Expression "}" } interp_en
 An expression with no comparison and no logical operator outside parentheses:
 
 ```ebnf
-Sum = Operand { ( ( "+" | "-" ) { "+" } | "*" | "/" | "\" | "MOD" ) Operand | "^" PowerOperand } .
+Sum = Operand { ( "+" | "-" | "*" | "/" | "\" | "MOD" ) Operand | "^" PowerOperand } .
 ```
 
 In some statements a word at the start of an expression has another meaning: `USING` in a `PRINT`; `ERROR`,
@@ -262,7 +262,7 @@ end_name        = <a value_name other than IF, SELECT, SUB, FUNCTION, DEF, TYPE 
 
 ## 8. Constant expressions
 
-A constant's expression may have a `+` before an operand, and the operator `ROOT`.
+A constant's expression may have the operator `ROOT`.
 
 ```ebnf
 ConstExpression = ConstOperand { ( BinaryOperator | "^" | "ROOT" ) ConstOperand } .

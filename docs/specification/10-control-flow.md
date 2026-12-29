@@ -345,9 +345,10 @@ FlowStatement = IfBlock | LineIf | ForBlock | DoBlock | WhileBlock | SelectBlock
   key to continue" and waits for a key; at `SYSTEM` and `STOP` it does not.
   <!-- src: language/control-flow "END and SYSTEM with an exit code"; language/control-flow "STOP" -->
   <!-- test: tests\corpus\slice\s110_system_code; tests\corpus\slice\s111_end_code; tests\frontend\stop_ok -->
-- `flow.end.2` `END n` and `SYSTEM n` give the system `n` as the program's exit code. Without `n` it is 0.
-  <!-- src: language/control-flow "END and SYSTEM with an exit code" -->
-  <!-- test: tests\corpus\slice\s110_system_code; tests\corpus\slice\s111_end_code -->
+- `flow.end.2` `END n` and `SYSTEM n` give the system `n` as the program's exit code. Without `n` it is 0. `n` is converted to
+  a `LONG` by the rules of section 6.2, so 4294967299 raises error 6 and does not end the program.
+  <!-- src: language/control-flow "END and SYSTEM with an exit code"; crates\sema\src\check\mod.rs -->
+  <!-- test: tests\corpus\slice\s110_system_code; tests\corpus\slice\s111_end_code; crates\driver\tests\it\numbers\bits.bas -->
 - `flow.end.3` `RUN` starts the program again, with every variable at its first value, and `RUN label` starts it at a
   label of the main module. Both are errors in a procedure. `RUN file$` ends the program and starts another.
   <!-- src: language/control-flow "RUN"; language/control-flow "Fix run-in-procedure"; language/control-flow "RUN of a file" -->

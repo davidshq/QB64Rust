@@ -27,6 +27,12 @@ INTEGER and LONG operands are worked in 32 bits: `NOT i` with `i% = -32768` is 3
 worked in 64 bits. A floating-point operand is first rounded half to even: `NOT 1.5` is -3.
 <!-- src: language/numeric-semantics "Logical operators"; verification\v17_g_ops -->
 
+In the edition `next`, `NOT` of an unsigned number has that number's type and changes only its bits: with `b` an
+`_UNSIGNED _BYTE` of 1, `NOT b` is 254, and `flags AND NOT 2` takes one flag away. Of any other whole number it is an
+`_INTEGER64`. `NOT` of a value that may be a fraction is a compile error
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\bits.bas; tests\frontend\next_bits_errors.bas -->
+
 `NOT` takes everything up to the comparisons as its operand: `NOT 1 = 2` is `NOT (1 = 2)`, which is -1, and
 `NOT 0 + 5` is `NOT 5`, which is -6. It binds more tightly than `AND` and the other logical operators: `NOT 0 AND
 1` is `(NOT 0) AND 1`, which is 1.

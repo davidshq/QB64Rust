@@ -1,6 +1,6 @@
 # 69. How numbers work in the edition `next`
 
-**Status:** answered (user, 2026-12-18); active until the rules are built. Written by Claude. The user decided the five
+**Status:** answered (user, 2026-12-18) and built (OpenSpec change `next-numbers`). Written by Claude. The user decided the five
 rules of §4 and the one on colors (`DECISIONS.md` 2026-12-18).
 
 **Question:** how should numbers work in `next`, so that no answer is silently wrong, and a beginner need not know

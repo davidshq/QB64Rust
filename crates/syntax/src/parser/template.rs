@@ -261,7 +261,11 @@ impl Parser<'_, '_> {
     /// `None` when no expression starts there.
     pub(super) fn expr_extent(&self, mut n: usize) -> Option<usize> {
         loop {
-            while self.nth(n) == Some(Minus) || self.nth_is_word(n, "NOT") || self.nth_is_word(n, "_NEGATE") {
+            while self.nth(n) == Some(Minus)
+                || (self.nth(n) == Some(Plus) && self.pp.reads_next_forms())
+                || self.nth_is_word(n, "NOT")
+                || self.nth_is_word(n, "_NEGATE")
+            {
                 n += 1;
             }
             n = match self.nth(n)? {

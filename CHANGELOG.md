@@ -43,6 +43,26 @@ are released together under one version number.
 - **`FOR EACH n AS LONG IN items` declares its variable**, which is then known only in the loop, with `DIMINIT` on.
 - **Breaking in the edition `next`: after a `FOR EACH` over an enum, the variable holds what the body left in it**, as after one
   over a list. It held the last member again.
+- **Breaking in the edition `next`: whole numbers compute in 64 bits, and none is silently wrong.** `days * 24 * 60 * 60 * 1000`
+  is 2592000000 for 30 days. A result or a stored value that does not fit raises error 6, where it lost its high bits before;
+  `_CAST` still gives the low bits. Whole numbers compare by value, so -2 is less than an `_UNSIGNED LONG` of 1. A tight loop
+  of additions takes up to 4 times as long in a default build, a whole game about 2% longer.
+- **Breaking in the edition `next`: a fraction becomes a whole number only when the program says how.** `avg = sum / n` with
+  `avg` a `LONG` is a compile error that offers `\`, `CLNG`, `INT` and `FIX`. The same holds for an argument, an index, and the
+  operands of `\`, `MOD`, `AND`, `OR`, `XOR`, `EQV`, `IMP` and `NOT`: write `IF d <> 0 OR ready`, and `_SHL(1, k)` for `2 ^ k`.
+- **Breaking in the edition `next`: fractions compute in `DOUBLE`**, and two `SINGLE`s in `SINGLE`. A written number takes the
+  type beside it, so `s = 2.1` is true after `s = 2.1`. `/` by 0 raises error 11, and an infinite result error 6.
+- **Breaking in the edition `next`: `&HFFFF` is 65535**, not -1. A written number that does not fit its place, as `i = 70000`
+  with an `INTEGER`, is a compile error, and so is a 32-bit color in a `LONG`: declare it `AS _UNSIGNED LONG`.
+- **Breaking in the edition `next`: a `FOR` does not round.** `FOR i = 1 TO 7 / 2` stops at 3, a step that may be a fraction is a
+  compile error for a whole-number counter, and a step of 0 raises error 5.
+- **Breaking in the edition `next`: a `CONST` computes as a statement does.** `CONST c = 2 ^ 3 ^ 2` is 64; it was 512.
+  `CONST n% = 2.5` and `CONST b%% = 200` are compile errors, and so are such first values of a `STATIC`.
+- **In the edition `next`, `PRINT +5` is allowed**, and a `+` or `-` before a string is an error.
+- **Breaking in the edition `next`: an exit code that a `LONG` does not hold raises error 6.** `SYSTEM 4294967299` ended the
+  program with 3.
+- **Two new lints for the edition `next`:** `power-chain` asks for parentheses in `2 ^ 3 ^ 2`, and `computed-equality` warns of
+  `=` and `<>` on a computed fraction, such as `x + y = .3`.
 
 ## 0.11.0
 

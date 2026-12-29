@@ -3,9 +3,10 @@
 //! given explicitly, the other settings as the test says). The oracle (`crates\driver\tests\it\format_oracle.rs`) holds
 //! the rules to whole programs.
 
+use qb64rust_base::edition::Edition;
 use qb64rust_base::layout::{KeywordStyle, Settings};
-use qb64rust_base::{FileId, SourceMap};
-use qb64rust_syntax::{LoadError, Loader, parse_settled};
+use qb64rust_base::{FileId, Platform, SourceMap};
+use qb64rust_syntax::{LoadError, Loader, parse_settled, parse_settled_strict};
 
 /// Included files by name, for the test of names declared in an include.
 struct Files(Vec<(&'static str, &'static str)>);
@@ -35,6 +36,25 @@ fn format_with(src: &str, settings: &Settings, files: Vec<(&'static str, &'stati
     let out = qb64rust_format::format_file(&map, &parsed, &program, file, settings, true);
     let text: String = out.iter().map(|&b| char::from(b)).collect();
     text.replace("\r\n", "\n")
+}
+
+/// A `+` before an operand, which only the edition `next` has, is glued to it as a `-` is. One after another sign goes,
+/// as in the edition `qb64pe`.
+#[test]
+fn prefix_plus_of_next() {
+    let mut map = SourceMap::new();
+    let src = "DIM n AS LONG\r\nn=+5\r\nPRINT + n;5*+ 3;5-+3;5 + + 3;+(n+1)\r\n";
+    let file = map.add("p.bas", src.as_bytes().to_vec());
+    let strict = Edition::Next.defaults().strict();
+    let parsed = parse_settled_strict(Platform::Windows, strict, &mut map, file, &mut Files(Vec::new()));
+    let (program, diags) = qb64rust_sema::check(&map, &parsed);
+    assert!(!diags.has_errors() && !parsed.diagnostics().has_errors());
+    let out = qb64rust_format::format_file(&map, &parsed, &program, file, &Settings::default(), true);
+    let text: String = out.iter().map(|&b| char::from(b)).collect();
+    assert_eq!(
+        text,
+        "Dim n As Long\r\nn = +5\r\nPrint +n; 5 * +3; 5 - 3; 5 + 3; +(n + 1)\r\n"
+    );
 }
 
 /// The file `name` holding `src` (LF line ends) formatted as an incomplete program (spec `compiler/format`, "Names

@@ -594,6 +594,8 @@ stop a build and never change the program.
 | `chr-above-127` | `CHR$` of a number from 128 to 255 in a program whose strings are UTF-8. Such a byte is no character by itself there; `Text.Char$` gives the character code page 437 has at that byte. Given in included files too | ``` `CHR$(196)` is one byte, which is no character by itself in a UTF-8 string: … ``` |
 | `hides-standard-module` | An `IMPORT Text` that finds a file `text.bas` of your own, so the standard module `Text` is not used. Write `IMPORT Text FROM "text.bas"` to say the file is meant | ``` `Text` is the file `text.bas`, so the standard module `Text` is not used: … ``` |
 | `gosub-no-return` | A `GOSUB` routine in a SUB or FUNCTION that can leave the procedure without `RETURN`: by `EXIT SUB`, by `END SUB`, or by a `GOTO` that leads to one. The program has one stack of `GOSUB`s, so the caller's next `RETURN` can then stop the program. QuickBASIC 4.5 and PDS 7.1 dropped the entry, so old programs have this. Let the routine set a flag and `RETURN`, and make the jump after the `GOSUB`. Given in included files too | ``the GOSUB routine `crsr` can reach the END SUB on line 27, by the GOTO on line 23, without a RETURN: …`` |
+| `power-chain` | Two or more `^` in a row without parentheses, in the edition `next`. BASIC computes them from the left, Python and mathematics from the right. Given in included files too | ``BASIC computes a chain of `^` from the left, unlike Python and mathematics: write `(2 ^ 3) ^ 2` to say so, or `2 ^ (3 ^ 2)` `` |
+| `computed-equality` | `=` or `<>` on a fraction that the program computes, in the edition `next`: with .1 and .2 in two `DOUBLE`s, `x + y = .3` is false. Given in included files too | ``a computed fraction is seldom exactly equal to another number: … write `ABS((x + y) - .3) < .000001` `` |
 
 Some cases are left out on purpose:
 - `used-once`: a `FOR` counter, and a variable that `INPUT`, `LINE INPUT` or `READ` reads into, such as
@@ -616,6 +618,8 @@ Some cases are left out on purpose:
 - `gosub-no-return`: a routine of the main module, and a path that ends the program. The compiler does not know
   which way a condition goes. So lines that run both in line and by `GOSUB`, and end in `IF called THEN RETURN`,
   are still reported.
+- `computed-equality`: a comparison with a whole number written out, such as `x - y = 0`, and one of a variable with a number,
+  such as `s = 2.1`.
 
 `used-once`, `unused-procedure`, `unused-label`, `hides-shared` and `unreachable` are given only for the file you
 compile, not for the files it includes with `$INCLUDE` or the modules it imports. A library file usually has

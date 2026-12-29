@@ -27,6 +27,13 @@ INTEGER and LONG operands are worked in 32 bits, and an `_INTEGER64` operand mak
 operand is first rounded half to even: `1.5 IMP 0` is -3.
 <!-- src: language/numeric-semantics "Logical operators"; verification\v17_g_imp_eqv -->
 
+In the edition `next`, an operand that may be a fraction is a compile error. The result has the wider type of two unsigned operands, and a
+written number that this type holds counts as one of it. It is an `_UNSIGNED _INTEGER64` when either operand is one, and
+otherwise an `_INTEGER64`
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+Only the bits of that type are turned over: `b IMP 3` with `b` an `_UNSIGNED _BYTE` of 5 is 251.
+<!-- src: crates\driver\tests\it\numbers\bits.bas; tests\frontend\next_bits_errors.bas -->
+
 `IMP` binds less tightly than every other bit-by-bit operator, and more tightly than `_ANDALSO` and `_ORELSE`:
 `1 OR 2 IMP 0` is `(1 OR 2) IMP 0`, which is -4.
 <!-- src: verification\v17_g_imp_eqv; read: crates\syntax\src\parser\expr.rs:12-62 -->

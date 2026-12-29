@@ -1,8 +1,9 @@
 //! Parse snapshots for each statement form of the slice, precedence, and recovery (task 3.2).
 
-use qb64rust_base::SourceMap;
+use qb64rust_base::edition::Edition;
+use qb64rust_base::{Platform, SourceMap};
 use qb64rust_syntax::tree::print;
-use qb64rust_syntax::{NoLoader, ParsedProgram, dump_tree, parse_settled};
+use qb64rust_syntax::{NoLoader, ParsedProgram, dump_tree, parse_settled, parse_settled_strict};
 
 fn parse_one(src: &[u8]) -> ParsedProgram {
     let mut map = SourceMap::new();
@@ -126,6 +127,27 @@ fn precedence() {
     insta::assert_snapshot!(tree(
         "x = -2 ^ 2 + 2 ^ -3 * 4 - a MOD b \\ c * d\ny = NOT a = b AND c OR d\n"
     ));
+}
+
+/// Only the edition `next` has a `+` before an operand (OpenSpec change `next-numbers`).
+#[test]
+fn prefix_plus() {
+    let errors = |edition: Edition, src: &str| {
+        let mut map = SourceMap::new();
+        let file = map.add("t.bas", src.as_bytes().to_vec());
+        let strict = edition.defaults().strict();
+        let p = parse_settled_strict(Platform::Windows, strict, &mut map, file, &mut NoLoader);
+        assert_eq!(print(&p.main().green, src.as_bytes()), src.as_bytes(), "round trip");
+        p.main().diagnostics.list().len()
+    };
+    for src in ["PRINT +5\n", "x = +n\n", "x = 2 * +n\n", "PRINT 2 ^ +2; +(2 + 3); +d\n"] {
+        assert_eq!(errors(Edition::Next, src), 0, "{src}");
+        assert_ne!(errors(Edition::Qb64pe, src), 0, "{src}");
+    }
+    // A `+` after another sign is read in both.
+    for edition in [Edition::Next, Edition::Qb64pe] {
+        assert_eq!(errors(edition, "PRINT -+3; 5 - +3\n"), 0);
+    }
 }
 
 #[test]

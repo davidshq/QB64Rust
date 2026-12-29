@@ -43,10 +43,10 @@ i = 70000           ' an error when the program is compiled
 
 - `conv.num.1` A value of a floating-point type is an error where an integer is needed, whatever it is when the program runs. That
   is a place of `conv.where.1` or `conv.where.2` with an integer type, an argument of a built-in that takes an integer, an
-  operand of `\` and `MOD`, and the number of `ON … GOTO`. A number written in the program, or a constant, that is whole is
+  operand of `\`, `MOD`, `AND`, `OR`, `XOR`, `EQV`, `IMP` and `NOT`, the number of `ON … GOTO` and an exit code. A number written in the program, or a constant, that is whole is
   allowed. `READ` and `INPUT` round the number they read to the nearest whole one, and a half to the even one.
   <!-- src: crates\sema\src\check\numbers.rs -->
-  <!-- test: tests\frontend\next_fractions_errors; tests\frontend\next_numbers_errors -->
+  <!-- test: tests\frontend\next_fractions_errors; tests\frontend\next_numbers_errors; tests\frontend\next_bits_errors -->
 - `conv.num.3` A whole number that the integer type does not hold raises error 6, and nothing is stored.
   `_CAST` gives the lowest bits, as many as the type has, and raises no error.
   <!-- src: crates\sema\src\check\numbers.rs -->
@@ -78,13 +78,13 @@ A condition is the expression after `IF`, `ELSEIF`, `WHILE` and `UNTIL`.
 
 ```qb64
 IF .4 THEN PRINT "true"         ' true
-IF .4 OR 0 THEN PRINT "true"    ' nothing: OR rounds .4 to 0
+IF .4 _ORELSE 0 THEN PRINT "true"  ' true
+IF .4 OR 0 THEN PRINT "true"    ' an error: OR works on bits
 ```
 
 ### Semantics
 
-- `conv.cond.1` (open: Q18) A condition is a number. It is true when it is not 0, and is not rounded first: .4 is true.
-  <!-- open: Q18 -->
+- `conv.cond.1` A condition is a number. It is true when it is not 0, and is not rounded first: .4 is true.
   <!-- src: language/control-flow "IF" -->
   <!-- test: tests\corpus\slice\s13_if; tests\frontend\blocks_typed_if -->
 - `conv.cond.2` A condition of any other type is an error: a string, an enum, a record, a list.

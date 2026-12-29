@@ -145,6 +145,12 @@ Studies whose questions are all answered and whose outcomes are built or are `SO
 |---|---|---|
 | `72-own-ide.md` | An IDE of our own (2026-12-20): what FBIde and VisualFBEditor teach, what we have that an IDE would use, what any IDE needs, seven ways to build one, what beginner friendly means, the panel's view, the gpui prototype's four answers and the user's six answers | `DECISIONS.md` 2026-12-21: an IDE of our own on gpui, in the repo `..\qb64rust-ide`, Windows first. What the IDE is and the order it is built in: `..\qb64rust-ide\docs\studies\01-the-ide.md`. What this repo supplies for it: `studies\73` |
 
+## Archived 2026-12-28
+
+| File | Content | Where its outcome lives |
+|---|---|---|
+| `69-numbers-in-next.md` | How numbers work in `next` (2026-12-18): today's wrong answers, what other languages do, the five rules, what their checks cost in speed, and the panel's view | Built as the OpenSpec change `next-numbers`: the reference's chapter `numeric-semantics.md`, "Numbers in the edition next", chapters 4 and 6 to 8 of `docs\specification\`, and `DECISIONS.md` 2026-12-18 and 2026-12-28. What was left out, a type for colors, is in `someday\language.md` |
+
 ## Closed records
 
 | File | Content (`study\00`'s document map until 2026-10-18) |

@@ -16,10 +16,10 @@ Expression     = Operand Tail .
 Tail           = { Operation } .
 Operation      = BinaryOperator Operand | "^" PowerOperand .
 Operand        = { PrefixOperator } Primary .
-PowerOperand   = [ ( "-" { "+" } | "NOT" ) { PrefixOperator } ] Primary .
-PrefixOperator = "-" { "+" } | "NOT" | "_NEGATE" .
+PowerOperand   = [ ( "+" | "-" | "NOT" ) { PrefixOperator } ] Primary .
+PrefixOperator = "+" | "-" | "NOT" | "_NEGATE" .
 BinaryOperator = "=" | OtherOperator .
-OtherOperator  = ( "+" | "-" ) { "+" } | "*" | "/" | "\" | "MOD" | "<>" | "<" | ">" | "<=" | ">="
+OtherOperator  = "+" | "-" | "*" | "/" | "\" | "MOD" | "<>" | "<" | ">" | "<=" | ">="
                | "AND" | "OR" | "XOR" | "EQV" | "IMP" | "_ANDALSO" | "_ORELSE" .
 Primary            = ( string | ValueStart | value_name [ Arguments ] ) Postfix .
 ValueStart         = ListLiteral | "(" Expression ")" | OtherStart .
@@ -45,22 +45,20 @@ InterpolatedString = interp_start { interp_text | "{" Expression "}" } interp_en
 ```qb64
 PRINT 5 + +3        ' 8
 PRINT 5 * - -3      ' 15
-PRINT +5            ' an error: no + starts an operand
+PRINT 5 * +3        ' 15
+PRINT -"a"          ' an error: a sign stands before a number
 PRINT 2 ^ _NEGATE 1 ' an error: _NEGATE may not follow ^
 ```
 
 ### Semantics
 
-- `expr.form.1` (open: Q1) A `+` before an operand stands only after another `+` or `-`, and then has no effect: `5 + +3` is 8
-  and `5 - +3` is 2. `PRINT +5` and `5 * +3` are errors.
-  <!-- open: Q1 -->
-  <!-- src: crates\syntax\src\parser\expr.rs -->
-  <!-- test: crates\syntax\tests\it\grammar.rs -->
-- `expr.form.2` (open: Q2) Two `-` directly after a binary operator have no effect, whatever the operand's type: `5 * - -3` is
-  15, and `"a" + - -"b"` is `"ab"`, though `-"b"` alone is an error.
-  <!-- open: Q2 -->
-  <!-- src: crates\syntax\src\parser\expr.rs; crates\sema\src\check\ops.rs -->
-  <!-- test: none -->
+- `expr.form.1` A prefix `+` has no effect: `+5` is 5, and its type is the operand's.
+  <!-- src: crates\syntax\src\parser\expr.rs; crates\sema\src\check\expr.rs -->
+  <!-- test: crates\driver\tests\it\numbers\bits.bas; crates\syntax\tests\it\parser.rs -->
+- `expr.form.2` A prefix `+` or `-` before a string is an error, also after another operator: `"a" + - -"b"`. Before a number,
+  two `-` directly after a binary operator have no effect: `5 * - -3` is 15.
+  <!-- src: crates\sema\src\check\expr.rs -->
+  <!-- test: tests\frontend\next_bits_errors; crates\driver\tests\it\numbers\bits.bas -->
 
 ### Not fixed
 
@@ -87,7 +85,7 @@ PRINT NOT 1 = 2     ' -1: the same as NOT (1 = 2)
   | Level | Operators |
   |---|---|
   | 1 | `^` |
-  | 2 | prefix `-` |
+  | 2 | prefix `+` and `-` |
   | 3 | `*` `/` |
   | 4 | `\` |
   | 5 | `MOD` |
@@ -103,9 +101,8 @@ PRINT NOT 1 = 2     ' -1: the same as NOT (1 = 2)
   | 15 | `_ANDALSO` |
   | 16 | `_ORELSE` |
 
-- `expr.prec.2` (open: Q9) Binary operators of one level group from the left. `2 ^ 3 ^ 2` is `(2 ^ 3) ^ 2`, 64. `3 > 2 > 1` is
+- `expr.prec.2` Binary operators of one level group from the left. `2 ^ 3 ^ 2` is `(2 ^ 3) ^ 2`, 64. `3 > 2 > 1` is
   `(3 > 2) > 1`, 0.
-  <!-- open: Q9 -->
   <!-- src: language/numeric-semantics "Power"; language/numeric-semantics "Logical operators" -->
   <!-- test: tests\differential\ops\pow.bas; crates\syntax\tests\it\parser.rs -->
 - `expr.prec.3` A prefix operator's operand reaches as far right as operators of its own level or tighter go, also
@@ -113,8 +110,8 @@ PRINT NOT 1 = 2     ' -1: the same as NOT (1 = 2)
   `2 * NOT 1 + 3` is `2 * (NOT (1 + 3))`, -10.
   <!-- src: crates\syntax\src\parser\expr.rs -->
   <!-- test: crates\syntax\tests\it\parser.rs; verification\v57_e09_power_not.bas -->
-- `expr.prec.4` Exception: a `-` that is the right operand of `^` takes only what follows up to the next operator
-  other than `^`, and so does a `NOT` after that `-`. `2 ^ -3 * 4` is `(2 ^ (-3)) * 4`, .5. `2 ^ -NOT 1 + 3` is
+- `expr.prec.4` Exception: a `+` or `-` that is the right operand of `^` takes only what follows up to the next operator
+  other than `^`, and so does a `NOT` after that sign. `2 ^ -3 * 4` is `(2 ^ (-3)) * 4`, .5. `2 ^ -NOT 1 + 3` is
   `(2 ^ (-(NOT 1))) + 3`, 7.
   <!-- src: crates\syntax\src\parser\expr.rs -->
   <!-- test: verification\v24_j_power_unary.bas; tests\corpus\slice\s51_power_unary.bas -->
@@ -138,8 +135,8 @@ PRINT NOT 1 = 2     ' -1: the same as NOT (1 = 2)
   | `+` `-` `*` `\` `MOD` | both integers | `expr.type.3` |
   | `+` `-` `*` `/` `^` | one or both floating-point | `SINGLE` for two `SINGLE`s, `_FLOAT` when either is a `_FLOAT`, else `DOUBLE` |
   | `/` `^` | both integers | `DOUBLE` |
-  | `\` `MOD` | one or both floating-point | None: an error, by `conv.num.1` |
-  | `AND` `OR` `XOR` `EQV` `IMP` | any | `expr.type.5`, with a floating-point operand first rounded to `_INTEGER64` |
+  | `AND` `OR` `XOR` `EQV` `IMP` | both integers | `expr.type.5` |
+  | `\` `MOD` `AND` `OR` `XOR` `EQV` `IMP` | one or both floating-point | None: an error, by `conv.num.1` |
   | comparisons | both integers | None: the two values are compared, whatever their types |
   | comparisons | one or both floating-point | As for `+` |
 
@@ -157,14 +154,14 @@ PRINT NOT 1 = 2     ' -1: the same as NOT (1 = 2)
   <!-- src: crates\sema\src\check\numbers.rs -->
   <!-- test: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\generated_operators.bas -->
 - `expr.type.6` The prefix operator `-` computes in `_INTEGER64` for an integer, and else in its operand's type. `NOT` of an
-  unsigned integer has its operand's type, and any other `NOT` is an `_INTEGER64`, with a floating-point operand first
-  rounded.
+  unsigned integer has its operand's type, and `NOT` of any other integer is an `_INTEGER64`. `NOT` of a floating-point value
+  is an error, by `conv.num.1`.
   <!-- src: crates\sema\src\check\numbers.rs -->
   <!-- test: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\generated_operators.bas -->
 - `expr.type.7` A comparison has the type `LONG`, and so have `_ANDALSO`, `_ORELSE` and `_NEGATE`. These three take each operand
   as a condition: true for any number but 0, a fraction too.
   <!-- src: crates\sema\src\check\numbers.rs -->
-  <!-- test: tests\differential\ops\eq.bas -->
+  <!-- test: tests\differential\ops\eq.bas; crates\driver\tests\it\numbers\bits.bas -->
 - `expr.type.10` An `_OFFSET` operand is an integer like any other. With one, `^` is an error.
   <!-- src: crates\sema\src\check\numbers.rs -->
   <!-- test: verification\v21_x28_offset_power.bas; crates\driver\tests\it\numbers\generated_operators.bas -->
@@ -190,7 +187,7 @@ PRINT NOT 1 = 2     ' -1: the same as NOT (1 = 2)
 - `expr.order.4` The right operand of `_ANDALSO` is not evaluated when the left one is 0, nor that of `_ORELSE` when
   the left one is not 0. The left one is not rounded: `0.4 _ANDALSO F` calls `F`.
   <!-- src: language/numeric-semantics "Logical operators"; language/evaluation-order "Orders the C++ already fixes stay as they are" -->
-  <!-- test: tests\differential\ops\andalso.bas; tests\differential\ops\orelse.bas -->
+  <!-- test: tests\differential\ops\andalso.bas; tests\differential\ops\orelse.bas; crates\driver\tests\it\numbers\bits.bas -->
 
 ## 7.5 Results
 
@@ -212,17 +209,18 @@ PRINT -7 \ 2        ' -3
   left operand, so `-7 MOD 3` is -1.
   <!-- src: language/numeric-semantics "Integer division and MOD" -->
   <!-- test: tests\differential\ops\idiv.bas; tests\differential\ops\mod.bas -->
-- `expr.val.4` Wherever a rule rounds, it rounds to the nearest integer, and a half to the even one: `2.5 AND 7` is 2
-  and `3.5 AND 7` is 4.
-  <!-- src: language/numeric-semantics "Integer division and MOD"; language/numeric-semantics "Logical operators" -->
-  <!-- test: tests\differential\ops\idiv.bas -->
-- `expr.val.5` `NOT`, `AND`, `OR`, `XOR`, `EQV` and `IMP` work on each bit. `a IMP b` is `(NOT a) OR b`.
-  <!-- src: language/numeric-semantics "Logical operators" -->
-  <!-- test: tests\differential\ops\imp.bas; tests\differential\ops\xor.bas -->
+- `expr.val.4` Wherever a rule rounds, it rounds to the nearest integer, and a half to the even one: `CLNG(2.5)` is 2
+  and `CLNG(3.5)` is 4.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\builtins.bas -->
+- `expr.val.5` `NOT`, `AND`, `OR`, `XOR`, `EQV` and `IMP` work on each bit of whole numbers, a negative one in two's
+  complement. `a EQV b` is `NOT (a XOR b)`, and `a IMP b` is `(NOT a) OR b`.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\bits.bas; crates\driver\tests\it\numbers\generated_operators.bas -->
 - `expr.val.6` A comparison, `_ANDALSO` and `_ORELSE` give -1 for true and 0 for false. `_NEGATE` gives -1 for 0, and
-  0 for any other value.
-  <!-- src: language/numeric-semantics "Comparisons"; language/numeric-semantics "Logical operators" -->
-  <!-- test: tests\differential\ops\eq.bas; tests\differential\ops\andalso.bas -->
+  0 for any other value, .4 among them.
+  <!-- src: language/numeric-semantics "Comparisons"; crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\differential\ops\eq.bas; crates\driver\tests\it\numbers\bits.bas -->
 - `expr.val.7` Strings compare byte by byte. A string that starts a longer one is the smaller.
   <!-- src: language/numeric-semantics "Comparisons" -->
   <!-- test: tests\differential\str\compare.bas -->

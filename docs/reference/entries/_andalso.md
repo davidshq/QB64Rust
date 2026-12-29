@@ -31,6 +31,9 @@ A floating-point operand is first rounded half to even, so a value below 0.5 cou
 0.
 <!-- src: language/numeric-semantics "Logical operators"; verification\v17_g_ops -->
 
+In the edition `next`, an operand is true for any number but 0, as in an `IF`: `0.4 _ANDALSO 1` is -1.
+<!-- src: crates\driver\tests\it\numbers\bits.bas -->
+
 `_ANDALSO` binds less tightly than every other operator but `_ORELSE`: `1 _ANDALSO 2 AND 4` is
 `1 _ANDALSO (2 AND 4)`, which is 0.
 <!-- src: verification\v17_g_precedence; read: crates\syntax\src\parser\expr.rs:12-49 -->
@@ -41,7 +44,7 @@ A floating-point operand is first rounded half to even, so a value below 0.5 cou
   <!-- src: language/numeric-semantics "Logical operators" -->
 - `AndAlso` without the underscore is an ordinary name, not this operator. Between two operands it is a syntax
   error, and the message ends with "did you mean `_ANDALSO`?".
-  <!-- src: read: crates\syntax\tests\it\parser.rs:473-497 -->
+  <!-- src: read: crates\syntax\tests\it\parser.rs:495-519 -->
 
 ## Availability
 

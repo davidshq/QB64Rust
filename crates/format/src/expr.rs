@@ -88,9 +88,14 @@ impl Fmt<'_> {
                 l.sp2().text(b")");
             }
             PrefixExpr => {
+                // One `+`, which only the edition `next` has, is glued to its operand as a `-` is.
+                let plus = n.child_tokens().filter(|t| !t.kind.is_trivia()).count() == 1;
                 for c in n.children() {
                     match c {
                         Element::Token(t) if t.kind.is_trivia() || drops.contains(&t.span.start) => {}
+                        Element::Token(t) if t.kind == Plus && plus => {
+                            l.text(b"+");
+                        }
                         Element::Token(t) => self.unary(t, l),
                         Element::Node(c) => self.expr_into(c, l, drops),
                     }

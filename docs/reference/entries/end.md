@@ -24,8 +24,9 @@ In a program with a window, `END` and running off the last line print the prompt
 wait for a key.
 <!-- src: language/screen-output "The end of a program with a window" -->
 
-`END n` ends the program with the exit code `n`. A pending error is handled first.
-<!-- src: language/control-flow "END and SYSTEM with an exit code" -->
+`END n` ends the program with the exit code `n`. A pending error is handled first. In
+the edition `next`, a code that a LONG does not hold raises error 6, as for [`SYSTEM`](system.md).
+<!-- src: language/control-flow "END and SYSTEM with an exit code"; crates\driver\tests\it\numbers\bits.bas -->
 
 `END` may stand in a SUB or FUNCTION.
 <!-- src: language/control-flow "RUN leaves the active procedures first" -->

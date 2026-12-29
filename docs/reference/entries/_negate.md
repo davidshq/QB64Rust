@@ -25,6 +25,9 @@ _NEGATE a
 A floating-point operand is first rounded half to even, so a value below 0.5 counts as 0: `_NEGATE 0.4` is -1.
 <!-- src: language/numeric-semantics "Logical operators"; verification\v17_g_ops -->
 
+In the edition `next`, a value is true for any number but 0, as in an `IF`: `_NEGATE 0.4` is 0.
+<!-- src: crates\driver\tests\it\numbers\bits.bas -->
+
 `_NEGATE` takes everything up to the comparisons as its operand, as `NOT` does: `_NEGATE 0 + 5` is `_NEGATE 5`,
 which is 0, and `_NEGATE 0 = 5` is `_NEGATE (0 = 5)`, which is -1. It binds more tightly than `AND`:
 `_NEGATE 0 AND 2` is 2.

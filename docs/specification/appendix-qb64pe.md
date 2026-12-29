@@ -13,6 +13,7 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 4 | Enums, lists, maps and shared records | `type.comp.2`, `type.comp.3`, `type.comp.7` |
 | 5 | A value in a `DIM`, a first value in a `STATIC`, and a type after a constant's name | `decl.var.5`, `decl.scope.8`, `decl.const.5` |
 | 6 | An enum's value in an interpolated string | `conv.text.2` |
+| 7 | A `+` before any number: `PRINT +5` | `expr.form.1` |
 | 8 | `_ANDALSO`, `_ORELSE` and `_NEGATE` in a constant expression | `const.form.3` |
 | 9 | Several targets of one call, the first of them an element or an item too | `assign.many.1`, `assign.many.3` |
 | 11 | A parameter whose `TYPE` stands below the procedure | `proc.param.3` |
@@ -41,11 +42,14 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 7 | Whole numbers compare by value | A negative number beside a wide unsigned one is read as a large one | `expr.type.2` |
 | 7 | A comparison of a `SINGLE` with a `DOUBLE` is made in `DOUBLE` | It is made in `SINGLE` | `expr.type.4` |
 | 7 | `_ANDALSO`, `_ORELSE` and `_NEGATE` take .4 as true | They round it to 0 first | `expr.type.7`, `expr.order.4` |
+| 8 | `^` groups from the left: `CONST c = 2 ^ 3 ^ 2` is 64 | From the right: 512 | `const.val.1` |
+| 8 | An operator computes as in a statement, `/` and `^` in `DOUBLE` | `/` and `^` compute in `_FLOAT`, and whole numbers in 64 bits, which wrap | `const.val.2` |
 | 7 | A string in a variable is read where it stands: `s + G` has `s` as it was before `G` ran | It is read when the strings are joined, after `G` ran | `expr.order.3` |
 | 9 | The indexes of the target are evaluated, and then the value | For a number stored in a member of an array's element, and for a record that a FUNCTION gives, the value is evaluated first | `assign.order.1` |
 | 9 | The targets of a call with several results are evaluated before the call | After it, each before its store | `assign.many.2` |
 | 10 | A `CASE` compares as the operators do | A fraction is first rounded to an integer selector's type: an `INTEGER` of 2 passes `CASE 1.6` | `flow.select.3` |
 | 10 | The limit of a `FOR` is not rounded: `1 TO 2.6` runs for 1 and 2 | It is rounded for an integer counter: 1, 2 and 3 | `flow.for.3` |
+| 10 | An exit code that a `LONG` does not hold raises error 6 | It keeps its lowest 32 bits: `SYSTEM 4294967299` ends with 3 | `flow.end.2` |
 | 10 | A `FOR` that reaches the last value of its counter's type leaves it there | The counter wraps: after `250 TO 255` an `_UNSIGNED _BYTE` is 0 | `flow.for.6` |
 | 10 | A `FOR` step of 0 raises error 5 | The loop runs without end | `flow.for.7` |
 | 10 | After the last pass of a `FOR EACH` over an enum, the variable holds what the body left in it | It holds the last member | `flow.each.4` |
@@ -70,7 +74,9 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 5 | `DIM SHARED` and `COMMON` in a block | Errors | `decl.scope.10` |
 | 4 | A number that its suffix's type does not hold: `&HFF%%` is -1 | An error | `type.lit.4` |
 | 6 | A fraction stored in an integer, or as an index: it is rounded | An error | `conv.num.1` |
-| 7 | `\` and `MOD` with a fraction: they round it | An error | `expr.type.2` |
+| 7 | `\`, `MOD`, `AND`, `OR`, `XOR`, `EQV`, `IMP` and `NOT` with a fraction: they round it | An error | `expr.type.2`, `expr.type.6` |
+| 7 | Two `-` between an operator and a string: `"a" + - -"b"` | An error | `expr.form.2` |
+| 8 | `CONST n% = 2.5`: the value is rounded. `CONST b%% = 200`: it keeps its lowest bits | Errors | `const.type.2` |
 | 10 | A `FOR` with an integer counter and a fraction as its first value or step: rounded | An error | `flow.for.3` |
 | 6 | A written number stored in a type that does not hold it: `i% = 70000` | An error | `conv.num.6` |
 | 6 | A 32-bit color stored in a `LONG` | An error | `conv.num.7` |

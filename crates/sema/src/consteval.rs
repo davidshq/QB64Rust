@@ -120,19 +120,19 @@ fn arith(p: F80, q: F80, x87: fn(F80, F80) -> F80, double: fn(f64, f64) -> f64) 
     }
 }
 
-fn add(p: F80, q: F80) -> F80 {
+pub(crate) fn add(p: F80, q: F80) -> F80 {
     arith(p, q, |a, b| a + b, |a, b| a + b)
 }
 
-fn sub(p: F80, q: F80) -> F80 {
+pub(crate) fn sub(p: F80, q: F80) -> F80 {
     arith(p, q, |a, b| a - b, |a, b| a - b)
 }
 
-fn mul(p: F80, q: F80) -> F80 {
+pub(crate) fn mul(p: F80, q: F80) -> F80 {
     arith(p, q, |a, b| a * b, |a, b| a * b)
 }
 
-fn div(p: F80, q: F80) -> F80 {
+pub(crate) fn div(p: F80, q: F80) -> F80 {
     arith(p, q, |a, b| a / b, |a, b| a / b)
 }
 
@@ -157,6 +157,8 @@ impl Value {
 pub enum Problem {
     /// The old compiler rejects the expression too.
     Error(String),
+    /// The old compiler's own run time raises an error at it, which stops that compiler; holds the message that says so.
+    OldRunTime(String),
     /// Not supported yet; names what.
     Unsupported(String),
 }
@@ -551,10 +553,9 @@ pub fn binary(op: BinOp, a: &Value, b: &Value) -> R<Value> {
             Ok(Value::Int(if op == BinOp::IDiv { x / y } else { x % y }))
         }
         BinOp::Pow => power(a, b),
-        // Only the edition `next` lets a `CONST` hold them (Q20 of the specification), and the checker refuses them
-        // elsewhere. Each operand counts as a whole number, a fraction rounded half to even, as in a statement.
-        BinOp::AndAlso => Ok(Value::Int(truth(as_i64(a)? != 0 && as_i64(b)? != 0))),
-        BinOp::OrElse => Ok(Value::Int(truth(as_i64(a)? != 0 || as_i64(b)? != 0))),
+        // Only the edition `next` lets a `CONST` hold them (Q20 of the specification), and computes them itself
+        // (`check\constants_next.rs`).
+        BinOp::AndAlso | BinOp::OrElse => unsupported("`_ANDALSO` and `_ORELSE` in a `CONST`"),
     }
 }
 
@@ -630,8 +631,8 @@ pub fn root(a: &Value, b: &Value) -> R<Value> {
     Ok(float_result(corners(s, p, mul)?))
 }
 
-/// A prefix operator: `-` and `NOT` (`Unary`, `LogicalNot`). `_NEGATE` is not an operator of the old evaluator;
-/// the edition `next` allows it (Q20 of the specification), and the checker refuses it elsewhere.
+/// A prefix operator: `-` and `NOT` (`Unary`, `LogicalNot`). `_NEGATE` is not an operator of the old evaluator; the
+/// edition `next` allows it (Q20 of the specification) and computes it itself.
 pub fn unary(op: UnOp, a: &Value) -> R<Value> {
     match (op, a) {
         (_, Value::Str(_)) => error("this operator cannot be used on strings"),
@@ -644,7 +645,7 @@ pub fn unary(op: UnOp, a: &Value) -> R<Value> {
         (UnOp::Neg, _) => Ok(Value::Int(as_i64(a)?.wrapping_neg())),
         (UnOp::Not, Value::UInt(u)) => Ok(Value::UInt(!u)),
         (UnOp::Not, _) => Ok(Value::Int(!as_i64(a)?)),
-        (UnOp::Negate, _) => Ok(Value::Int(truth(as_i64(a)? == 0))),
+        (UnOp::Negate, _) => unsupported("operator `_NEGATE` in a `CONST`"),
     }
 }
 
@@ -833,11 +834,11 @@ fn asc(args: &[Value]) -> R<Value> {
     match usize::try_from(pos).ok().filter(|&p| p >= 1).and_then(|p| s.get(p - 1)) {
         Some(&b) => Ok(Value::Int(i64::from(b))),
         // libqb's error 5 inside `qb64pe.exe` (measured, `v45_x09`, `x10`).
-        None => error(&format!(
+        None => Err(Problem::OldRunTime(format!(
             "`ASC` at position {pos} of a string of {} bytes is an error of the old compiler's own run time, which \
              stops it",
             s.len()
-        )),
+        ))),
     }
 }
 
@@ -878,7 +879,7 @@ pub fn settle(v: Value, suffix: Option<Ty>) -> R<(Ty, Value)> {
 }
 
 /// The float type of a float type (a DOUBLE for any other type, which no caller gives).
-fn fty_of(t: Ty) -> FloatTy {
+pub(crate) fn fty_of(t: Ty) -> FloatTy {
     if t == Ty::F32 {
         FloatTy::Single
     } else if t == Ty::F80 {
@@ -945,7 +946,7 @@ mod tests {
     }
 
     fn is_error<T: std::fmt::Debug>(r: R<T>) -> bool {
-        matches!(r, Err(Problem::Error(_)))
+        matches!(r, Err(Problem::Error(_) | Problem::OldRunTime(_)))
     }
 
     #[test]
@@ -953,23 +954,6 @@ mod tests {
         assert_eq!(bin(BinOp::Add, &int(i64::MAX), &int(1)), int(i64::MIN));
         assert_eq!(bin(BinOp::Mul, &int(3000000000), &int(4)), int(12000000000));
         assert_eq!(unary(UnOp::Neg, &int(i64::MIN)).unwrap(), int(i64::MIN));
-    }
-
-    /// `_ANDALSO`, `_ORELSE` and `_NEGATE`, which the edition `next` allows in a `CONST` (Q20 of the specification):
-    /// -1 or 0, each operand a whole number with a fraction rounded half to even, as in a statement.
-    #[test]
-    fn the_logical_words_give_minus_one_or_zero() {
-        assert_eq!(bin(BinOp::AndAlso, &int(2), &int(4)), int(-1));
-        assert_eq!(bin(BinOp::AndAlso, &int(2), &int(0)), int(0));
-        assert_eq!(bin(BinOp::AndAlso, &flt("0.4"), &int(1)), int(0));
-        assert_eq!(bin(BinOp::AndAlso, &flt("0.6"), &Value::UInt(u64::MAX)), int(-1));
-        assert_eq!(bin(BinOp::OrElse, &int(0), &int(0)), int(0));
-        assert_eq!(bin(BinOp::OrElse, &int(0), &flt("1.5")), int(-1));
-        assert_eq!(bin(BinOp::OrElse, &flt("0.5"), &int(0)), int(0));
-        assert_eq!(unary(UnOp::Negate, &int(0)).unwrap(), int(-1));
-        assert_eq!(unary(UnOp::Negate, &int(5)).unwrap(), int(0));
-        assert_eq!(unary(UnOp::Negate, &flt("0.4")).unwrap(), int(-1));
-        assert!(is_error(binary(BinOp::AndAlso, &Value::Str(b"a".to_vec()), &int(1))));
     }
 
     /// `verification\v45_a_lanes`, `v45_b_conv`.

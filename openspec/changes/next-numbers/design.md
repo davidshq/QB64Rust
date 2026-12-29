@@ -211,8 +211,10 @@ the sum is infinite in the counter's type.
 
 ### D8. Constants
 
-`consteval::binary` and `unary` get the rules of `next` as a parameter. They compute `/` and `^` in `DOUBLE`, and
-`Checker::const_binary` groups `^` from the left. An `&H`, `&O` or `&B` number of a `CONST`, of an enum's member and of
+In `next`, `constants_next.rs` checks the operators of a constant with the functions that check a statement's. They give the
+same tree of operators and conversions, and the module computes it as the program would. A result that would raise an error is
+a compile error. The functions are those of `consteval.rs`, with the type that each has in a statement. *Instead of* giving
+`consteval::binary` the rules of `next` as a parameter: a second table of types could disagree with the first. An `&H`, `&O` or `&B` number of a `CONST`, of an enum's member and of
 `STRING * n` is already read as in a statement (group 2): else a mask would have another value once it has a name. A test runs
 each scenario's expression in a `CONST` and in a statement, and compares.
 
@@ -262,7 +264,7 @@ They get one row in `DECISIONS.md` (task 2.1).
 - **The pragmatic engineer of the study expected rule 4 to annoy.** → The prototype counts the lines it refuses in the
   guide's programs and in the game, and the user sees the count before the rule is built (D1). Task 3.5 lists the edits made.
 - **The change is large.** → Groups 2 to 5 each leave a working compiler, with the guide's programs that their rules break
-  corrected, and each is a commit of its own.
+  corrected.
 
 ## Open Questions
 

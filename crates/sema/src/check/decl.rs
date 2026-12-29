@@ -1188,7 +1188,7 @@ impl Checker<'_> {
                 self.dim_shared.insert(id);
             }
             match (by, item.value()) {
-                (Declarer::Static, Some(v)) => self.static_value(id, v)?,
+                (Declarer::Static, Some(v)) => self.static_value(id, name_tok.span, v)?,
                 (Declarer::Dim, None) if self.runs_again(name_tok.span) => self.push(stmt, StmtKind::Reset(id)),
                 _ => self.dim_assign(stmt, id, item.value(), name_tok)?,
             }

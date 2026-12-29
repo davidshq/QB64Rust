@@ -35,6 +35,11 @@ A bit number outside 0 to 63 is taken modulo 64, its low six bits: `_SETBIT(0, 6
 bit beyond `n`'s width gives QB64pe's value.
 <!-- src: language/builtin-functions "Bit functions" -->
 
+In the edition `next`, `_SETBIT`, `_RESETBIT` and `_TOGGLEBIT` give an `_INTEGER64` when `n` has a signed type or is a written
+number, so `n = _SETBIT(n, 3)` works for a negative `n`: -16 becomes -8. For an unsigned `n` they give an
+`_UNSIGNED _INTEGER64`.
+<!-- src: crates\driver\tests\it\numbers\bits.bas; crates\sema\tests\it\next_builtins.rs -->
+
 With the fix `bit-number-check` on ([Fixes](../chapters/fixes.md)), a bit number outside 0 to 63 raises error 5
 instead.
 <!-- src: language/builtin-functions "Fix bit-number-check" -->

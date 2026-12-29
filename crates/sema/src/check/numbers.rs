@@ -29,6 +29,8 @@ pub(super) enum Taker {
     Target(Span),
     /// The first value or the step of a `FOR`.
     For,
+    /// An operand of an operator that works on bits.
+    Bits,
     /// Anything else: an argument, an index, a bound, an operand.
     Slot,
 }
@@ -47,7 +49,7 @@ fn wide(t: Ty) -> bool {
 }
 
 /// The type a number of type `t` is a whole number in: a fraction is rounded first.
-fn whole(t: Ty) -> Ty {
+pub(super) fn whole(t: Ty) -> Ty {
     if t.is_int() && wide(t) { Ty::U64 } else { Ty::I64 }
 }
 
@@ -138,7 +140,7 @@ pub(super) fn next_typing(op: Op, l: Ty, r: Option<Ty>) -> Result<Numbers, TypeE
 }
 
 /// The value of an integer literal node of type `ty`, whose 64 bits are `v`.
-fn decode(v: i64, ty: Ty) -> i128 {
+pub(super) fn decode(v: i64, ty: Ty) -> i128 {
     if ty.is_unsigned() && bits(ty.storage()) == 64 {
         v.cast_unsigned().into()
     } else {
@@ -148,12 +150,17 @@ fn decode(v: i64, ty: Ty) -> i128 {
 
 /// The 64 bits of a value that its type holds, as an integer literal node keeps them.
 #[expect(clippy::cast_possible_truncation, reason = "the low 64 bits are what is wanted")]
-fn encode(v: i128) -> i64 {
+pub(super) fn encode(v: i128) -> i64 {
     v as i64
 }
 
+/// Whether an operator works on the bits of whole numbers.
+fn on_bits(op: BinOp) -> bool {
+    matches!(op, BinOp::And | BinOp::Or | BinOp::Xor | BinOp::Eqv | BinOp::Imp)
+}
+
 /// Whether the values `inner` all lie in `outer`.
-fn within(inner: (i128, i128), outer: (i128, i128)) -> bool {
+pub(super) fn within(inner: (i128, i128), outer: (i128, i128)) -> bool {
     outer.0 <= inner.0 && inner.1 <= outer.1
 }
 
@@ -221,13 +228,13 @@ const RANGE_DEPTH: u32 = 16;
 
 /// What values an integer expression may have, by which a check is left out (design D4).
 #[derive(Clone, Copy)]
-struct Range {
+pub(super) struct Range {
     pointer_bytes: u32,
 }
 
 impl Range {
     /// The values of an integer type; an `_OFFSET`'s are those of a pointer.
-    fn of_type(self, t: Ty) -> (i128, i128) {
+    pub(super) fn of_type(self, t: Ty) -> (i128, i128) {
         literal::range(if self.pointer_bytes != 4 {
             t
         } else if t == Ty::Off {
@@ -456,7 +463,7 @@ fn divides(e: &Expr) -> bool {
 }
 
 /// The digits of a number written as a fraction, or of a constant that is one; a `SINGLE` is held as a conversion.
-fn literal_text(e: &Expr) -> Option<&str> {
+pub(super) fn literal_text(e: &Expr) -> Option<&str> {
     if let ExprKind::Float(text) = &e.kind {
         return Some(text);
     }
@@ -551,7 +558,7 @@ impl Checker<'_> {
         }
     }
 
-    fn range(&self) -> Range {
+    pub(super) fn range(&self) -> Range {
         Range {
             pointer_bytes: self.prog.pointer_bytes(),
         }
@@ -632,14 +639,18 @@ impl Checker<'_> {
     }
 
     /// The result of a call of a built-in, whose arguments are `args`, with the type the language gives it (spec
-    /// `language/builtin-functions`, "Functions that give a fraction in the edition next" and "Shifts in the edition next").
+    /// `language/builtin-functions`, "Functions that give a fraction in the edition next", "Shifts in the edition next" and
+    /// "Setting a bit in the edition next").
     /// `signed`: the first argument has a signed type or is a written number.
     pub(super) fn next_result(&self, id: BuiltinId, e: Expr, signed: bool) -> Expr {
         let ExprKind::Call { args, .. } = &e.kind else {
             return self.one_type(e);
         };
         let callname = id.get().callname;
-        if matches!(callname, "func__shl" | "func__shr") {
+        if matches!(
+            callname,
+            "func__shl" | "func__shr" | "func__setbit" | "func__resetbit" | "func__togglebit"
+        ) {
             return if signed {
                 conv(e, Ty::I64, ConvKind::Truncate)
             } else {
@@ -752,7 +763,7 @@ impl Checker<'_> {
 
     /// The types two operands count as ([`Self::type_beside`]).
     pub(super) fn types_of(&self, op: BinOp, l: &Expr, r: &Expr) -> (Ty, Ty) {
-        let bit_op = matches!(op, BinOp::And | BinOp::Or | BinOp::Xor | BinOp::Eqv | BinOp::Imp);
+        let bit_op = on_bits(op);
         let beside = |e: &Expr| (!self.is_written(e)).then_some(e.qb);
         (
             self.type_beside(l, beside(r), bit_op),
@@ -906,6 +917,11 @@ impl Checker<'_> {
 
     /// The operation `op` on two numbers, as [`Checker::binary_of`] is for the edition `qb64pe`.
     pub(super) fn next_binary(&mut self, op: BinOp, span: Span, lhs: Expr, rhs: Expr) -> R<Expr> {
+        let (lhs, rhs) = if on_bits(op) {
+            (self.next_whole(lhs, Taker::Bits), self.next_whole(rhs, Taker::Bits))
+        } else {
+            (lhs, rhs)
+        };
         let (l, r) = self.types_of(op, &lhs, &rhs);
         let Ok(t) = next_typing(Op::Bin(op), l, Some(r)) else {
             return Err(self.error(span, "`^` cannot be used with an `_OFFSET`"));
@@ -958,6 +974,11 @@ impl Checker<'_> {
                 return e;
             }
         }
+        let e = if op == UnOp::Not {
+            self.next_whole(e, Taker::Bits)
+        } else {
+            e
+        };
         let own = self.type_beside(&e, None, false);
         let t = next_typing(Op::Un(op), own, None).unwrap_or_else(|e| unreachable!("a unary operator: {e:?}"));
         let mut e = self.as_operand(e, t.left);
@@ -1064,6 +1085,14 @@ impl Checker<'_> {
             value = from;
         }
         let is = if literal_text(e).is_some() { "is" } else { "may be" };
+        // `CLNG` cannot stand in a `CONST`.
+        let round = if self.in_next_const { "_ROUND" } else { "CLNG" };
+        let convert = format!("`{round}(…)`, `INT(…)` or `FIX(…)`");
+        if taker == Taker::Bits {
+            let how = self.bits_hint(value, &convert);
+            let msg = format!("this operator works on the bits of whole numbers and this {is} a fraction: {how}");
+            return self.error(e.span, format!("{msg} (the edition `next`)"));
+        }
         let (what, else_) = match taker {
             Taker::Target(t) => (
                 format!(
@@ -1078,7 +1107,7 @@ impl Checker<'_> {
                 ),
                 "count in a `DOUBLE`, ",
             ),
-            Taker::Slot => (format!("a whole number is needed here and this {is} a fraction"), ""),
+            Taker::Slot | Taker::Bits => (format!("a whole number is needed here and this {is} a fraction"), ""),
         };
         let divided = divides(value);
         let how = if let ExprKind::Call { builtin, args } = &value.kind
@@ -1088,9 +1117,9 @@ impl Checker<'_> {
             let text = show_bytes(self.text(text.span));
             format!("write `CLNG(…)`, which rounds, or `VAL({text}, LONG)`, which drops the fraction")
         } else if divided || taker == Taker::For {
-            "divide with `\\`, or write `CLNG(…)`, `INT(…)` or `FIX(…)`".to_string()
+            format!("divide with `\\`, or write {convert}")
         } else {
-            "or write `CLNG(…)`, `INT(…)` or `FIX(…)`".to_string()
+            format!("or write {convert}")
         };
         // `or` needs a choice before it.
         let how = if else_.is_empty() {
@@ -1099,6 +1128,27 @@ impl Checker<'_> {
             &how
         };
         self.error(e.span, format!("{what}: {else_}{how} (the edition `next`)"))
+    }
+
+    /// What to write in place of the fraction `value` as an operand of an operator on bits: the bit itself for a power
+    /// of 2, and a comparison for any other.
+    fn bits_hint(&self, value: &Expr, convert: &str) -> String {
+        if let ExprKind::Binary {
+            op: BinOp::Pow,
+            lhs,
+            rhs,
+            ..
+        } = &value.kind
+            && let (Some(base), Some(bit)) = (whole_inside(lhs), whole_inside(rhs))
+        {
+            return if let ExprKind::Int(2) = base.kind {
+                format!("write `_SHL(1, {})`", show_bytes(self.text(bit.span)))
+            } else {
+                format!("write {convert}; a power of 2 is `_SHL(1, n)`")
+            };
+        }
+        let shown = show_bytes(self.text(value.span));
+        format!("compare it, as in `{shown} <> 0`, or write {convert}")
     }
 
     /// The error of a number written in the program that is beyond the float type `to` it is stored in.
@@ -1238,7 +1288,7 @@ impl Checker<'_> {
 }
 
 /// A literal of the number `text` says, of the float type `ty`.
-fn float_of(span: Span, text: String, ty: Ty) -> Expr {
+pub(super) fn float_of(span: Span, text: String, ty: Ty) -> Expr {
     let held = if ty == Ty::F32 { Ty::F64 } else { ty };
     let e = Expr {
         span,
@@ -1255,7 +1305,7 @@ fn float_of(span: Span, text: String, ty: Ty) -> Expr {
 }
 
 /// A literal of the whole number `v`, of the integer type `ty`: its low bits when `ty` does not hold it.
-fn int_of(span: Span, v: i128, ty: Ty) -> Expr {
+pub(super) fn int_of(span: Span, v: i128, ty: Ty) -> Expr {
     let held = ty.storage();
     Expr {
         span,

@@ -20,7 +20,7 @@ parentheses. It SHALL take the place of the warning about such a chain in a `CON
 ### Requirement: Equality of a computed fraction
 In the edition `next`, `=` and `<>` between two numbers SHALL get the warning `computed-equality` when one side is a fraction that an
 operator or a mathematical function computes, unless the other side is a written whole number. It SHALL say that a
-computed fraction is seldom exactly equal, and show `ABS(a - b) < .000001` with the two sides.
+computed fraction is seldom exactly equal, and show `ABS(a - b) < .000001` with the two sides, or `>= .000001` for `<>`.
 
 #### Scenario: A sum
 - **WHEN** `x` and `y` are `DOUBLE`s and a line of `next` is `IF x + y = .3 THEN`

@@ -48,9 +48,11 @@ With the language extension `DIMINIT`, which the edition `next` turns on, the ty
 a suffix, a whole number that does not fit the type is an error.
 <!-- src: language/constants "A CONST with a type"; verification\v93_d1_const_types -->
 
-In the edition `next`, `_ANDALSO`, `_ORELSE` and `_NEGATE` may stand in a `CONST`, and give -1 or 0 as in a
-statement: `CONST ready = 1 _ANDALSO 2` is -1.
-<!-- src: compiler/editions "Forms only the next edition allows" -->
+In the edition `next`, an expression gives in a `CONST` what it gives in a statement
+([Constants in the edition next](../chapters/constants.md#constants-in-the-edition-next)): `2 ^ 3 ^ 2` is 64, and
+`CONST c% = 3.7` is a compile error. `_ANDALSO`, `_ORELSE` and `_NEGATE` may stand there too: `CONST ready = 1 _ANDALSO 2` is
+-1.
+<!-- src: crates\driver\tests\it\numbers\constants.bas; tests\frontend\next_constants_errors.bas -->
 
 A constant used with a numeric suffix is still the constant. A default type set by `DEFINT` or `_DEFINE` does not
 type a constant: it takes the type of its value.

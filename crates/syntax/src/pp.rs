@@ -84,6 +84,8 @@ pub struct PpFlags {
     platform: Platform,
     /// A `$IF` condition with parentheses or a name without a value is an error (the edition `next`).
     strict_conditions: bool,
+    /// The forms that only the edition `next` allows are read: a `+` before an operand.
+    next_forms: bool,
 }
 
 impl PpFlags {
@@ -94,6 +96,12 @@ impl PpFlags {
             strict_conditions: on,
             ..self
         }
+    }
+
+    /// The same flags, with the forms that only the edition `next` allows or without.
+    #[must_use]
+    pub fn next_forms(self, on: bool) -> Self {
+        PpFlags { next_forms: on, ..self }
     }
 
     /// The same flags for a program compiled on `platform`.
@@ -448,6 +456,11 @@ impl PpState {
             state.defines.push(d(name.as_bytes(), value.to_string().as_bytes()));
         }
         state
+    }
+
+    /// Whether the parser reads the forms that only the edition `next` allows ([`PpFlags::next_forms`]).
+    pub fn reads_next_forms(&self) -> bool {
+        self.flags.next_forms
     }
 
     /// A setting met in compiled code: noted for the rounds, and the flag a metacommand changes at its line takes

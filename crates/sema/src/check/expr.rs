@@ -8,7 +8,7 @@ use crate::{AddressWord, BinOp, ConvKind, Expr, ExprKind, Place, ProcId, ProcKin
 use qb64rust_base::fixes::Fix;
 use qb64rust_base::{Span, show_bytes};
 use qb64rust_builtins::Written;
-use qb64rust_syntax::SyntaxKind::{self, Minus, Number};
+use qb64rust_syntax::SyntaxKind::{self, Minus, Number, Plus};
 use qb64rust_syntax::ast;
 use qb64rust_syntax::tree::Tok;
 
@@ -249,6 +249,16 @@ impl Checker<'_> {
         let span = node.node().span();
         let op_tok = self.need(node.op(), span)?;
         let operand = self.need(node.operand(), span)?;
+        if op_tok.kind == Plus {
+            // Only the edition `next` parses it. It has no effect.
+            let mut e = self.expr(operand)?;
+            if !e.ty.is_numeric() {
+                return Err(self.error(op_tok.span, "unary `+` needs a number"));
+            }
+            self.mark_parens(e.span, span);
+            e.span = span;
+            return Ok(e);
+        }
         let op = if op_tok.kind == Minus {
             UnOp::Neg
         } else {
@@ -259,16 +269,10 @@ impl Checker<'_> {
             }
         };
         // A minus directly before a decimal literal is part of the literal (step C).
-        if let (UnOp::Neg, ast::Expr::Literal(lit)) = (op, operand) {
-            let t = self.need(lit.token(), span)?;
-            // In the edition `next` a number of an unsigned type is no part of its minus: `-5~&` is -5.
-            let unsigned = self.next_numbers(span) && self.text(t.span).contains(&b'~');
-            if t.kind == Number && self.text(t.span)[0] != b'&' && !unsigned {
-                let mut e = self.number(t, true)?;
-                self.mark_parens(e.span, span);
-                e.span = span;
-                return Ok(e);
-            }
+        if op == UnOp::Neg
+            && let Some(e) = self.negated_literal(operand, span)?
+        {
+            return Ok(e);
         }
         let e = self.expr(operand)?;
         if self.next_numbers(span) && e.ty.is_numeric() {
@@ -300,6 +304,44 @@ impl Checker<'_> {
                 operand: Box::new(e),
             },
         })
+    }
+
+    /// `operand` with the minus before it, as the one value at `span`, when it is a decimal literal that takes the minus
+    /// into it.
+    pub(super) fn negated_literal(&mut self, operand: ast::Expr, span: Span) -> R<Option<Expr>> {
+        let ast::Expr::Literal(lit) = operand else {
+            return Ok(None);
+        };
+        let t = self.need(lit.token(), span)?;
+        // In the edition `next` a number of an unsigned type is no part of its minus: `-5~&` is -5.
+        let unsigned = self.next_numbers(span) && self.text(t.span).contains(&b'~');
+        if t.kind != Number || self.text(t.span)[0] == b'&' || unsigned {
+            return Ok(None);
+        }
+        let mut e = self.number(t, true)?;
+        self.mark_parens(e.span, span);
+        e.span = span;
+        Ok(Some(e))
+    }
+
+    /// In the edition `next`, the error of the signs between an operator and the string `rhs` of `node`, which the
+    /// parser drops before a number (spec `language/numeric-semantics`, "Signs before a value in the edition next").
+    pub(super) fn signs_before_string(&mut self, node: ast::BinExpr, rhs: &Expr) -> R<()> {
+        let sign = node
+            .node()
+            .child_tokens()
+            .skip(1)
+            .find(|t| matches!(t.kind, Plus | Minus));
+        match sign {
+            Some(t) if rhs.ty == Ty::Str && self.next_numbers(t.span) => {
+                let shown = show_bytes(self.text(t.span));
+                Err(self.error(
+                    t.span,
+                    format!("`{shown}` before a value needs a number, not a string (the edition `next`)"),
+                ))
+            }
+            _ => Ok(()),
+        }
     }
 
     fn binary(&mut self, node: ast::BinExpr) -> R<Expr> {
@@ -334,6 +376,7 @@ impl Checker<'_> {
         } else {
             (self.expr(l)?, self.expr(r)?)
         };
+        self.signs_before_string(node, &rhs)?;
         self.binary_of(op, (span, op_tok.span), lhs, rhs)
     }
 
