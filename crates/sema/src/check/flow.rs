@@ -688,6 +688,8 @@ impl<'a> Checker<'a> {
         let value = if e.qb.is_float() {
             let single = self.convert_exact(e, Ty::F32);
             super::expr::conv(single, Ty::I32, ConvKind::RoundEven)
+        } else if self.next_numbers(e.span) {
+            self.store(e, Ty::I32)?
         } else {
             self.convert_exact(e, Ty::I32)
         };

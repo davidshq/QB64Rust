@@ -22,6 +22,50 @@ return (uint64)a|((uint64)b&(a<0?~0ull:0ull));\n}\n";
 /// design D6).
 pub(crate) const LENT_RUNTIME: &str = include_str!("lent_rt.h");
 
+/// Written into a program of the edition `next` that has a whole number which may not fit (OpenSpec change
+/// `next-numbers`, design D4).
+pub(crate) const NUM_RUNTIME: &str = include_str!("num_rt.h");
+
+/// C++'s comparison operator for `op`.
+fn comparison(op: BinOp) -> &'static str {
+    #[expect(clippy::wildcard_enum_match_arm, reason = "the callers have a comparison")]
+    match op {
+        BinOp::Eq => "==",
+        BinOp::Ne => "!=",
+        BinOp::Lt => "<",
+        BinOp::Gt => ">",
+        BinOp::Le => "<=",
+        BinOp::Ge => ">=",
+        _ => unreachable!("{op:?} is no comparison"),
+    }
+}
+
+/// The helper of `num_rt.h` for a checked operator.
+fn checked_helper(op: BinOp) -> &'static str {
+    match op {
+        BinOp::Add => "num_add",
+        BinOp::Sub => "num_sub",
+        BinOp::Mul => "num_mul",
+        BinOp::IDiv => "num_idiv",
+        BinOp::Mod => "num_mod",
+        BinOp::Div
+        | BinOp::Pow
+        | BinOp::Eq
+        | BinOp::Ne
+        | BinOp::Lt
+        | BinOp::Gt
+        | BinOp::Le
+        | BinOp::Ge
+        | BinOp::And
+        | BinOp::Or
+        | BinOp::Xor
+        | BinOp::Eqv
+        | BinOp::Imp
+        | BinOp::AndAlso
+        | BinOp::OrElse => unreachable!("{op:?} is never checked"),
+    }
+}
+
 impl Emitter<'_> {
     /// Each place that a call of `proc` lends, with the array that may be resized it is an element of, or lies in one of: an
     /// argument passed by reference that the procedure does not copy on entry.
@@ -368,6 +412,21 @@ impl Emitter<'_> {
                 };
                 let float = matches!(from.ty, Ty::F32 | Ty::F64 | Ty::F80);
                 match (how, v.ty, cast) {
+                    (Conv::Fit, ty, _) => {
+                        self.nums = true;
+                        if let Ty::Bit { .. } = v.qb {
+                            let (low, high) = qb64rust_ir::int_range(v.qb);
+                            #[expect(clippy::cast_possible_truncation, reason = "kept as its 64 bits")]
+                            let bound = |n: i128| int_const(n as i64, ty);
+                            format!("num_fit_in<{}>({x},{},{})", c_type(ty), bound(low), bound(high))
+                        } else {
+                            format!("num_fit<{}>({x})", c_type(ty))
+                        }
+                    }
+                    (Conv::FitColor, ty, _) => {
+                        self.nums = true;
+                        format!("num_fit_color<{}>({x})", c_type(ty))
+                    }
                     (Conv::RoundEven, Ty::I32, _) => format!("qbr_float_to_long({x})"),
                     (Conv::RoundEven, _, _) => format!("qbr({x})"),
                     (Conv::Cast, _, Some(helper)) if float => {
@@ -379,7 +438,29 @@ impl Emitter<'_> {
                     _ => format!("(({})({x}))", c_type(v.ty)),
                 }
             }
-            ExprKind::Binary { op, lhs, rhs } => {
+            ExprKind::Binary {
+                op,
+                checked: true,
+                lhs,
+                rhs,
+            } => {
+                self.nums = true;
+                let (a, b) = (self.value(lhs), self.value(rhs));
+                format!("{}<{}>({a},{b})", checked_helper(*op), c_type(v.ty))
+            }
+            // A signed and an unsigned whole number, which C++ would compare as two unsigned ones.
+            ExprKind::Binary { op, lhs, rhs, .. }
+                if op.is_comparison()
+                    && lhs.ty.is_int()
+                    && rhs.ty.is_int()
+                    && lhs.ty.is_unsigned() != rhs.ty.is_unsigned()
+                    && lhs.ty != rhs.ty =>
+            {
+                self.nums = true;
+                let (a, b) = (self.value(lhs), self.value(rhs));
+                format!("(-(num_cmp({a},{b}){}0))", comparison(*op))
+            }
+            ExprKind::Binary { op, lhs, rhs, .. } => {
                 let (a, b) = (self.value(lhs), self.value(rhs));
                 // As the old compiler writes them (`studies\02` §1.4); comparisons turn C's 1 into -1. `/` is followed
                 // by a space: `*a/*b` would open a comment.

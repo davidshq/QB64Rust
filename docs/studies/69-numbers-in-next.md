@@ -181,8 +181,19 @@ the time relative to today. They are from one Windows machine in use, and rounds
   answer more often, is nearly free once there are checks.
 - The running sum of 0.37 is not explained, and is no reason for 32 bits.
 - The checks of `/` and of the store into a `LONG`, decided on 2026-12-18, cost nothing that shows.
-- **Not measured:** the wasm target, whose 64-bit multiplication has no check for overflow in hardware; whole programs; the
-  size of the C++. A game is to be measured before the rule is built for good.
+
+**In real programs, and on wasm.** Measured on 2026-12-28 with a prototype of the compiler, on BASIC programs. Medians of five
+rounds; 1 is today. A default build has no `-O2`:
+
+| Loop | Native default | Native `-O2` | wasm default | wasm `-O2` |
+|---|---|---|---|---|
+| A running sum | 4.0 | 1.08 | 6.9 | 1.7 |
+| Filling an array | 1.6 | 0.9 | 2.3 | 1.3 |
+| Multiplying matrices | 1.8 | 1.1 | 2.0 | 1.4 |
+| Recursive calls (Fibonacci) | 1.04 | 1.0 | 1.15 | 0.8 |
+
+Civil War Strategy, played by the computer on both sides in the default build, takes 1.02 times as long native and 1.09 on
+wasm. It never relied on wrapping. Its C++ grows by 5%. More: `design.md` of the OpenSpec change `next-numbers`, Context.
 
 ## 6. The panel's view
 

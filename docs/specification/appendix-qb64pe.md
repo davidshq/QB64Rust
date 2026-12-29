@@ -27,9 +27,19 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 |---|---|---|---|
 | 2 | A source file is UTF-8 | It is code page 437, and read as bytes | `source.file.1` |
 | 4 | A string holds UTF-8 | It holds code page 437: one byte is one character | `type.str.2` |
+| 4 | A number written without a type takes it from the operand or the target beside it, and is a `DOUBLE` elsewhere | Its digits and the letter `E` give its type: 2.1 and 1E3 are `SINGLE`s | `type.lit.1`, `type.lit.2`, `expr.type.4` |
+| 4 | `&HFFFF` is 65535 | It is -1: the digits are the bits of the narrowest type | `type.lit.3` |
 | 5 | A name that is not declared is an error | It is a new variable, or a new array of 0 to 10 | `decl.var.1` |
 | 5 | A variable that a `DIM` or `STATIC` declares in a block is known in that block | It is known to the end of the main module or the procedure | `decl.scope.1`, `decl.scope.9` |
 | 5 | A `DIM` that runs again gives its variables their first values | It does nothing, or raises error 10 for a dynamic array | `decl.var.7` |
+| 6 | A whole number that does not fit raises error 6 when it is stored | It keeps its lowest bits: 70000 is 4464 in an `INTEGER` | `conv.num.3` |
+| 6 | A fraction stored in 16 bits or fewer is rounded once: 2.5000001 is 3 | It is made a `SINGLE` first: 2.5000001 is 2 in an `INTEGER` | `conv.num.1` |
+| 7 | Whole numbers compute in 64 bits, and a result that does not fit raises error 6 | They compute in 32 bits, or in 64 with a 64-bit operand, and wrap | `expr.type.3`, `expr.val.1` |
+| 7 | Fractions compute in `DOUBLE`, and two `SINGLE`s in `SINGLE` | A whole number beside a `SINGLE` computes in `SINGLE`, and `/` of two whole numbers in `_FLOAT` | `expr.type.2` |
+| 7 | A result prints in the type it was computed in | It may report another: `i ^ .5` prints 7 digits, `(i + 0) ^ .5` prints 16 | `expr.type.2` |
+| 7 | Whole numbers compare by value | A negative number beside a wide unsigned one is read as a large one | `expr.type.2` |
+| 7 | A comparison of a `SINGLE` with a `DOUBLE` is made in `DOUBLE` | It is made in `SINGLE` | `expr.type.4` |
+| 7 | `_ANDALSO`, `_ORELSE` and `_NEGATE` take .4 as true | They round it to 0 first | `expr.type.7`, `expr.order.4` |
 | 7 | A string in a variable is read where it stands: `s + G` has `s` as it was before `G` ran | It is read when the strings are joined, after `G` ran | `expr.order.3` |
 | 9 | The indexes of the target are evaluated, and then the value | For a number stored in a member of an array's element, and for a record that a FUNCTION gives, the value is evaluated first | `assign.order.1` |
 | 9 | The targets of a call with several results are evaluated before the call | After it, each before its store | `assign.many.2` |
@@ -54,6 +64,9 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 5 | A declaration without a type, and `DEFINT` and the like, which set its type by the first letter | Errors | `decl.var.4`, `decl.def.1`, `proc.def.4` |
 | 3 | `'$DYNAMIC` and `'$STATIC` | Errors | `meta.set.1` |
 | 5 | `DIM SHARED` and `COMMON` in a block | Errors | `decl.scope.10` |
+| 4 | A number that its suffix's type does not hold: `&HFF%%` is -1 | An error | `type.lit.4` |
+| 6 | A written number stored in a type that does not hold it: `i% = 70000` | An error | `conv.num.6` |
+| 6 | A 32-bit color stored in a `LONG` | An error | `conv.num.7` |
 | 10 | A label that nothing names | An error | `flow.jump.9` |
 | 10 | A `GOTO` into a block, and a `RUN` to a label in one | An error | `flow.jump.4` |
 | 11 | `DECLARE SUB` and `DECLARE FUNCTION` | Errors. Nothing needs them | `proc.decl.1` |

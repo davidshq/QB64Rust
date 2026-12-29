@@ -983,8 +983,9 @@ fn expr(p: &Program, e: &Expr, depth: usize, out: &mut String) {
             writeln!(out, "{pad}Convert {how:?} : {types}").unwrap();
             expr(p, from, depth + 1, out);
         }
-        ExprKind::Binary { op, lhs, rhs } => {
-            writeln!(out, "{pad}Binary {op:?} : {types}").unwrap();
+        ExprKind::Binary { op, checked, lhs, rhs } => {
+            let how = if *checked { " checked" } else { "" };
+            writeln!(out, "{pad}Binary {op:?}{how} : {types}").unwrap();
             expr(p, lhs, depth + 1, out);
             expr(p, rhs, depth + 1, out);
         }

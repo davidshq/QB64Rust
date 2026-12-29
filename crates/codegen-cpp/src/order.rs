@@ -44,6 +44,9 @@ pub(crate) enum Raises {
     /// Only error 91, of a field read through `NOTHING` (OpenSpec change `ref-type`, design D8). Two such parts give
     /// the same error and a zero field in either order.
     Nothing,
+    /// Only error 6, of a whole number that does not fit (OpenSpec change `next-numbers`, design D4). Two such parts give
+    /// the same error and 0 in either order.
+    Overflow,
     /// Any other error, or more than one.
     Other,
 }
@@ -93,6 +96,13 @@ impl Class {
         reads: false,
     };
 
+    /// Error 6 of a whole number that does not fit.
+    const OVERFLOW: Class = Class {
+        state: false,
+        raises: Raises::Overflow,
+        reads: false,
+    };
+
     pub(crate) fn join(self, other: Class) -> Class {
         Class {
             state: self.state || other.state,
@@ -107,8 +117,8 @@ impl Class {
 }
 
 /// Whether evaluating `a` and `b` in the other order could change what the program does (design D3): one
-/// changes state and the other is not a constant, or both raise, unless both raise only error 9 from index checks, or
-/// both only error 91.
+/// changes state and the other is not a constant, or both raise, unless both raise only error 9 from index checks, both
+/// only error 91, or both only error 6.
 pub(crate) fn conflict(a: Class, b: Class) -> bool {
     let state = (a.state && b.reads) || (b.state && a.reads);
     let raises =
@@ -381,6 +391,7 @@ impl Ctx<'_> {
                 };
                 all(&mut index.iter()).join(found).join(Class::READS)
             }
+            ExprKind::Convert { how, from } if how.may_raise() => self.expr(from).join(Class::OVERFLOW),
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.expr(from),
             // A lookup that fails raises error 5, as a built-in does.
             ExprKind::EnumLookup { arg, .. } => self.expr(arg).join(Class::RAISES),
@@ -399,9 +410,10 @@ impl Ctx<'_> {
             ExprKind::New { fields, .. } => all(&mut fields.iter().map(|(_, v)| v)).join(Class::RAISES),
             ExprKind::RefCompare { lhs, rhs, .. } => self.expr(lhs).join(self.expr(rhs)),
             ExprKind::Record(from) => self.expr(from).join(Class::NOTHING),
-            ExprKind::Binary { op, lhs, rhs } => {
+            ExprKind::Binary { op, checked, lhs, rhs } => {
                 let own = match op {
                     BinOp::IDiv | BinOp::Mod | BinOp::Pow => Class::RAISES,
+                    BinOp::Add | BinOp::Sub | BinOp::Mul if *checked => Class::OVERFLOW,
                     BinOp::Add
                     | BinOp::Sub
                     | BinOp::Mul
@@ -1366,6 +1378,7 @@ mod tests {
             Ty::I32,
             ExprKind::Binary {
                 op,
+                checked: false,
                 lhs: Box::new(a),
                 rhs: Box::new(b),
             },

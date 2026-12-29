@@ -127,65 +127,50 @@ PRINT NOT 1 = 2     ' -1: the same as NOT (1 = 2)
   string operand is an error. So is a string with a number.
   <!-- src: language/numeric-semantics "Comparisons"; crates\sema\src\check\ops.rs -->
   <!-- test: tests\differential\str\concat.bas; tests\differential\str\compare.bas -->
-- `expr.type.2` (open: Q3) With numbers, the operator computes in one type, the *computing type*, to which both operands are
-  first converted. So a `LONG` of 16777217 plus a `SINGLE` of 0 computes in `SINGLE`, and prints 1.677722E+07.
-  <!-- open: Q3 -->
-  <!-- src: crates\sema\src\check\ops.rs; language/numeric-semantics "Division"; language/numeric-semantics "Power" -->
-  <!-- test: tests\differential\ops\add.bas; tests\differential\ops\div.bas -->
+- `expr.type.2` With numbers, the operator computes in one type, the *computing type*, to which both operands are first
+  converted. The result has that type, unless a rule below says otherwise. So a `LONG` of 16777217 plus a `SINGLE` of 0
+  computes in `DOUBLE`, and prints 16777217.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\written.bas -->
 
   | Operator | Operands | Computing type |
   |---|---|---|
-  | `+` `-` `*` | both integers | `expr.type.3` |
-  | `+` `-` `*` | one or both floating-point | The widest floating-point type among them; an integer's width does not count |
-  | `/` | both integers | `_FLOAT` |
-  | `/` | one or both floating-point | The widest floating-point type among them |
-  | `^` | any | `_FLOAT` |
-  | `\` `MOD` `AND` `OR` `XOR` `_ANDALSO` `_ORELSE` | any | `expr.type.3`, with a floating-point operand first rounded to `_INTEGER64` |
-  | comparisons | both floating-point | `expr.type.4` |
-  | comparisons | otherwise | As for `+` |
+  | `+` `-` `*` `\` `MOD` | both integers | `expr.type.3` |
+  | `+` `-` `*` `/` `^` | one or both floating-point | `SINGLE` for two `SINGLE`s, `_FLOAT` when either is a `_FLOAT`, else `DOUBLE` |
+  | `/` `^` | both integers | `DOUBLE` |
+  | `\` `MOD` | one or both floating-point | `expr.type.3`, with a floating-point operand first rounded to `_INTEGER64` |
+  | `AND` `OR` `XOR` `EQV` `IMP` | any | `expr.type.5`, with a floating-point operand first rounded to `_INTEGER64` |
+  | comparisons | both integers | None: the two values are compared, whatever their types |
+  | comparisons | one or both floating-point | As for `+` |
 
-- `expr.type.3` For two integers the computing type is the first of these that fits: `_UNSIGNED _INTEGER64` if either
-  operand has that type; `_INTEGER64` if either has that type; `_UNSIGNED LONG` if either has that type; else `LONG`.
-  <!-- src: language/numeric-semantics "Arithmetic with unsigned, narrow and bit operands" -->
-  <!-- test: tests\differential\ops\add.bas; tests\differential\ops\mul.bas -->
-- `expr.type.4` (open: Q4) A comparison of two floating-point operands computes in the *narrower* of their two types. A `SINGLE`
-  set to 2.1 is equal to 2.1.
-  <!-- open: Q4 -->
-  <!-- src: language/numeric-semantics "Comparisons" -->
+- `expr.type.3` For two integers the computing type is `_UNSIGNED _INTEGER64` if either operand has that type, and else
+  `_INTEGER64`.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\generated_operators.bas -->
+- `expr.type.4` A number written in the program takes its type from the other operand (`type.lit.2`). So a `SINGLE` set to 2.1
+  is equal to 2.1, and not to a `DOUBLE` set to 2.1.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\written.bas -->
+- `expr.type.5` For two unsigned operands, the type of a bit operation is that of the wider one. A number written in the
+  program that this type holds counts as one of it. With any other operands it is `_UNSIGNED _INTEGER64` if either operand
+  has that type, and else `_INTEGER64`. `EQV` and `IMP` complement in this type.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\generated_operators.bas -->
+- `expr.type.6` The prefix operator `-` computes in `_INTEGER64` for an integer, and else in its operand's type. `NOT` of an
+  unsigned integer has its operand's type, and any other `NOT` is an `_INTEGER64`, with a floating-point operand first
+  rounded.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\generated_operators.bas -->
+- `expr.type.7` A comparison has the type `LONG`, and so have `_ANDALSO`, `_ORELSE` and `_NEGATE`. These three take each operand
+  as a condition: true for any number but 0, a fraction too.
+  <!-- src: crates\sema\src\check\numbers.rs -->
   <!-- test: tests\differential\ops\eq.bas -->
-- `expr.type.5` `EQV` and `IMP` work as `AND` does, but first complement the left operand in its own width, or in 32
-  bits if it is narrower.
-  <!-- src: language/numeric-semantics "Arithmetic with unsigned, narrow and bit operands" -->
-  <!-- test: tests\differential\ops\eqv.bas; tests\differential\ops\imp.bas -->
-- `expr.type.6` A prefix operator computes in its operand's type, or in `LONG` if that is an integer type of fewer
-  than 32 bits. `NOT` and `_NEGATE` first round a floating-point operand to `_INTEGER64`.
-  <!-- src: crates\sema\src\check\ops.rs; language/numeric-semantics "Logical operators" -->
-  <!-- test: tests\differential\unary\unary.bas -->
-- `expr.type.7` A comparison has the type `LONG`.
-  <!-- src: language/numeric-semantics "Comparisons" -->
-  <!-- test: tests\differential\ops\eq.bas -->
-- `expr.type.8` (open: Q5) Every other operator with an integer result *reports* the type `_INTEGER64`, or `_UNSIGNED
-  _INTEGER64` when its operands are all unsigned and one has 64 bits. The reported type decides how the value prints
-  and what an operation around it gives, but not how wide the operation computes. With `i` an `INTEGER` holding 2,
-  `i ^ .5` prints 1.414214 and `(i + 0) ^ .5` prints 1.414213562373095.
-  <!-- open: Q5 -->
-  <!-- src: language/numeric-semantics "Arithmetic with unsigned, narrow and bit operands" -->
-  <!-- test: tests\differential\ops\add.bas -->
-- `expr.type.9` The result of `^` reports the widest of its operands' types, where an integer of up to 16 bits counts
-  as `SINGLE`, one of up to 32 bits as `DOUBLE` and a wider one as `_FLOAT`.
-  <!-- src: language/numeric-semantics "Power"; crates\sema\src\check\ops.rs -->
-  <!-- test: tests\differential\ops\pow.bas -->
-- `expr.type.10` With an `_OFFSET` operand, `^` is an error. `/`, and `*` with a floating-point operand, compute in
-  `_FLOAT` and round the result to an integer. Every other operator computes on integers, a floating-point operand
-  rounded first. The result is an `_OFFSET`, unsigned unless an `_OFFSET` operand is signed, and a comparison's is
-  `LONG`. With `o` an `_OFFSET` holding 10, `o / 4` is 2.
-  <!-- src: language/numeric-semantics "_OFFSET operands" -->
-  <!-- test: verification\v21_x28_offset_power.bas -->
-- `expr.type.11` A `_BIT * n` operand takes part as a `LONG` when n is at most 32, and as an `_INTEGER64` above; an
-  `_UNSIGNED _BIT * n` as the unsigned type of the same width. Where `expr.type.8` and `expr.type.9` count an
-  operand's bits, a `_BIT * n` counts n.
-  <!-- src: crates\sema\src\lib.rs; language/numeric-semantics "Arithmetic with unsigned, narrow and bit operands" -->
-  <!-- test: tests\differential\ops\add.bas -->
+- `expr.type.10` An `_OFFSET` operand is an integer like any other. With one, `^` is an error.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: verification\v21_x28_offset_power.bas; crates\driver\tests\it\numbers\generated_operators.bas -->
+- `expr.type.11` A `_BIT * n` operand is the integer it holds. Where `expr.type.5` asks which operand is wider, it counts n bits.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\generated_operators.bas -->
 
 ## 7.4 Order of evaluation
 
@@ -203,7 +188,7 @@ PRINT NOT 1 = 2     ' -1: the same as NOT (1 = 2)
   <!-- src: crates\driver\tests\it\source_order.rs -->
   <!-- test: crates\driver\tests\it\source_order\values.bas -->
 - `expr.order.4` The right operand of `_ANDALSO` is not evaluated when the left one is 0, nor that of `_ORELSE` when
-  the left one is not 0. The left one is rounded first, so `0.4 _ANDALSO F` does not call `F`.
+  the left one is not 0. The left one is not rounded: `0.4 _ANDALSO F` calls `F`.
   <!-- src: language/numeric-semantics "Logical operators"; language/evaluation-order "Orders the C++ already fixes stay as they are" -->
   <!-- test: tests\differential\ops\andalso.bas; tests\differential\ops\orelse.bas -->
 
@@ -219,11 +204,10 @@ PRINT -7 \ 2        ' -3
 
 ### Semantics
 
-- `expr.val.1` (open: Q10) `+`, `-` and `*` on integers wrap in two's complement. No error is raised. With `x` a `LONG` holding
-  2147483647, `x + 1` is -2147483648.
-  <!-- open: Q10 -->
-  <!-- src: language/numeric-semantics "Integer arithmetic width" -->
-  <!-- test: verification\v11_wrap_o2.bas -->
+- `expr.val.1` `+`, `-`, `*` and `\` on integers give the true result. One that the computing type does not hold raises error 6.
+  With `x` a `LONG` holding 2147483647, `x + 1` is 2147483648.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\generated_operators.bas -->
 - `expr.val.2` `\` divides and drops the fraction, so `-7 \ 2` is -3. `MOD` gives the remainder with the sign of the
   left operand, so `-7 MOD 3` is -1.
   <!-- src: language/numeric-semantics "Integer division and MOD" -->
@@ -252,10 +236,9 @@ PRINT -7 \ 2        ' -3
 - `expr.val.8` A right operand of 0 raises error 11 in `\` and `MOD`. If the program goes on, the result is 0.
   <!-- src: language/numeric-semantics "Integer division and MOD" -->
   <!-- test: verification\v02b_idiv_zero.bas; verification\v17_g_mod_zero.bas -->
-- `expr.val.9` The smallest value of a signed computing type divided by -1 raises error 6 with `\`, and gives 0 with
-  `MOD`.
-  <!-- src: language/numeric-semantics "Integer division and MOD" -->
-  <!-- test: verification\v17_g_long_min_div.bas; verification\v17_g_int64_min_div.bas -->
+- `expr.val.9` The smallest `_INTEGER64` divided by -1 raises error 6 with `\`, and gives 0 with `MOD`.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\whole.bas -->
 - `expr.val.10` `^` with a negative left operand and a right one that is not whole raises error 5. So does 0 to a
   negative power.
   <!-- src: language/numeric-semantics "Power" -->
@@ -277,5 +260,4 @@ PRINT -7 \ 2        ' -3
 
 The rules marked open describe what the compiler does today; their questions, Q1 to Q10, are in
 `docs\studies\67-language-specification.md` §7. Q11, a fraction stored in an integer, belongs to
-conversions (`conv.num.1`). A ruling on Q3, Q4, Q5 or Q10 changes how numbers work in `next` as a whole; the study says that those
-need a study of their own.
+conversions (`conv.num.1`).

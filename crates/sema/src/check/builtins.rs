@@ -5,6 +5,7 @@ use super::expr::{Use, conv};
 use super::ops::{held, rotated, widest};
 use super::places::numeric_type;
 use super::{Checker, Failed, R};
+use crate::builtins::takes_color;
 use crate::builtins::{
     MEM_RESULTS, Rule, Slot, StmtRule, StmtSlot, StmtSupported, Supported, lookup, result_types, slots, stmt_lookup,
     stmt_slots,
@@ -101,7 +102,15 @@ impl Checker<'_> {
         }
         match s.rule {
             Rule::Len => return self.len(s, list, span),
-            Rule::Val => return self.val(s, list, span),
+            Rule::Val => {
+                let plain = list.is_some_and(|l| l.type_arg().is_none());
+                let e = self.val(s, list, span)?;
+                return Ok(if plain && self.next_numbers(span) {
+                    self.convert_exact(e, Ty::F64)
+                } else {
+                    e
+                });
+            }
             Rule::Fixed(_) if list.is_some() && slots(s).is_empty() => {
                 // Measured: `_SCREENEXISTS(1)`, `ERR(1)`, `ERL(1)` are "Incorrect number of arguments"
                 // (`verification\v26_x75`–`x77`).
@@ -145,6 +154,7 @@ impl Checker<'_> {
         let slots = slots(s);
         let filled = self.filled_slots(s, &slots, list, span)?;
         let mut args = Vec::with_capacity(slots.len());
+        let mut signed = false;
         for (k, (&(slot, _), node)) in slots.iter().zip(filled).enumerate() {
             let Some(node) = node else {
                 args.push(None);
@@ -181,12 +191,21 @@ impl Checker<'_> {
             } else {
                 self.expr(node)?
             };
+            if k == 0 {
+                signed = e.qb.is_signed() || self.is_written(&e);
+            }
             let which = if slots.len() == 1 {
                 format!("`{name}`")
             } else {
                 format!("argument {} of `{name}`", k + 1)
             };
-            args.push(Some(self.slot_arg(s.rule, slot, k, e, &which)?));
+            args.push(Some(self.slot_arg(s.id, s.rule, slot, k, e, &which)?));
+        }
+        let next = self.next_numbers(span);
+        if next && s.rule == Rule::Widest {
+            let values: Vec<&Expr> = args.iter().flatten().collect();
+            let common = self.common_type(&values);
+            args = args.into_iter().map(|a| a.map(|a| self.as_common(a, common))).collect();
         }
         let (ty, qb) = if s.rule == Rule::Widest {
             // Measured: `_CLAMP(a, b, c)` is typed as `widest(widest(a, b), c)` (`qb64pe.bas` 20844).
@@ -206,12 +225,13 @@ impl Checker<'_> {
         } else {
             result_types(s, &args, self.prog.pointer_bytes())
         };
-        Ok(Expr {
+        let e = Expr {
             span,
             ty,
             qb,
             kind: ExprKind::Call { builtin: s.id, args },
-        })
+        };
+        Ok(if next { self.next_result(s.id, e, signed) } else { e })
     }
 
     /// `_TOSTR$(e)` of a number already checked, as a call with one argument is checked: the text of a number in
@@ -221,7 +241,7 @@ impl Checker<'_> {
         self.runtime_part(s.id, s.name, span)?;
         let slots = slots(s);
         let mut args = Vec::with_capacity(slots.len());
-        args.push(Some(self.slot_arg(s.rule, slots[0].0, 0, e, "`_TOSTR$`")?));
+        args.push(Some(self.slot_arg(s.id, s.rule, slots[0].0, 0, e, "`_TOSTR$`")?));
         args.resize(slots.len(), None);
         let (ty, qb) = result_types(s, &args, self.prog.pointer_bytes());
         Ok(Expr {
@@ -336,6 +356,13 @@ impl Checker<'_> {
         };
         let then = self.expr(a)?;
         let else_ = self.expr(b)?;
+        let next = self.next_numbers(span) && then.ty.is_numeric() && else_.ty.is_numeric();
+        let (then, else_) = if next {
+            let common = self.common_type(&[&then, &else_]);
+            (self.as_common(then, common), self.as_common(else_, common))
+        } else {
+            (then, else_)
+        };
         let (ty, qb) = match (then.ty == Ty::Str, else_.ty == Ty::Str) {
             (true, true) => (Ty::Str, Ty::Str),
             (false, false) => {
@@ -382,8 +409,25 @@ impl Checker<'_> {
         }
     }
 
+    /// The type a number is printed in ([`Ty::printed`]); in the edition `next` the one that holds it.
+    pub(super) fn shown_type(&self, e: &Expr) -> Ty {
+        if self.next_numbers(e.span) {
+            e.ty
+        } else {
+            e.qb.printed()
+        }
+    }
+
     /// An argument converted to its slot (design D3; measured `v20_a_slots`). `which` names it in errors.
-    fn slot_arg(&mut self, rule: Rule, slot: Slot, k: usize, e: Expr, which: &str) -> R<Expr> {
+    fn slot_arg(
+        &mut self,
+        id: qb64rust_builtins::BuiltinId,
+        rule: Rule,
+        slot: Slot,
+        k: usize,
+        e: Expr,
+        which: &str,
+    ) -> R<Expr> {
         let string = e.ty == Ty::Str;
         let wants_string = match (rule, slot) {
             // `STRING$(n, s$)` takes the first byte of a string in its second slot.
@@ -419,6 +463,32 @@ impl Checker<'_> {
         if takes_as_is(rule) {
             return Ok(e);
         }
+        if self.next_numbers(e.span) {
+            match slot {
+                Slot::Long if takes_color(id, k) => return Ok(self.color_argument(e, Ty::I32)),
+                Slot::ULong if takes_color(id, k) => return Ok(self.color_argument(e, Ty::U32)),
+                Slot::ColorOrTile => return Ok(self.color_argument(e, Ty::U32)),
+                // The 64 bits of the value, a negative one's too.
+                Slot::UInt64 => return Ok(self.as_operand(e, Ty::U64)),
+                Slot::Integer if e.ty.is_int() => {
+                    // Whether it is 0: the condition of `_ASSERT`.
+                    let not = self.next_prefix(crate::UnOp::Negate, e.span, e);
+                    return Ok(self.next_prefix(crate::UnOp::Negate, not.span, not));
+                }
+                Slot::Long
+                | Slot::Int64
+                | Slot::Integer
+                | Slot::Double
+                | Slot::Float
+                | Slot::AnyNumeric
+                | Slot::Str
+                | Slot::ULong
+                | Slot::Block
+                | Slot::Bytes
+                | Slot::Offset
+                | Slot::Mem => {}
+            }
+        }
         Ok(match slot {
             Slot::Long => self.store(e, Ty::I32)?,
             // `qbr_float_to_long` of the value as it is, as the old compiler writes it: the function takes a `float`,
@@ -436,8 +506,8 @@ impl Checker<'_> {
             Slot::Double => self.convert_exact(e, Ty::F64),
             Slot::Float => e,
             Slot::AnyNumeric => {
-                let qb = e.qb.printed();
-                self.convert_exact(e, qb)
+                let shown = self.shown_type(&e);
+                self.convert_exact(e, shown)
             }
             Slot::Str | Slot::Block | Slot::Bytes | Slot::Mem => unreachable!("handled above"),
         })
@@ -1466,7 +1536,7 @@ impl Checker<'_> {
                     };
                     match form.rule {
                         StmtRule::Plain | StmtRule::Graphics | StmtRule::File | StmtRule::Log(_) => {
-                            StmtArg::Value(self.slot_arg(Rule::Plain, slot, k - 1, e, &which)?)
+                            StmtArg::Value(self.slot_arg(form.id, Rule::Plain, slot, k - 1, e, &which)?)
                         }
                         StmtRule::Close | StmtRule::Swap | StmtRule::MidAssign | StmtRule::AscAssign => {
                             unreachable!("`{}` has a node of its own (`check\\io.rs`)", form.name)

@@ -13,3 +13,7 @@ fails when a chapter uses a name of this list.
   `flow.jump.4` (user, 2026-12-19).
 - `error.trap.1` to `error.trap.4`, on the handler of `ON ERROR`, and `error.resume.1` to `error.resume.7`, on `RESUME`:
   both are errors, by `error.trap.7` (user, 2026-12-26). The open question Q37 of `error.resume.6` went with them.
+- `conv.num.2`, on a fraction that was made a `SINGLE` before it was stored in 16 bits or fewer: it is rounded once, by
+  `conv.num.1` (`DECISIONS.md` 2026-12-18, Q17).
+- `expr.type.8`, on the type an operator reported beside the one it computed in, and `expr.type.9`, on the one `^` reported: a
+  value has one type, by `expr.type.2` (`DECISIONS.md` 2026-12-18, Q5).

@@ -112,30 +112,30 @@ lead_word      = <a name other than _UNSIGNED and UNSIGNED> .
 DIM d AS DOUBLE
 d = 0.1             ' the DOUBLE nearest to .1
 PRINT 32767 + 1     ' 32768
-PRINT &HFFFF        ' -1
-PRINT &HFFFF&       ' 65535
+PRINT &HFFFF        ' 65535
+s = 2.1             ' s AS SINGLE
+PRINT s = 2.1       ' -1
 ```
 
 ### Semantics
 
-- `type.lit.1` A number of digits alone has the narrowest of the types `INTEGER`, `LONG` and `_INTEGER64` that holds it.
-  With a type suffix it has the suffix's type.
-  <!-- src: language/numeric-semantics "Integer literal typing" -->
-  <!-- test: tests\frontend\literal_typing; tests\corpus\slice\s01_literals -->
-- `type.lit.2` A number with a `.` or an exponent is floating-point. With neither a suffix nor an exponent it is a
-  `SINGLE` when it has up to 7 significant digits, a `DOUBLE` with up to 16, and otherwise a `_FLOAT`. The exponent's
-  letter `E` makes it a `SINGLE`, `D` a `DOUBLE` and `F` a `_FLOAT`. The value of a `SINGLE` number is the `DOUBLE`
-  nearest to what is written, until it is stored in a `SINGLE`: after `d = 0.1`, a `DOUBLE` holds the `DOUBLE` nearest
-  to .1.
-  <!-- src: language/numeric-semantics "Float literal typing" -->
-  <!-- test: tests\frontend\literal_typing; tests\corpus\slice\s01_literals -->
-- `type.lit.3` (open: Q28) A number written with `&H`, `&O` or `&B` stands for its bits. Without a suffix it has the narrowest of
-  `INTEGER`, `LONG` and `_INTEGER64` that has as many bits, and those bits are read as a signed number. So `&HFFFF` is
-  -1, and `&HFFFF&`, a `LONG`, is 65535.
-  <!-- open: Q28 -->
-  <!-- src: language/numeric-semantics "Integer literal typing" -->
-  <!-- test: tests\frontend\literal_typing; verification\v54_b_unsigned_literals -->
-- `type.lit.4` A number too large for its type, or for every type, is an error.
+- `type.lit.1` A number of digits alone is an `_INTEGER64`, and beyond that type's range an `_UNSIGNED _INTEGER64`. With a
+  type suffix it has the suffix's type.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\written.bas -->
+- `type.lit.2` A number with a `.` or an exponent is floating-point. The exponent's letter `D` makes it a `DOUBLE` and `F` a
+  `_FLOAT`, as the suffixes `#` and `##` do. A number without a type of its own, a whole one too, is a `SINGLE` as an operand
+  beside a `SINGLE` or where it is stored in one, and a `_FLOAT` in the same places of a `_FLOAT`. A whole number that a
+  `SINGLE` does not hold exactly, and a number beyond its range, is a `DOUBLE` there. Anywhere else a number with a `.` or an
+  exponent is a `DOUBLE`. A `-` before the number, parentheses around it and the name of a constant without a type count as
+  the number.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\written.bas -->
+- `type.lit.3` A number written with `&H`, `&O` or `&B` is the whole number its digits say, never a negative one: `&HFFFF` is
+  65535.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\written.bas -->
+- `type.lit.4` A number too large for its type, or for every type, is an error: `300~%%`, `&HFF%%`.
   <!-- src: language/numeric-semantics "Integer literal typing" -->
   <!-- test: tests\frontend\literal_overflow -->
 

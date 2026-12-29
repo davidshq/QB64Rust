@@ -32,6 +32,11 @@ The suffix of each unsigned type is the signed type's suffix after `~`: `~%%`, `
 `_UNSIGNED STRING` is taken as `STRING` in a declaration.
 <!-- src: language/numeric-semantics "Numeric types"; verification\v21_a_decls -->
 
+In the edition `next`, a negative value raises error 6 and is not stored, and `u = -1` is a compile error. `_CAST(_UNSIGNED LONG, n)`
+gives the bits. An unsigned number compares by its value with a negative one, and `-u` is a negative number
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\whole.bas; tests\frontend\next_numbers_errors.bas -->
+
 ## Errors
 
 These are compile errors:

@@ -25,6 +25,7 @@ mod io;
 mod library;
 mod mem;
 mod modules;
+mod numbers;
 mod opengl;
 mod ops;
 mod places;
@@ -223,6 +224,8 @@ fn check_once(
         embed_parents: HashMap::new(),
         color_file: program.colors.map(|t| program.tree(t).file),
         color_consts: HashSet::new(),
+        plain_consts: HashSet::new(),
+        marks: HashMap::new(),
         color_set: None,
         first_color: None,
         redim_locals,
@@ -1021,6 +1024,11 @@ struct Checker<'a> {
     /// `CONST` being checked).
     color_file: Option<FileId>,
     color_consts: HashSet<ConstId>,
+    /// The constants without a type, which count as written numbers in the edition `next` ([`numbers::Mark`]).
+    plain_consts: HashSet<ConstId>,
+    /// In the edition `next`, what is known of the literal nodes at these places from how they are written: written
+    /// numbers, with the parentheses and signs around them, and colors.
+    marks: HashMap<Span, numbers::Mark>,
     color_set: Option<u8>,
     first_color: Option<u32>,
 }
@@ -2684,7 +2692,7 @@ impl Checker<'_> {
                     ),
                 ))
             }
-            _ => self.store(value, ty),
+            _ => self.store_at(value, ty, Some(target)),
         }
     }
 

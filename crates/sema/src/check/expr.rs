@@ -43,7 +43,10 @@ impl Checker<'_> {
     /// as a [`Use::Value`] (spec `language/enums`, "A value of another type is refused"), and a reference as any
     /// but a [`Use::Any`].
     pub(super) fn expr_as(&mut self, node: ast::Expr, use_: Use) -> R<Expr> {
-        let e = self.expr_of(node, use_)?;
+        let mut e = self.expr_of(node, use_)?;
+        if self.next_numbers(e.span) {
+            e = self.one_type(e);
+        }
         if use_ != Use::Any && matches!(e.ty, crate::ref_types!()) {
             return Err(self.ref_refused(&e));
         }
@@ -138,6 +141,7 @@ impl Checker<'_> {
                     Use::Value | Use::Place | Use::Stored => Use::Value,
                 };
                 let mut e = self.expr_as(inner, inner_use)?;
+                self.mark_parens(e.span, span);
                 e.span = span;
                 Ok(e)
             }
@@ -206,6 +210,9 @@ impl Checker<'_> {
 
     pub(super) fn number(&mut self, t: Tok, negative: bool) -> R<Expr> {
         let span = t.span;
+        if self.next_numbers(span) {
+            return self.next_number(span, negative);
+        }
         match literal::number(self.text(span), negative) {
             // Held as C++ types its text, believed the suffix's type (design D7).
             Ok(NumLit::Int { value, ty, qb }) => Ok(Expr {
@@ -224,9 +231,17 @@ impl Checker<'_> {
                     kind: ExprKind::Float(text),
                 })
             }
-            Err(LitError::Overflow) => Err(self.error(span, "overflow")),
-            Err(LitError::Error(msg)) => Err(self.error(span, msg)),
-            Err(LitError::Unsupported(what)) => Err(self.unsupported(span, what)),
+            Err(e) => Err(self.literal_error(e, span)),
+        }
+    }
+
+    /// The diagnostic of a number that is no value.
+    pub(super) fn literal_error(&mut self, e: LitError, span: Span) -> Failed {
+        match e {
+            LitError::Overflow => self.error(span, "overflow"),
+            LitError::Error(msg) => self.error(span, msg),
+            LitError::Unsupported(what) => self.unsupported(span, what),
+            LitError::TooLarge(v, ty) => self.does_not_fit(span, v, ty),
         }
     }
 
@@ -246,13 +261,19 @@ impl Checker<'_> {
         // A minus directly before a decimal literal is part of the literal (step C).
         if let (UnOp::Neg, ast::Expr::Literal(lit)) = (op, operand) {
             let t = self.need(lit.token(), span)?;
-            if t.kind == Number && self.text(t.span)[0] != b'&' {
+            // In the edition `next` a number of an unsigned type is no part of its minus: `-5~&` is -5.
+            let unsigned = self.next_numbers(span) && self.text(t.span).contains(&b'~');
+            if t.kind == Number && self.text(t.span)[0] != b'&' && !unsigned {
                 let mut e = self.number(t, true)?;
+                self.mark_parens(e.span, span);
                 e.span = span;
                 return Ok(e);
             }
         }
         let e = self.expr(operand)?;
+        if self.next_numbers(span) && e.ty.is_numeric() {
+            return Ok(self.next_prefix(op, span, e));
+        }
         let Ok(Typed::Num(typing)) = op_typing(Op::Un(op), (e.ty, e.qb), None) else {
             let shown = if op == UnOp::Neg {
                 "unary `-`".to_string()
@@ -320,6 +341,9 @@ impl Checker<'_> {
     /// part of [`Self::binary`] after its operands, which a compound assignment shares (design 2 of
     /// `compound-assign`).
     pub(super) fn binary_of(&mut self, op: BinOp, (span, op_at): (Span, Span), lhs: Expr, rhs: Expr) -> R<Expr> {
+        if self.next_numbers(span) && lhs.ty.is_numeric() && rhs.ty.is_numeric() {
+            return self.next_binary(op, span, lhs, rhs);
+        }
         let typing = match op_typing(Op::Bin(op), (lhs.ty, lhs.qb), Some((rhs.ty, rhs.qb))) {
             Ok(Typed::Num(t)) => t,
             Ok(Typed::Concat) => {
@@ -368,6 +392,7 @@ impl Checker<'_> {
             qb: typing.qb,
             kind: ExprKind::Binary {
                 op,
+                checked: false,
                 lhs: Box::new(lhs),
                 rhs: Box::new(rhs),
             },
@@ -532,11 +557,19 @@ impl Checker<'_> {
     /// `_BIT * n` target takes the value in its storage type; the emitter masks or sign-extends the store (design D5).
     /// A `STRING * n` target takes any string: libqb's `qbs_set` cuts or pads it (design D6).
     pub(super) fn store(&mut self, e: Expr, to: Ty) -> R<Expr> {
+        self.store_at(e, to, None)
+    }
+
+    /// [`Self::store`] into the place written at `target`.
+    pub(super) fn store_at(&mut self, e: Expr, to: Ty, target: Option<Span>) -> R<Expr> {
         match (e.ty == Ty::Str, to.is_string()) {
             (true, true) => return Ok(e),
             (false, false) => {}
             (true, false) => return Err(self.error(e.span, "cannot store a string in a number variable")),
             (false, true) => return Err(self.error(e.span, "cannot store a number in a string variable")),
+        }
+        if self.next_numbers(e.span) && e.ty.is_numeric() && to.is_numeric() {
+            return Ok(self.next_store(e, to, target));
         }
         let to = to.held_value();
         if e.ty.is_float() && to.is_int() {

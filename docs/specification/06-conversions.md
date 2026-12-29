@@ -34,8 +34,8 @@ gives. In which type an operator computes is in chapter 7.
 DIM i AS INTEGER, n AS LONG
 n = 2.5             ' 2
 n = 3.5             ' 4
-i = 70000           ' 4464
-n = 3000000000      ' -1294967296
+i = n * 20000       ' error 6: 80000 does not fit
+i = 70000           ' an error when the program is compiled
 ```
 
 ### Semantics
@@ -45,16 +45,18 @@ n = 3000000000      ' -1294967296
   <!-- open: Q11 -->
   <!-- src: language/numeric-semantics "Storing into an integer variable" -->
   <!-- test: tests\corpus\slice\s03_float_to_int; tests\frontend\store_integer; tests\differential\store\long.bas -->
-- `conv.num.2` (open: Q17) For a type of 16 bits or fewer, the value is made a `SINGLE` before it is rounded. 2.5000001 stored in an
-  `INTEGER` is 2, since the `SINGLE` nearest to it is 2.5, and stored in a `LONG` it is 3.
-  <!-- open: Q17 -->
-  <!-- src: language/numeric-semantics "Storing into an integer variable" -->
-  <!-- test: tests\differential\store\integer.bas; tests\frontend\store_integer -->
-- `conv.num.3` (open: Q10) A whole number that is out of the range of an integer type keeps its lowest bits, as many as the type has.
-  No error is raised.
-  <!-- open: Q10 -->
-  <!-- src: language/numeric-semantics "Storing into an integer variable"; language/numeric-semantics "_BIT stores" -->
-  <!-- test: tests\corpus\slice\s02_integer_wrap; tests\corpus\slice\s22_store_rules; tests\differential\store\bit24.bas -->
+- `conv.num.3` A whole number that the integer type does not hold raises error 6, and nothing is stored. So does a rounded one.
+  `_CAST` gives the lowest bits, as many as the type has, and raises no error.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\generated_stores.bas -->
+- `conv.num.6` A number written in the program that the integer type does not hold is an error where it is stored: `i = 70000`
+  with `i` an `INTEGER`. A computed one, `i = 300 * 300`, raises error 6 when it runs.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\frontend\next_numbers_errors; crates\driver\tests\it\numbers\whole.bas -->
+- `conv.num.7` The value of `_RGB32`, `_RGBA32`, `_HSB32` or `_HSBA32`, and a color's name that `$COLOR:32` gives, is an error
+  where it is stored in a signed type of 32 bits or fewer. An `_UNSIGNED LONG` holds it.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\frontend\next_numbers_errors -->
 - `conv.num.4` (open: Q7) A value stored in a floating-point type is the nearest one that the type has, and of two equally near the
   one whose last bit is 0. A value beyond the type's range becomes infinity, with its sign. No error is raised.
   <!-- open: Q7 -->
@@ -64,8 +66,8 @@ n = 3000000000      ' -1294967296
 ### Not fixed
 
 - `conv.num.5` (open: Q8) What a floating-point value beyond the range of `_INTEGER64` gives as an integer is
-  implementation-defined. On x86-64 Windows, 1D+30 gives 0 in a `LONG` and an `INTEGER`, and -9223372036854775808 in an
-  `_INTEGER64`.
+  implementation-defined. On x86-64 Windows, 1D+30 gives -9223372036854775808 in an `_INTEGER64`, and so raises error 6
+  in a `LONG`.
   <!-- open: Q8 -->
   <!-- src: language/numeric-semantics "Storing into an integer variable" -->
   <!-- test: tests\differential\store\int64.bas -->

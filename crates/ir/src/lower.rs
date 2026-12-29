@@ -1284,15 +1284,16 @@ impl<'a> Lowerer<'a> {
         if !head.is_empty() {
             self.emit(s.span, s.line, head);
         }
+        let by_value = self.p.settings.source_order;
         for c in sel.cases {
             let next = self.label(sel.end_line);
             let mut tests = c.items.iter().map(|item| match item {
-                sema::CaseItem::Is(op, v) => m.compare(*op, &value, v),
+                sema::CaseItem::Is(op, v) => m.compare(by_value, *op, &value, v),
                 sema::CaseItem::Range(low, high) => m.binary(
                     BinOp::AndAlso,
                     Ty::I32,
-                    m.compare(BinOp::Ge, &value, low),
-                    m.compare(BinOp::Le, &value, high),
+                    m.compare(by_value, BinOp::Ge, &value, low),
+                    m.compare(by_value, BinOp::Le, &value, high),
                 ),
             });
             let first = tests.next().expect("a `CASE` has an item");
@@ -1516,6 +1517,7 @@ impl Make {
     fn binary(&self, op: BinOp, ty: Ty, lhs: Expr, rhs: Expr) -> Expr {
         let kind = ExprKind::Binary {
             op,
+            checked: false,
             lhs: Box::new(lhs),
             rhs: Box::new(rhs),
         };
@@ -1523,8 +1525,9 @@ impl Make {
     }
 
     /// A comparison of a `SELECT`'s value with a `CASE` value, which is already of the comparison's type (the value
-    /// is converted to it; narrower only in the edition `next`, as `=` does): -1 or 0, LONG.
-    fn compare(&self, op: BinOp, value: &Expr, item: &Expr) -> Expr {
+    /// is converted to it; narrower only in the edition `next`, as `=` does): -1 or 0, LONG. In the edition `next` two whole
+    /// numbers of which one is signed and the other an `_UNSIGNED _INTEGER64` stay as they are, and compare by value.
+    fn compare(&self, by_value: bool, op: BinOp, value: &Expr, item: &Expr) -> Expr {
         if item.ty == Ty::Str {
             let kind = ExprKind::StrCompare {
                 op,
@@ -1533,7 +1536,16 @@ impl Make {
             };
             return self.expr(Ty::I32, kind);
         }
-        self.binary(op, Ty::I32, self.convert(value.clone(), item.ty), item.clone())
+        let as_they_are = by_value
+            && value.ty.is_int()
+            && item.ty.is_int()
+            && sema::conversion(value.ty, item.ty) != crate::Conv::Widen;
+        let value = if as_they_are {
+            value.clone()
+        } else {
+            self.convert(value.clone(), item.ty)
+        };
+        self.binary(op, Ty::I32, value, item.clone())
     }
 
     /// Between a `FOR` variable's type and the type its loop counts in: wider (exact), or back (an integer keeps

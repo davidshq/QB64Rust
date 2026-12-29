@@ -461,6 +461,7 @@ impl<'a> Checker<'a> {
                 });
                 let end = i32_of(ExprKind::Binary {
                     op: BinOp::Sub,
+                    checked: false,
                     lhs: Box::new(count),
                     rhs: Box::new(i32_of(ExprKind::Int(1))),
                 });
@@ -616,6 +617,7 @@ impl<'a> Checker<'a> {
             qb: Ty::I32,
             kind: ExprKind::Binary {
                 op: BinOp::Gt,
+                checked: false,
                 lhs: Box::new(load(Place::Var(counter), Ty::I32)),
                 rhs: Box::new(int(count, Ty::I32)),
             },
@@ -917,6 +919,7 @@ impl<'a> Checker<'a> {
         let code = self.store(op(crate::TextOp::Code), var_ty)?;
         let next = i32_of(ExprKind::Binary {
             op: BinOp::Add,
+            checked: false,
             lhs: Box::new(i32_of(ExprKind::Load(Place::Var(pos)))),
             rhs: Box::new(op(crate::TextOp::Length)),
         });
@@ -1635,6 +1638,14 @@ impl<'a> Checker<'a> {
             (true, false) => return Err(self.error(e.span, "a `CASE` of a string `SELECT CASE` needs a string")),
             (false, true) => return Err(self.error(e.span, "a `CASE` of a numeric `SELECT CASE` needs a number")),
             (false, false) => {}
+        }
+        if self.next_numbers(e.span) {
+            let (l, r) = self.types_of(BinOp::Eq, selector, &e);
+            let typing = super::numbers::next_typing(super::ops::Op::Bin(BinOp::Eq), l, Some(r));
+            let to = typing
+                .unwrap_or_else(|e| unreachable!("two numbers can be compared: {e:?}"))
+                .right;
+            return Ok(self.as_operand(e, to));
         }
         if self.settings.next_forms {
             // As `selector = item` compares them (spec `language/control-flow`, "The comparisons of a CASE in the edition

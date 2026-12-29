@@ -28,6 +28,16 @@ pub enum LitError {
     /// Another compile error of the old compiler, with its reason.
     Error(&'static str),
     Unsupported(&'static str),
+    /// In the edition `next`, a whole number that the type of its own suffix does not hold.
+    TooLarge(i128, Ty),
+}
+
+/// A number as the edition `next` reads it ([`number_next`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Written {
+    pub value: NumLit,
+    /// It has no type of its own: no suffix, and no exponent letter `D` or `F`.
+    pub written: bool,
 }
 
 /// The type a suffix names, on a name or a number: `%`, `&`, `&&`, `!`, `#`, `##`, `$`, `%%`, `~%%`, `~%`, `~&`,
@@ -92,6 +102,74 @@ fn int_suffix(s: &[u8]) -> Result<Option<Ty>, LitError> {
         Some(Ok(t)) if t.is_int() => Ok(Some(t)),
         Some(Err(e)) => Err(LitError::Error(e)),
         Some(Ok(_)) | None => Err(LitError::Unsupported("this type suffix")),
+    }
+}
+
+/// The narrowest of INTEGER, LONG, `_INTEGER64` and `_UNSIGNED _INTEGER64` that holds `v`.
+pub fn whole_type(v: i128) -> Ty {
+    let holds = |t: Ty| {
+        let (low, high) = range(t);
+        low <= v && v <= high
+    };
+    [Ty::I16, Ty::I32, Ty::I64]
+        .into_iter()
+        .find(|&t| holds(t))
+        .unwrap_or(Ty::U64)
+}
+
+/// A numeric literal token in the edition `next` (OpenSpec change `next-numbers`, design D3; spec
+/// `language/numeric-semantics`, "Written numbers in other bases in the edition next" and "A written number that does not
+/// fit in the edition next"). An `&H`, `&O` or `&B` number is the whole number its digits say. One with a suffix has the
+/// suffix's type, which holds it. A fraction is a DOUBLE unless its suffix or its letter `D` or `F` says another type.
+pub fn number_next(text: &[u8], negative: bool) -> Result<Written, LitError> {
+    let whole = |v: i128, suffix: &[u8]| {
+        let own = int_suffix(suffix)?;
+        let ty = own.unwrap_or_else(|| whole_type(v));
+        let (low, high) = range(ty);
+        if v < low || v > high {
+            return Err(LitError::TooLarge(v, ty));
+        }
+        #[expect(clippy::cast_possible_truncation, reason = "a `uint64` value is kept as its 64 bits")]
+        let value = NumLit::Int {
+            value: v as i64,
+            ty: ty.storage(),
+            qb: ty,
+        };
+        Ok(Written {
+            value,
+            written: own.is_none(),
+        })
+    };
+    if text.first() == Some(&b'&') {
+        let (v, suffix) = radix_digits(text)?;
+        return whole(v.into(), suffix);
+    }
+    match number(text, negative)? {
+        NumLit::Float { text: digits, .. } => {
+            let last = |s: &str| text.ends_with(s.as_bytes());
+            let letter = |l: u8| text.iter().any(|b| b.eq_ignore_ascii_case(&l));
+            let own = if letter(b'F') || last("##") {
+                Some(Ty::F80)
+            } else if letter(b'D') || last("#") {
+                Some(Ty::F64)
+            } else {
+                last("!").then_some(Ty::F32)
+            };
+            Ok(Written {
+                value: NumLit::Float {
+                    text: digits,
+                    ty: own.unwrap_or(Ty::F64),
+                },
+                written: own.is_none(),
+            })
+        }
+        NumLit::Int { .. } => {
+            let end = text.iter().position(|b| !b.is_ascii_digit()).unwrap_or(text.len());
+            let size = decimal(&text[..end])
+                .and_then(|v| i128::try_from(v).ok())
+                .ok_or(LitError::Overflow)?;
+            whole(if negative { -size } else { size }, &text[end..])
+        }
     }
 }
 
@@ -354,21 +432,9 @@ pub fn constant_literal(v: i64, qb: Ty) -> NumLit {
 /// whole value and a signed one is an error (measured, `verification\v21_f_radix`, `v21_x37`–`x41`); the literal is
 /// then held as its value's digits ([`suffixed`]).
 fn radix(text: &[u8]) -> Result<NumLit, LitError> {
-    let base: u32 = match text[1].to_ascii_uppercase() {
-        b'H' => 16,
-        b'O' => 8,
-        _ => 2,
-    };
-    let mut i = 2;
-    let mut value: u128 = 0;
-    while i < text.len() && (text[i] as char).is_digit(base) {
-        value = value * base as u128 + (text[i] as char).to_digit(base).unwrap() as u128;
-        if value > u64::MAX as u128 {
-            return Err(LitError::Overflow);
-        }
-        i += 1;
-    }
-    let suffix = int_suffix(&text[i..])?;
+    let (value, suffix) = radix_digits(text)?;
+    let value = u128::from(value);
+    let suffix = int_suffix(suffix)?;
     if let Some(Ty::Bit { .. }) = suffix {
         return Err(LitError::Unsupported(
             "a `_BIT` suffix on an `&H`, `&O` or `&B` literal",
@@ -402,6 +468,26 @@ fn radix(text: &[u8]) -> Result<NumLit, LitError> {
             qb: ty,
         }),
     }
+}
+
+/// The value of an `&H`, `&O` or `&B` number's digits, at most 64 bits, and its suffix.
+fn radix_digits(text: &[u8]) -> Result<(u64, &[u8]), LitError> {
+    let base: u32 = match text[1].to_ascii_uppercase() {
+        b'H' => 16,
+        b'O' => 8,
+        _ => 2,
+    };
+    let mut i = 2;
+    let mut value: u128 = 0;
+    while i < text.len() && (text[i] as char).is_digit(base) {
+        value = value * base as u128 + (text[i] as char).to_digit(base).unwrap() as u128;
+        if value > u64::MAX as u128 {
+            return Err(LitError::Overflow);
+        }
+        i += 1;
+    }
+    let value = u64::try_from(value).map_err(|_| LitError::Overflow)?;
+    Ok((value, &text[i..]))
 }
 
 #[cfg(test)]

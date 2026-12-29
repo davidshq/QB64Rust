@@ -1453,6 +1453,27 @@ pub enum ConvKind {
     /// variable does not change the text taken, and it is a value, never the variable itself, so no procedure or
     /// statement can change the variable through it. From a string of either kind to `STRING`.
     Copy,
+    /// Integer to integer in the edition `next`: the value, or error 6 and 0 when the believed type ([`Expr::qb`]) does
+    /// not hold it (OpenSpec change `next-numbers`, design D4).
+    Fit,
+    /// [`ConvKind::Fit`] for a slot of a built-in that takes a color: any value that a `LONG` or an `_UNSIGNED LONG`
+    /// holds, as its 32 bits.
+    FitColor,
+}
+
+impl ConvKind {
+    /// Whether the conversion itself may raise an error.
+    pub fn may_raise(self) -> bool {
+        match self {
+            ConvKind::Fit | ConvKind::FitColor => true,
+            ConvKind::Widen
+            | ConvKind::Truncate
+            | ConvKind::RoundEven
+            | ConvKind::Nearest
+            | ConvKind::Cast
+            | ConvKind::Copy => false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1645,8 +1666,13 @@ pub enum ExprKind {
     },
     /// Both operands have the same type: the node's `ty`, except for comparisons, `_ANDALSO` and `_ORELSE`, whose
     /// operands share a type of their own and whose node is LONG. Integer overflow wraps.
+    ///
+    /// In the edition `next` an operator on whole numbers may have one signed and one `_UNSIGNED _INTEGER64` operand, and
+    /// works on their true values. `checked` says that the result may not fit the node's type: it is then error 6, and 0
+    /// (OpenSpec change `next-numbers`, design D4).
     Binary {
         op: BinOp,
+        checked: bool,
         lhs: Box<Expr>,
         rhs: Box<Expr>,
     },

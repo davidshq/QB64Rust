@@ -798,10 +798,14 @@ fn val(p: &Program, v: &Expr) -> String {
             format!("Bytes {}({})", var(p, *array), i.join(", "))
         }
         ExprKind::Convert { how, from } => format!("({} -> Convert {} {how:?})", val(p, from), ty(p, v.ty)),
-        ExprKind::Binary { op, lhs, rhs } => {
+        ExprKind::Binary { op, checked, lhs, rhs } => {
             // Only `+`, `-` and `*` can overflow an integer type (and `\` of the smallest value by -1, unspecified).
             let wraps = matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul) && v.ty.is_int();
-            let wrap = if wraps { " wrap" } else { "" };
+            let wrap = match (checked, wraps) {
+                (true, _) => " checked",
+                (false, true) => " wrap",
+                (false, false) => "",
+            };
             format!("{op:?}:{}({}, {}){wrap}", ty(p, v.ty), val(p, lhs), val(p, rhs))
         }
         ExprKind::Unary { op, operand } => format!("{op:?}:{}({})", ty(p, v.ty), val(p, operand)),

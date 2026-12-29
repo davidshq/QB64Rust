@@ -197,7 +197,8 @@ pub fn literal(text: &[u8]) -> R<Value> {
             Value::Int(value)
         }),
         Ok(NumLit::Float { text, ty }) => Ok(Value::float(decimal(&text), fty_of(ty))),
-        Err(LitError::Overflow) => error("overflow"),
+        // Only `literal::number_next` gives `TooLarge`.
+        Err(LitError::Overflow | LitError::TooLarge(..)) => error("overflow"),
         Err(LitError::Error(msg)) => error(msg),
         Err(LitError::Unsupported(what)) => unsupported(what),
     }

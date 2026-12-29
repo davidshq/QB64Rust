@@ -608,6 +608,12 @@ impl Checker<'_> {
                 None => Err(self.error(size.span, FIXED_LEN_ERROR)),
             };
         }
+        if let Some(n) = self.next_in_base(size.span) {
+            return match n {
+                Ok(n) => fixed_len(n).ok_or_else(|| self.error(size.span, FIXED_LEN_ERROR)),
+                Err(e) => Err(self.literal_error(e, size.span)),
+            };
+        }
         match literal::number(self.text(size.span), false) {
             Ok(NumLit::Int { value, .. }) => match fixed_len(i128::from(value)) {
                 Some(n) => Ok(n),

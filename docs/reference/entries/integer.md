@@ -30,6 +30,10 @@ Arithmetic on INTEGERs is done in 32 bits, so a result does not wrap until it is
 A whole-number literal without a suffix is an INTEGER when it fits: `-3` is one, `40000` is a LONG.
 <!-- src: language/numeric-semantics "Integer literal typing" -->
 
+In the edition `next`, a value outside the range raises error 6 and is not stored, and `i = 70000` is a compile error.
+Arithmetic is done in 64 bits, and a literal takes the type it needs ([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\whole.bas; tests\frontend\next_numbers_errors.bas -->
+
 ## Differences
 
 From QuickBASIC 4.5: it raises error 6, "Overflow", when INTEGER arithmetic leaves the INTEGER range inside an

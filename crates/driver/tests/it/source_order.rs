@@ -19,6 +19,11 @@ pub(crate) fn prints_with(settings: &str, program: &str, expected: &str) {
 
 /// [`prints_with`] of a program that has the files `others`, each a name and its text, beside it.
 pub(crate) fn prints_beside(settings: &str, others: &[(&str, &str)], program: &str, expected: &str) {
+    prints_in(&[], settings, others, program, expected);
+}
+
+/// [`prints_beside`] with the environment variables `vars` set for the compiler.
+pub(crate) fn prints_in(vars: &[(&str, &str)], settings: &str, others: &[(&str, &str)], program: &str, expected: &str) {
     let d = tempfile::Builder::new().prefix("qb64rust-order-").tempdir().unwrap();
     std::fs::write(d.path().join("qb64rust.toml"), settings).unwrap();
     for (name, text) in others {
@@ -29,6 +34,7 @@ pub(crate) fn prints_beside(settings: &str, others: &[(&str, &str)], program: &s
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
     cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
     cmd.current_dir(d.path())
+        .envs(vars.iter().copied())
         .args(["-q", "-x", "p.bas", "-o", exe.to_str().unwrap()]);
     let o = run(&mut cmd, None, COMPILER_LIMIT, "compiler");
     assert!(o.status.success(), "{}", text(&o.stdout));
@@ -163,6 +169,14 @@ fn a_case_agrees_with_if_for_every_pair_of_types() {
             "    SELECT CASE e: CASE {item}: Check(_TRUE, {condition}): CASE ELSE: Check(_FALSE, {condition}): END SELECT\n"
         )
     };
+    // A type that does not hold a value takes its low bits: a store of it would raise error 6.
+    let set = |name: &str, ty: &str, index: &str| {
+        if ty.starts_with("_BIT") {
+            format!("{name} = ((_CAST(_INTEGER64, t({index})) AND 31) XOR 16) - 16")
+        } else {
+            format!("{name} = _CAST({ty}, t({index}))")
+        }
+    };
     let n = VALUES.len();
     let (mut calls, mut subs) = (String::new(), String::new());
     for (a, selector) in TYPES.iter().enumerate() {
@@ -170,14 +184,20 @@ fn a_case_agrees_with_if_for_every_pair_of_types() {
             writeln!(calls, "    P{a}x{b}(i, j, j MOD {n} + 1)").unwrap();
             writeln!(subs, "SUB P{a}x{b} (i AS LONG, j AS LONG, k AS LONG)").unwrap();
             writeln!(subs, "    DIM e AS {selector}, v AS {item}, w AS {item}").unwrap();
-            subs.push_str("    e = t(i): v = t(j): w = t(k)\n");
+            let sets = [set("e", selector, "i"), set("v", item, "j"), set("w", item, "k")];
+            writeln!(subs, "    {}", sets.join(": ")).unwrap();
             for (item, condition) in ITEMS {
                 subs.push_str(&test(item, condition));
             }
             subs.push_str("END SUB\n");
         }
         writeln!(calls, "    IF j = 1 THEN Q{a}(i)").unwrap();
-        write!(subs, "SUB Q{a} (i AS LONG)\n    DIM e AS {selector}\n    e = t(i)\n").unwrap();
+        write!(
+            subs,
+            "SUB Q{a} (i AS LONG)\n    DIM e AS {selector}\n    {}\n",
+            set("e", selector, "i")
+        )
+        .unwrap();
         for v in VALUES {
             for (item, condition) in ITEMS {
                 let number = |s: &str| s.replace('v', v).replace('w', "2.6");

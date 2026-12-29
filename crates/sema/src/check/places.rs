@@ -3350,6 +3350,15 @@ enum Num {
     Float(f64),
 }
 
+impl Num {
+    fn int(self) -> Option<i64> {
+        match self {
+            Num::Int(v) => Some(v),
+            Num::Float(_) => None,
+        }
+    }
+}
+
 /// 2^53: integers up to this size are exact in `f64`.
 const EXACT: f64 = 9_007_199_254_740_992.0;
 
@@ -3420,7 +3429,8 @@ fn constant(e: &Expr) -> Option<Num> {
                 (ConvKind::Nearest, Num::Float(f)) => whole(f).then_some(Num::Float(f)),
                 (ConvKind::RoundEven, Num::Int(_))
                 | (ConvKind::Truncate, Num::Float(_))
-                | (ConvKind::Cast | ConvKind::Copy, _) => None,
+                | (ConvKind::Cast | ConvKind::Copy | ConvKind::FitColor, _) => None,
+                (ConvKind::Fit, v) => super::numbers::constant_fit(v.int()?, from.ty, e).map(Num::Int),
             }
         }
         ExprKind::Address { .. }
@@ -3444,7 +3454,16 @@ fn constant(e: &Expr) -> Option<Num> {
             (op, Num::Int(i)) => Some(Num::Int(super::ops::fold_unary(*op, i, e.ty))),
             (UnOp::Not | UnOp::Negate, Num::Float(_)) => None,
         },
-        ExprKind::Binary { op, lhs, rhs } => match (constant(lhs)?, constant(rhs)?) {
+        ExprKind::Binary {
+            op,
+            checked: true,
+            lhs,
+            rhs,
+        } => {
+            let (a, b) = (constant(lhs)?.int()?, constant(rhs)?.int()?);
+            super::numbers::fold_exact(*op, (a, lhs.ty), (b, rhs.ty), e.ty).map(Num::Int)
+        }
+        ExprKind::Binary { op, lhs, rhs, .. } => match (constant(lhs)?, constant(rhs)?) {
             (Num::Int(a), Num::Int(b)) => super::ops::fold_binary(*op, (a, lhs.ty), (b, rhs.ty), e.ty).map(Num::Int),
             (Num::Float(a), Num::Float(b)) if whole(a) && whole(b) => {
                 let r = match op {
@@ -3521,6 +3540,7 @@ mod tests {
             ty,
             ExprKind::Binary {
                 op,
+                checked: false,
                 lhs: Box::new(a),
                 rhs: Box::new(b),
             },

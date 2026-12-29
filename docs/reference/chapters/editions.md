@@ -38,6 +38,8 @@ edition = "next"
 | A label that nothing uses | a [warning](lints.md) | an error |
 | An assignment that fails | stores 0 or `""` for the part that failed | stores nothing |
 | An error that nothing takes | the program asks "Continue?" | [the program ends](error-handling.md#a-program-ended-by-an-error), after its open `FINALLY` parts |
+| A whole number that does not fit its type | keeps its low bits | [error 6](numeric-semantics.md#numbers-in-the-edition-next) |
+| Whole numbers compute in | 32 bits, or 64 with an `_INTEGER64` | 64 bits |
 | The older forms [below](#forms-that-next-leaves-out) | yes | errors |
 | The forms [only `next` allows](#forms-only-next-allows) | errors | yes |
 <!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition"; compiler/editions "Forms the next edition leaves out"; compiler/editions "Forms only the next edition allows" -->
@@ -77,6 +79,8 @@ Each of these is a compile error in `next`, in every file of the program, and no
 | [`'$DYNAMIC`](../entries/meta-dynamic.md) and `'$STATIC` | `DIM a()` for an array that is resized |
 | A second `DIM` of an array | One `DIM a()`, and a `REDIM` for each size |
 | An `_UNSIGNED LONG` array for a `LONG` parameter | An array of the parameter's type |
+| A written number that does not fit, as `i = 70000` with an INTEGER | A wider or an unsigned type |
+| A 32-bit color in a LONG, `c = _RGB32(255, 0, 0)` | `DIM c AS _UNSIGNED LONG` |
 | [`$IF`](../entries/meta-if.md) with parentheses, or with a name that no `$LET` sets above it | `$IF DEBUG = DEFINED THEN`, or `$LET DEBUG = 0` above it |
 <!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
 
@@ -231,6 +235,12 @@ before.
 After the last pass of a [`FOR EACH`](../entries/enum.md) over an enum, the variable holds what the body left in it. Before,
 it held the last member again.
 <!-- src: crates\driver\tests\it\declarations.rs -->
+
+[Numbers](numeric-semantics.md#numbers-in-the-edition-next) changed after release 0.11.0, and this breaks programs. A whole
+number that does not fit raises error 6 where it lost its high bits before: use a wider type, or `_CAST` where the low bits
+are wanted. A 32-bit color needs an `_UNSIGNED LONG`. `&HFFFF` is 65535. `s = 2.1` stays true for a SINGLE set to 2.1, but a
+SINGLE beside a DOUBLE now compares and computes in DOUBLE.
+<!-- src: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\written.bas; tests\frontend\next_numbers_errors.bas -->
 
 An unused label became an error in `next` after release 0.8.0, and it breaks programs that have one. Take the
 label out. `qb64rust -w` names them all in a program of the edition `qb64pe` (the lint `unused-label`).

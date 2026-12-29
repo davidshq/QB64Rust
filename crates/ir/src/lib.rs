@@ -124,6 +124,9 @@ pub use qb64rust_sema::{
     RefType, TextOp, Ty, TypeId, UnOp, UserType,
 };
 
+/// The values an integer type holds.
+pub use qb64rust_sema::literal::range as int_range;
+
 /// An item of the program's data: its text, and whether it was written in quotes (the runtime reads a quoted
 /// item's text as it is, and takes an unquoted one as a number where a number is read).
 pub use qb64rust_sema::DataItem;
@@ -323,11 +326,14 @@ impl Facts for Expr {
             ExprKind::ArrayBytes(_) | ExprKind::Allocated(_) => false,
             // An element given is checked against the bounds.
             ExprKind::Block { index, .. } => !index.is_empty(),
-            ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => from.may_raise(),
+            ExprKind::Convert { how, from } => how.may_raise() || from.may_raise(),
+            ExprKind::Unary { operand: from, .. } => from.may_raise(),
             // A conversion and `ENUMNAME$` raise error 5 for a value that is no member.
             ExprKind::EnumLookup { .. } => true,
             ExprKind::Text { text, at, .. } => text.may_raise() || at.as_deref().is_some_and(Expr::may_raise),
-            ExprKind::Binary { op, lhs, rhs } => op_may_raise(*op) || lhs.may_raise() || rhs.may_raise(),
+            ExprKind::Binary { op, checked, lhs, rhs } => {
+                *checked || op_may_raise(*op) || lhs.may_raise() || rhs.may_raise()
+            }
             ExprKind::Choice { condition, then, else_ } => {
                 condition.may_raise() || then.may_raise() || else_.may_raise()
             }

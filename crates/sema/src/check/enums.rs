@@ -228,6 +228,10 @@ impl<'a> Checker<'a> {
                 if t.kind != SyntaxKind::Number {
                     return Err(FORM.to_string());
                 }
+                if let Some(n) = self.next_in_base(t.span) {
+                    let n = n.map_err(|_| "a member's value is too large")?;
+                    return i64::try_from(n).map_err(|_| "a member's value is too large".to_string());
+                }
                 match crate::literal::number(self.text(t.span), false) {
                     Ok(crate::literal::NumLit::Int { value, .. }) => i128::from(value),
                     Ok(crate::literal::NumLit::Float { text: digits, .. }) => {

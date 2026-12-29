@@ -349,6 +349,7 @@ impl Pass<'_> {
                 op: BinOp::AndAlso,
                 lhs,
                 rhs,
+                ..
             } => {
                 let (both, neither) = self.test(lhs, &st);
                 let (yes, no) = self.test(rhs, &both);
@@ -358,6 +359,7 @@ impl Pass<'_> {
                 op: BinOp::OrElse,
                 lhs,
                 rhs,
+                ..
             } => {
                 let (first, not_first) = self.test(lhs, &st);
                 let (yes, no) = self.test(rhs, &not_first);
@@ -367,6 +369,7 @@ impl Pass<'_> {
                 op: BinOp::And | BinOp::Or,
                 lhs,
                 rhs,
+                ..
             } => {
                 for side in [lhs, rhs] {
                     let (yes, no) = self.test(side, &st);

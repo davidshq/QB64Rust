@@ -627,7 +627,7 @@ fn rounded_to_integer(e: &Expr) -> Option<&Expr> {
     };
     match how {
         ConvKind::RoundEven => Some(from),
-        ConvKind::Truncate => rounded_to_integer(from),
+        ConvKind::Truncate | ConvKind::Fit | ConvKind::FitColor => rounded_to_integer(from),
         ConvKind::Widen | ConvKind::Nearest | ConvKind::Cast | ConvKind::Copy => None,
     }
 }
@@ -646,6 +646,7 @@ fn products<'e>(e: &'e Expr, f: &mut impl FnMut(&'e Expr)) {
         op: BinOp::Mul,
         lhs,
         rhs,
+        ..
     } = &e.kind
     {
         for side in [lhs, rhs] {
@@ -656,6 +657,7 @@ fn products<'e>(e: &'e Expr, f: &mut impl FnMut(&'e Expr)) {
         op: BinOp::Add | BinOp::Sub,
         lhs,
         rhs,
+        ..
     }
     | ExprKind::Choice {
         then: lhs, else_: rhs, ..

@@ -35,6 +35,10 @@ On macOS a `CONST` is computed with that precision too. `_FLOAT_MAX`, `_FLOAT_MI
 `DOUBLE`'s limits there, where QB64pe gives 0.
 <!-- src: D-089 -->
 
+In the edition `next`, `f = 0.1` stores the `_FLOAT` nearest to .1, since a written number takes the type beside it. `/` of two
+whole numbers is a DOUBLE; write `1## / 3` for a `_FLOAT` ([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\written.bas; crates\sema\src\check\numbers.rs -->
+
 ## Availability
 
 <!-- begin generated: availability -->

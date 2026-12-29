@@ -20,6 +20,7 @@ mod language_features;
 mod modules;
 mod mutate;
 mod names;
+mod numbers;
 mod snippets;
 mod source_order;
 mod strings;

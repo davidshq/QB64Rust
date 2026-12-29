@@ -61,8 +61,8 @@ impl Checker<'_> {
         Ok(if e.ty == Ty::Str {
             PrintItem::Str(e)
         } else {
-            let qb = e.qb.printed();
-            PrintItem::Num(self.convert_exact(e, qb))
+            let shown = self.shown_type(&e);
+            PrintItem::Num(self.convert_exact(e, shown))
         })
     }
 

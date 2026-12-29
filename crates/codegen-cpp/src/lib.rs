@@ -223,6 +223,7 @@ fn emit_all(
         }),
         tries: tries::in_program(p),
         finallys: tries::finally_in_program(p),
+        nums: false,
         try_test: String::new(),
         try_to: None,
         handlers: Vec::new(),
@@ -424,6 +425,10 @@ fn emit_all(
     if p.lends {
         global.push_str(value::LENT_RUNTIME);
     }
+    // Also last: known once the bodies are emitted.
+    if e.nums {
+        global.push_str(value::NUM_RUNTIME);
+    }
     // A UTF-8 program's screen reads characters (OpenSpec change `utf8-screen`, design D1).
     global.push_str(text::screen_flag(p));
     global.push_str(&e.chain_globals());
@@ -532,6 +537,8 @@ struct Emitter<'a> {
     tries: bool,
     /// The program has a `FINALLY` part: `finally_rt.h` goes into `global.txt` too.
     finallys: bool,
+    /// A body calls a helper of `num_rt.h`.
+    nums: bool,
     /// The test of the statement being emitted, and where it goes.
     try_test: String,
     try_to: Option<ErrorTo>,

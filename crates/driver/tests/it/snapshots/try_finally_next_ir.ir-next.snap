@@ -28,13 +28,13 @@ Stmt line 8 catch @8
 Stmt line 9 may_raise keeps catch @8
   Builtin KILL [Value(Var A:Str)]
 Stmt line 10 catch @8
-  Branch Zero -> @10 Skip: Eq:I32(Var I:I32, Const 2:I32)
+  Branch Zero -> @10 Skip: Eq:I32((Var I:I32 -> Convert I64 Widen), Const 2:I64)
 Stmt line 10 keeps catch @8
   TryEnd
   Leave 1 way 1 -> @9
 Label @10 line 10
 Stmt line 11 catch @8
-  Branch Zero -> @12 Skip: Eq:I32(Var I:I32, Const 3:I32)
+  Branch Zero -> @12 Skip: Eq:I32((Var I:I32 -> Convert I64 Widen), Const 3:I64)
 Stmt line 11 keeps catch @8
   TryEnd
   Leave 1 way 2 -> @9
@@ -128,7 +128,7 @@ Stmt line 30 finally @1
 Stmt line 31 may_raise keeps finally @1
   Builtin OPEN form 1 [Value(Var F(local):Str), Word 2, Absent, Absent, Word 0, Value(Const 1:I32), Absent, Absent]
 Stmt line 32 may_raise keeps finally @1
-  Assign SIZE(result):I32 = (CallBuiltin LOF:I64 [Some(Const 1:I32)] -> Convert I32 Truncate)
+  Assign SIZE(result):I32 = (CallBuiltin LOF:I64 [Some(Const 1:I32)] -> Convert I32 Fit)
 Stmt line 32 keeps finally @1
   TryEnd
   Leave 0 way 1 -> @1

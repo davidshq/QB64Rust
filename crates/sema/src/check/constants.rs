@@ -7,6 +7,7 @@
 //! procedure's constant is visible in that procedure from its line on, and may reuse the name of a main constant
 //! or variable. A parameter with a main constant's name hides the constant.
 
+use super::numbers::Mark;
 use super::{Checker, R, decl};
 use crate::consteval::{self, FloatTy, Problem, Value};
 use crate::f80::Integral;
@@ -194,6 +195,9 @@ impl Checker<'_> {
         if in_colors {
             self.color_consts.insert(id);
         }
+        if suffix.is_none() && declared.is_none() {
+            self.plain_consts.insert(id);
+        }
         if fell_back {
             self.fell_back.insert(id);
         }
@@ -363,6 +367,13 @@ impl Checker<'_> {
             let shown = show_bytes(self.text(t.span));
             return Err(self.unsupported(t.span, format!("a string constant with a number suffix: `{shown}`")));
         }
+        if self.next_numbers(span) {
+            if suffix.is_none() && self.plain_consts.contains(&id) {
+                self.marks.insert(span, Mark::Written);
+            } else if c.ty == Ty::U32 && self.color_consts.contains(&id) {
+                self.marks.insert(span, Mark::Color);
+            }
+        }
         let to = suffix.unwrap_or(c.ty);
         let bit = |t: Ty| matches!(t, Ty::Bit { .. });
         if to != c.ty && (bit(to) || bit(c.ty)) {
@@ -485,6 +496,19 @@ impl Checker<'_> {
                     return Ok(Value::Str(self.literal_text(inside)?));
                 }
                 let text = self.text(t.span).to_vec();
+                // In the edition `next` the number its digits say, as in a statement (spec `language/numeric-semantics`,
+                // "Written numbers in other bases in the edition next").
+                if text.first() == Some(&b'&') && self.next_numbers(t.span) {
+                    let e = self.next_number(t.span, false)?;
+                    let ExprKind::Int(bits) = e.kind else {
+                        unreachable!("a number in another base is whole")
+                    };
+                    return Ok(if e.qb.is_unsigned() {
+                        Value::UInt(bits.cast_unsigned())
+                    } else {
+                        Value::Int(bits)
+                    });
+                }
                 self.problem(consteval::literal(&text), t.span)
             }
             ast::Expr::NameRef(n) => {

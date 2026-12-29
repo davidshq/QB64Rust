@@ -29,6 +29,10 @@ A literal above 9223372036854775807, up to 18446744073709551615, is an `_UNSIGNE
 compile error.
 <!-- src: language/numeric-semantics "Integer literal typing" -->
 
+In the edition `next`, a result that does not fit raises error 6: the largest value plus 1 does. All whole numbers compute in
+this type, and in `_UNSIGNED _INTEGER64` when an operand is one ([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\whole.bas -->
+
 ## Differences
 
 From QB64pe:
