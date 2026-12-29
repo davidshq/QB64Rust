@@ -101,6 +101,9 @@ files that the compiler adds to a program SHALL NOT be held to them.
   `language/arrays-and-types`, "REDIM in the edition next"): the `DIM` says what an array is.
 - `DIM SHARED` and `COMMON` in a block (spec `language/control-flow`, "What a block is for a declaration"): the
   procedures below would see a variable that the main module does not.
+- A value that may be a fraction where a whole number is needed, a fraction as an operand of `AND`, `OR`, `XOR`, `NOT`, `EQV`
+  or `IMP`, a written number that does not fit, and a 32-bit color in a `LONG` (spec `language/numeric-semantics`).
+- A `-` before a string, which `"a" + - -"b"` has (the same spec).
 
 After such an error the check SHALL go on as if the form were accepted, so that one line gives no errors further
 down.
@@ -158,15 +161,21 @@ down.
 - **WHEN** an `IF` of the main module holds `DIM SHARED total AS LONG`
 - **THEN** the compile fails at that `DIM`
 
+#### Scenario: A fraction for a LONG
+- **WHEN** `n` is a `LONG` and a line of `next` is `n = 7 / 2`
+- **THEN** the compile fails at `7 / 2`
+
 ### Requirement: Forms only the next edition allows
-In the edition `next`, two forms that QB64pe refuses and no language extension covers SHALL be accepted (Q20 and
-Q31 of the language specification; user, 2026-12-18). No key of the settings file and no option SHALL turn them on in
+In the edition `next`, three forms that QB64pe refuses and no language extension covers SHALL be accepted (Q1, Q20
+and Q31 of the language specification; user, 2026-12-18). No key of the settings file and no option SHALL turn them on in
 the edition `qb64pe`, where each SHALL keep its error.
 
 - A parameter whose `TYPE` block stands below its SUB or FUNCTION, in the file or in another procedure. The
   parameter of a `DECLARE LIBRARY` block SHALL keep its rule.
-- `_ANDALSO`, `_ORELSE` and `_NEGATE` in a `CONST`. Each SHALL give -1 or 0, as in a statement: an operand counts as a
-  whole number, a fraction rounded half to even. Both operands SHALL be evaluated.
+- `_ANDALSO`, `_ORELSE` and `_NEGATE` in a `CONST`. Each SHALL give -1 or 0, as in a statement: an operand is true when
+  it is not 0, a fraction too. Both operands SHALL be evaluated.
+- A `+` before any operand that is a number (spec `language/numeric-semantics`, "Signs before a value in the edition
+  next").
 
 The other forms of these rulings come with the extensions that `next` turns on: a value in a `STATIC` and a type
 after a `CONST`'s name with `DIMINIT` (spec `language/arrays-and-types`, `language/constants`), an enum's value in
@@ -180,7 +189,11 @@ targets with `RETURNVALUE` and `CALLPARENS` (spec `language/procedures`).
 
 #### Scenario: The logical words in a CONST
 - **WHEN** a program of the edition `next` holds `CONST a = 1 _ANDALSO 2, b = 0 _ORELSE 0, c = _NEGATE 0.4`
-- **THEN** `a` is -1, `b` 0 and `c` -1; in the edition `qb64pe` the line is an error marked "not supported yet"
+- **THEN** `a` is -1, `b` 0 and `c` 0; in the edition `qb64pe` the line is an error marked "not supported yet"
+
+#### Scenario: A plus sign
+- **WHEN** a program of the edition `next` holds `PRINT +5`
+- **THEN** it compiles; in the edition `qb64pe` the line is an error
 
 ### Requirement: An error that nothing takes in the next edition
 In the edition `next`, an error that no `TRY` block takes SHALL end the program with the exit code 1, after the open `FINALLY`

@@ -11,8 +11,8 @@ driver gives the server (change `extension-diagnostics`).
 ### Requirement: Server start
 `qb64rust lsp` SHALL run a Language Server Protocol server over stdin and stdout until `shutdown` and `exit`, and
 SHALL advertise exactly these capabilities: full text synchronisation, document symbols, folding ranges, go to
-definition, document formatting, range formatting and formatting on Enter, hover, references, rename with prepare, completion, and code
-actions of kind `refactor.rewrite` with resolve.
+definition, document formatting, range formatting and formatting on Enter, hover, references, rename with prepare, completion, code
+actions of kind `refactor.rewrite` with resolve, and `workspace/willRenameFiles` for every file and folder.
 
 #### Scenario: Initialize and exit
 - **WHEN** a client sends `initialize`, `initialized`, `shutdown` and `exit`
@@ -608,6 +608,47 @@ on a line number or on no symbol.
 #### Scenario: Reserved word
 - **WHEN** a variable is renamed to `print`
 - **THEN** the rename is refused
+
+### Requirement: Include lines of a renamed file
+The server SHALL answer `workspace/willRenameFiles` with a workspace edit that gives each `$INCLUDE` line that names a
+renamed or moved file its new name, or null when there is none. A file in a renamed or moved folder SHALL count as
+moved, and a moved file's own `$INCLUDE` lines SHALL count too. Each file's edits SHALL be under its old place. The
+server SHALL read each BASIC file (`.bas`, `.bi`, `.bm`) by itself: a program need not be open, and a line in a `$IF`
+branch that is off counts. An open document SHALL count with its text.
+
+It SHALL look in the folder that the request's member `searchIn` names by its uri, else in the workspace folder that
+holds the file, else in the file's own folder, with the folders below it, but not in names that start with a dot. It
+SHALL read 2,000 BASIC files at most, and SHALL say in a `window/showMessage` when there are more.
+
+The new name SHALL be a path from the including file's folder, with the slashes and the leading `./` or slash of the
+old one. An absolute name SHALL stay absolute. A line that still finds its file SHALL not be changed, nor one whose
+file is found in the compiler's folder or in a dependency, nor one in an excluded file.
+
+#### Scenario: Two programs that are not open
+- **WHEN** `cws.bas` includes `rules/army.bm`, `tests\rules_test.bas` includes `../rules/army.bm`, neither is open, and
+  the client asks about renaming that file to `army_rules.bm`
+- **THEN** the edit writes `rules/army_rules.bm` in the one and `../rules/army_rules.bm` in the other
+
+#### Scenario: Unsaved text
+- **WHEN** an open document has the `$INCLUDE` line on line 3 of its text and on line 1 on disk
+- **THEN** the edit is on line 3
+
+#### Scenario: A moved file's own lines
+- **WHEN** `rules\army.bm` includes `leaders.bm` and is moved to the folder above
+- **THEN** its line becomes `rules/leaders.bm`
+
+#### Scenario: A folder
+- **WHEN** `rules` is renamed to `law`, and `rules\army.bm` includes `leaders.bm` beside it
+- **THEN** the lines outside the folder that name its files are changed, and the line in `army.bm` is not
+
+#### Scenario: A module
+- **WHEN** the renamed file is `words.bas`, whose first statement is `MODULE Words`
+- **THEN** no `IMPORT` line is changed, and a `window/showMessage` says that `IMPORT` finds a module by the name of its
+  file
+
+#### Scenario: The main file
+- **WHEN** `qb64rust.toml` names the renamed file as `main`
+- **THEN** a `window/showMessage` says that it still names the old place
 
 ### Requirement: Completion
 The server SHALL answer `textDocument/completion` with the names visible at the cursor: the variables of the

@@ -272,7 +272,7 @@ fn import_items(ix: &Indexed, file: FileId, before: &str) -> Option<Vec<Completi
 
 /// The name of a file's `MODULE` line when it is the file's first statement (blank lines, comments and
 /// metacommands may stand before it).
-fn module_name(bytes: &[u8]) -> Option<String> {
+pub(crate) fn module_name(bytes: &[u8]) -> Option<String> {
     for line in bytes.split(|&b| b == b'\n') {
         let t = line.trim_ascii();
         if t.is_empty() || t[0] == b'\'' || t[0] == b'$' {

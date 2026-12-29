@@ -19,8 +19,8 @@ The project has an IDE of its own beside the VS Code extension. It is in a repo 
 The IDE knows nothing about BASIC itself. Everything about the language comes from `qb64rust lsp`,
 `qb64rust dap` and `qb64rust`. When the IDE needs to know something new, the server gains a request, and
 the VS Code extension can use it too. This is the IDE study's rule 8, and the advice of the compiler
-engineer in `studies\archive\72` §9: "keep one engine". It is Claude's proposal until the user answers the
-IDE study's question 2.
+engineer in `studies\archive\72` §9: "keep one engine". The user approved the rule on 2026-12-21 (the IDE's
+`docs\DECISIONS.md`).
 
 The IDE is a full-featured one, for anyone who writes BASIC, and does not send people to VS Code (user,
 2026-12-21; the IDE's `docs\DECISIONS.md`). The VS Code extension stays beside it.
@@ -33,10 +33,11 @@ The IDE is a full-featured one, for anyone who writes BASIC, and does not send p
 | A release the installer can take the compiler and the C++ toolchain from | Yes, as they are. The IDE's installer trial (2026-12-21, its `installer\README.md`) took `qb64rust-win-x64-0.9.0.zip` unchanged, and the llvm-mingw zip checked and unpacked by `qb64rust toolchain install --from-zip`. It found one bug here: a space in the compiler's own path failed every build, fixed after 0.9.0. A program in a folder with a space still does not build (`STATUS.md`, known bugs) | `STATUS.md`, known bugs |
 | A report of a program's time per SUB | Not built. `--coverage` counts how often each line ran | Not tracked yet |
 | An evaluator of BASIC expressions and statements in the debug adapter, for an Immediate tab | Not built. A watch takes names only | `someday\tools.md`, group `debugger` |
-| The results of `qb64rust test` as each test ends, for a list in the window | `--format json` exists; whether it reports each test as it ends was not checked | Not tracked yet |
+| The results of `qb64rust test` as each test ends, for a list in the window | Built: `qb64rust test --format json` writes one JSON line for each test as it ends | |
 | The SUBs and FUNCTIONs of a whole program | Built: the request `qb64rust/program` | |
 | The reference page of the word under the cursor | Built: `qb64rust/helpPage`, answered from the current text since 2026-12-21 | |
 | A file's encoding, code page 437 or UTF-8 | Built: `qb64rust/documentEncoding` says what the editor uses, and `qb64rust/declaredEncoding` answers what the file declares | |
-| Stepping, breakpoints and variables | Built: `qb64rust dap`. Not yet tried from the IDE | |
+| The `$INCLUDE` lines that name a file, when it is renamed or moved | Built: the request `workspace/willRenameFiles`. The IDE's side is its change `window-and-files` | |
+| Stepping, breakpoints and variables | Built: `qb64rust dap`, which the IDE's debugger runs on | |
 
-A row leaves this table when it is built. A new one is added when the IDE asks for something.
+A row stays when it is built, and then says what supplies it. A new one is added when the IDE asks for something.

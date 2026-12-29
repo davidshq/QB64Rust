@@ -254,14 +254,16 @@ fn basic_files(folder: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|e| e.path())
-        .filter(|p| {
-            p.extension()
-                .is_some_and(|e| ["bas", "bi", "bm"].iter().any(|x| e.eq_ignore_ascii_case(x)))
-                && p.is_file()
-        })
+        .filter(|p| is_basic(p) && p.is_file())
         .collect();
     out.sort_by_key(|p| lower_name(p));
     out
+}
+
+/// Whether the path has a BASIC extension (`.bas`, `.bi`, `.bm`, any letter case).
+pub fn is_basic(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| ["bas", "bi", "bm"].iter().any(|x| e.eq_ignore_ascii_case(x)))
 }
 
 /// Whether the path names a `.bas` file, any letter case.

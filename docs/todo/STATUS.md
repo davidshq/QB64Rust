@@ -29,7 +29,6 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   First list the rules where `next` differs from the edition `qb64pe` and no named test runs in `next`. Then write
   programs for those, and for `expr.val.10` and `error.trap.6`, which name no test. This comes before the language
   features below. No rule of `docs\specification\` is open.
-- The OpenSpec change `next-numbers` is to be archived after its commit.
 - **No merge has used the pass cache yet** (archived OpenSpec change `merge-pass-cache`, task 5.2). The runs of
   2026-12-23 and 2026-12-26 saved their caches on GitHub under their own branches. GitHub lets a run read only the
   caches of its own branch and of `main`, so the first merge run of a new branch finds none and runs every program.

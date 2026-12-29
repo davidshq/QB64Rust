@@ -14,6 +14,9 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
 - **The debugger shows the main module's variables faster**: 337 of them in about 0.1 s, where it took 0.8 s or more at
   each stop.
 - **Folding is right straight after an edit.** The ranges could be those of the text before it, a line too high or low.
+- **Renaming or moving a file in the Explorer changes the `$INCLUDE` lines that name it**, also in programs that are not
+  open. VS Code leaves the changed files open and unsaved. The lines of a renamed module's `IMPORT` are not changed; a
+  message says so.
 
 ## 0.11.0
 
