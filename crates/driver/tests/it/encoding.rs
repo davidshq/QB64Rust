@@ -2,27 +2,16 @@
 //! file's `encoding` key reaches, its bad value, the byte order mark, and the twin test of task 2.6, which compares
 //! the C++ of one program saved as code page 437 and as UTF-8. Each run stops at a dump or an error, so none builds.
 
-use crate::support::{self, COMPILER_LIMIT, run};
+use crate::support::{qb64rust, write};
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 /// The box-drawing character `─` in UTF-8, and its code page 437 byte as the IR dump writes it.
 const LINE_UTF8: &str = "\u{2500}";
 
-fn qb64rust(dir: &Path, args: &[&str]) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
-    run(cmd.current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
-}
-
 #[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
 fn stdout(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).to_string()
-}
-
-fn write(path: &Path, bytes: &[u8]) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, bytes).unwrap();
 }
 
 /// The IR dump of `main` run in `dir`, which must succeed.

@@ -17,6 +17,7 @@ is about the desktop VM; the suites VM differs where its section says.
 | `create.ps1` | Makes a VM: from a Windows 11 Enterprise evaluation ISO (`-Iso`, elevated), which writes the base disk too, or from that base (`-FromBase`, not elevated). `-Name` and `-Shape Desktop` or `-Shape Suites` choose which. |
 | `unattend.xml` | The answer file that sets Windows up without a screen. `create.ps1` fills in its placeholders. |
 | `run.ps1` | Does one run of the family in the VM. `run.py` calls it. |
+| `ready.ps1` | What `run.ps1` and `suites.ps1` share: the refusals that leave a VM untouched, and its start from the checkpoint. |
 | `game.ps1` | Runs one command of a game port's repo in the suites VM ("A game port's run" below). |
 | `pins.psd1` | The pin of Node.js, which `create.ps1` and `game.ps1` both read, and the release of the Emscripten SDK that `suites.ps1 -Emsdk` copies in (installed by hand, not downloaded). |
 

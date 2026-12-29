@@ -524,6 +524,12 @@ impl<'a> Parser<'a, '_> {
             .find(|k| k.as_bytes()[0] == b'_' && k.as_bytes()[1..].eq_ignore_ascii_case(text))
     }
 
+    /// Whether the current token is a keyword that is no operator, so that it can only start a statement or stand in
+    /// one: `PRINT`, `TO`.
+    fn at_statement_word(&self) -> bool {
+        self.at(Ident) && !self.at_word("NOT") && self.unhandled_token().is_some_and(|what| what.starts_with("word"))
+    }
+
     /// `operator `MOD``, `word `TO``, `` `#` ``... when the current token is a known BASIC word or operator.
     fn unhandled_token(&self) -> Option<String> {
         let op = |s: &str| Some(format!("operator `{s}`"));

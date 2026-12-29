@@ -2,9 +2,9 @@
 //! `language/error-handling`): what the built programs print. One program holds several scenarios, so that few
 //! builds are made. The compile errors are in `tests\frontend\try_catch_*.bas`.
 
-use crate::support::{self, COMPILER_LIMIT, PROGRAM_LIMIT, run, unattended};
+use crate::support::{PROGRAM_LIMIT, qb64rust, run, unattended};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
 
 fn scratch(name: &str) -> tempfile::TempDir {
     tempfile::Builder::new()
@@ -18,19 +18,13 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n")
 }
 
-fn compiler(dir: &Path, args: &[&str]) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
-    run(cmd.current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
-}
-
 /// Builds `program` as `p.bas` in `d` with `args`; its executable.
 fn build(d: &Path, program: &str, args: &[&str]) -> PathBuf {
     std::fs::write(d.join("p.bas"), program).unwrap();
     let exe = d.join(format!("p{}", std::env::consts::EXE_SUFFIX));
     let mut all = vec!["-q", "-x", "p.bas", "-o", exe.to_str().unwrap()];
     all.extend_from_slice(args);
-    let o = compiler(d, &all);
+    let o = qb64rust(d, &all);
     assert!(o.status.success(), "{}", text(&o.stdout));
     exe
 }
@@ -1425,7 +1419,7 @@ fn the_wasm_target() {
         let d = scratch("wasm");
         std::fs::write(d.path().join("p.bas"), program).unwrap();
         let args = ["-q", "-x", "--target", "wasm", "--call-trace", "--edition", edition];
-        let o = compiler(d.path(), &[&args[..], &["p.bas", "-o", "p.js"]].concat());
+        let o = qb64rust(d.path(), &[&args[..], &["p.bas", "-o", "p.js"]].concat());
         assert!(o.status.success(), "{}", text(&o.stdout));
         let mut node = Command::new(&sdk.node);
         node.current_dir(d.path())

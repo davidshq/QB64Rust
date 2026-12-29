@@ -4,7 +4,7 @@
 //! statement (`names.Add "Ann"`), a name in an expression (`names.Count`) and a call in one (`names.Find("a")`).
 
 use super::places::FieldUse;
-use super::{Checker, R};
+use super::{Checker, Failed, R};
 use crate::{Arg, Expr, ExprKind, FieldId, MemberId, Place, StmtKind, SymbolKind, Ty};
 use qb64rust_base::{Span, show_bytes, to_u32};
 use qb64rust_builtins::collections::{CollOp, CollRow, Owner, Param, find_op, ops_of};
@@ -454,26 +454,11 @@ impl Checker<'_> {
         if let ast::Expr::List(l) = inner {
             return self.list_literal(l, ty);
         }
-        let wanted = self.prog.type_name(ty);
         if let Some(e) = self.keys_or_values(inner)? {
             if e.ty == ty {
                 return Ok(Expr { span, ..e });
             }
-            let msg = match e.ty {
-                crate::collection_types!() => format!(
-                    "a `{wanted}` cannot take a `{}`: the two types must be the same",
-                    self.prog.type_name(e.ty)
-                ),
-                crate::numeric_types!()
-                | Ty::Str
-                | Ty::FixedStr(_)
-                | Ty::Enum(_)
-                | Ty::User(_)
-                | crate::ref_types!() => {
-                    format!("only a `{wanted}` can be stored or passed here")
-                }
-            };
-            return Err(self.error(span, msg));
+            return Err(self.not_the_collection(span, ty, e.ty));
         }
         match self.whole_place(inner)? {
             Some(place) if self.prog.place_ty(&place) == ty => Ok(Expr {
@@ -484,21 +469,7 @@ impl Checker<'_> {
             }),
             Some(place) => {
                 let other = self.prog.place_ty(&place);
-                let msg = match other {
-                    crate::collection_types!() => format!(
-                        "a `{wanted}` cannot take a `{}`: the two types must be the same",
-                        self.prog.type_name(other)
-                    ),
-                    crate::numeric_types!()
-                    | Ty::Str
-                    | Ty::FixedStr(_)
-                    | Ty::Enum(_)
-                    | Ty::User(_)
-                    | crate::ref_types!() => {
-                        format!("only a `{wanted}` can be stored or passed here")
-                    }
-                };
-                Err(self.error(span, msg))
+                Err(self.not_the_collection(span, ty, other))
             }
             None => {
                 let e = self.value_or_result(inner)?;
@@ -506,23 +477,24 @@ impl Checker<'_> {
                     // A FUNCTION's result (design D10 of `lists-and-maps`): a new list or map the caller holds.
                     return Ok(Expr { span, ..e });
                 }
-                let msg = match e.ty {
-                    crate::collection_types!() => format!(
-                        "a `{wanted}` cannot take a `{}`: the two types must be the same",
-                        self.prog.type_name(e.ty)
-                    ),
-                    crate::numeric_types!()
-                    | Ty::Str
-                    | Ty::FixedStr(_)
-                    | Ty::Enum(_)
-                    | Ty::User(_)
-                    | crate::ref_types!() => {
-                        format!("only a `{wanted}` can be stored or passed here")
-                    }
-                };
-                Err(self.error(span, msg))
+                Err(self.not_the_collection(span, ty, e.ty))
             }
         }
+    }
+
+    /// The error at `span` of a value of type `other` where the list or map type `ty` is wanted.
+    fn not_the_collection(&mut self, span: Span, ty: Ty, other: Ty) -> Failed {
+        let wanted = self.prog.type_name(ty);
+        let msg = match other {
+            crate::collection_types!() => format!(
+                "a `{wanted}` cannot take a `{}`: the two types must be the same",
+                self.prog.type_name(other)
+            ),
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | crate::ref_types!() => {
+                format!("only a `{wanted}` can be stored or passed here")
+            }
+        };
+        self.error(span, msg)
     }
 
     /// `node` checked as a value where a FUNCTION's record, list or map result may stand whole (design D10 of

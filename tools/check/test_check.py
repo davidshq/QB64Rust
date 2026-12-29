@@ -2335,8 +2335,10 @@ class VmPlace(unittest.TestCase):
         for rel in others:
             self.repo.write(f"tools/winvm/{rel}", "2\n")
         self.assertEqual(fingerprint(), before)
-        self.repo.write("tools/winvm/step.ps1", "2\n")
-        self.assertNotEqual(fingerprint(), before)
+        for rel in ("step.ps1", "ready.ps1"):
+            before = fingerprint()
+            self.repo.write(f"tools/winvm/{rel}", "2\n")
+            self.assertNotEqual(fingerprint(), before)
 
 
 class GitBash(unittest.TestCase):

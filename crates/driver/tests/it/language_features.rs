@@ -3,7 +3,7 @@
 //! in-process.
 
 use crate::support::lsp::{Client, WAIT};
-use crate::support::repo;
+use crate::support::{self, repo};
 use qb64rust_base::{SourceMap, Span};
 use qb64rust_driver::{check_program, frontend, hover, index_for_server};
 use qb64rust_lsp::analysis::{Analysis, OpenFile, analyze};
@@ -586,10 +586,8 @@ fn references_of_a_function() {
     c.shutdown();
 }
 
-/// The programs `tests/corpus/slice.list` names, each once (as `inputs.rs` reads the list).
+/// The programs of the slice list that this platform runs.
 fn slice_programs() -> Vec<String> {
-    #[expect(clippy::disallowed_methods, reason = "a list of file names, not BASIC source")]
-    let list = std::fs::read_to_string(repo().join("tests/corpus/slice.list")).unwrap();
     // Off Windows, the programs the corpus's Linux list marks as needing Windows (`m7-linux`, design D6).
     #[expect(clippy::disallowed_methods, reason = "a list of file names, not BASIC source")]
     let linux = std::fs::read_to_string(repo().join("tests/corpus/known.linux.list")).unwrap_or_default();
@@ -599,23 +597,8 @@ fn slice_programs() -> Vec<String> {
         .filter(|(_, reason)| reason.starts_with("windows"))
         .map(|(name, _)| name.trim())
         .collect();
-    let mut out: Vec<String> = Vec::new();
-    for line in list.lines() {
-        let line = line.split('#').next().unwrap().trim();
-        if line.is_empty() {
-            continue;
-        }
-        let (folder, file) = line.rsplit_once('/').unwrap_or(("", line));
-        let program = match file.split_once('.') {
-            Some((name, _script)) if folder.is_empty() => name.to_string(),
-            Some((name, _script)) => format!("{folder}/{name}"),
-            None => line.to_string(),
-        };
-        let skipped = !cfg!(windows) && windows_only.contains(&program.as_str());
-        if !skipped && !out.contains(&program) {
-            out.push(program);
-        }
-    }
+    let mut out = support::slice_programs();
+    out.retain(|p| cfg!(windows) || !windows_only.contains(&p.as_str()));
     out
 }
 

@@ -146,6 +146,20 @@ and SHALL NOT change the exit status or stop the executable from being built.
 - **WHEN** `qb64rust -z p.bas` is run
 - **THEN** the build folder holds `main0.txt` and the other fragments, and no executable is produced
 
+### Requirement: Check only
+`--check` SHALL report every error `-z` reports, and with `-w` every warning, and SHALL write no file: no executable,
+no build folder, and nothing `[build]` `copy` names. An executable that is there already SHALL stay as it is. The
+exit status SHALL be 0 when the program has no errors and 1 otherwise. A program without errors prints nothing. With
+`-o`, `-p`, `-y`, `-z`, `--dump`, `--report`, `--print-paths` or `--print-build-inputs` it SHALL be a usage error.
+
+#### Scenario: A program without errors
+- **WHEN** `qb64rust --check p.bas` is run on a valid program
+- **THEN** nothing is printed, the exit status is 0, and the folder holds the files it held before
+
+#### Scenario: A program with an error
+- **WHEN** line 2 of `p.bas` is `PRINT 1 +`, an older `p.exe` is beside it, and `qb64rust --check p.bas` is run
+- **THEN** the error at line 2 is printed, the exit status is 1, and `p.exe` is still there
+
 ### Requirement: Stage dumps
 `--dump tokens|tree|typed|ir|cpp|debug-info` SHALL print the named stage's output for the file to stdout and exit
 without building, with status 0 if there were no errors and 1 otherwise. `debug-info` prints the debug symbol file

@@ -518,6 +518,30 @@ fn missing_underscore_hint() {
     }
 }
 
+/// An `IF` without its `THEN` is the program's mistake, never a feature that is missing here.
+#[test]
+fn missing_then() {
+    for (src, word, at) in [
+        ("IF x PRINT 3\n", "IF", 5),
+        ("IF x = 1 GOSUB 10\n", "IF", 9),
+        ("IF x\n", "IF", 4),
+        ("IF x THEN\nELSEIF y PRINT 3\nEND IF\n", "ELSEIF", 19),
+    ] {
+        let p = parse_one(src.as_bytes());
+        let diags = p.diagnostics();
+        assert_eq!(diags.list().len(), 1, "{src}");
+        let d = &diags.list()[0];
+        assert_eq!(
+            d.message,
+            format!("`THEN` is missing after the condition of this `{word}`")
+        );
+        assert!(!d.unsupported, "{src}");
+        assert_eq!(d.span.start as usize, at, "{src}");
+    }
+    let p = parse_one(b"IF x GOTO 10\n10 PRINT\n");
+    assert!(p.diagnostics().list().is_empty());
+}
+
 /// The expression depth limit counts tree levels the same way for every kind of node: an expression exactly 1,000
 /// levels deep parses, one a level deeper is one "not supported yet" error. Runs on a large stack, as the compiler
 /// does (`driver::with_stack`); a test thread's 2 MiB would not hold the parser at this depth in a debug build.

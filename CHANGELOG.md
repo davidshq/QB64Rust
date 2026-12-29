@@ -63,6 +63,11 @@ are released together under one version number.
   program with 3.
 - **Two new lints for the edition `next`:** `power-chain` asks for parentheses in `2 ^ 3 ^ 2`, and `computed-equality` warns of
   `=` and `<>` on a computed fraction, such as `x + y = .3`.
+- **`qb64rust --check game.bas` checks a program and writes no file.** `-z` still writes the program's C++, in a folder
+  `game.exe.qb64rust` beside it.
+- **An `IF` without its `THEN` says so.** `IF x PRINT 3` was reported as "not supported yet: word `PRINT`".
+- **A skill for AI coding agents**, `skills/qb64rust`, teaches them this compiler's language. The manual's "Using an AI
+  assistant" says where to put it.
 
 ## 0.11.0
 

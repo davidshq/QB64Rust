@@ -14,7 +14,7 @@
 //! The clone sets are read from the QB64pe reference clone (found as the driver finds it) and skipped, with a
 //! note, when it is missing. Every file gets the no-panic and round-trip check; include-only files nothing else.
 
-use crate::support::repo;
+use crate::support::{repo, slice_programs};
 use qb64rust_driver::{FileLoader, build, emit, frontend_with, lower};
 use qb64rust_syntax::SyntaxKind;
 use qb64rust_syntax::tree::{Node, print};
@@ -386,31 +386,6 @@ fn real_programs_have_no_diagnostics() {
         }
         assert!(!emit(&fe, &qb64rust_driver::Resolved::default()).files.is_empty());
     }
-}
-
-/// The programs `tests/corpus/slice.list` names, each once: an entry `<group>/<name>`, or `<group>/<name>.<script>`
-/// for a script of a screen program, which runs `<group>/<name>.bas` (`tools/legacy_tests/README.md`, "Scripts of a
-/// screen program").
-fn slice_programs() -> Vec<String> {
-    #[expect(clippy::disallowed_methods, reason = "a list of file names, not BASIC source")]
-    let list = std::fs::read_to_string(repo().join("tests/corpus/slice.list")).unwrap();
-    let mut out: Vec<String> = Vec::new();
-    for line in list.lines() {
-        let line = line.split('#').next().unwrap().trim();
-        if line.is_empty() {
-            continue;
-        }
-        let (folder, file) = line.rsplit_once('/').unwrap_or(("", line));
-        let program = match file.split_once('.') {
-            Some((name, _script)) if folder.is_empty() => name.to_string(),
-            Some((name, _script)) => format!("{folder}/{name}"),
-            None => line.to_string(),
-        };
-        if !out.contains(&program) {
-            out.push(program);
-        }
-    }
-    out
 }
 
 #[test]

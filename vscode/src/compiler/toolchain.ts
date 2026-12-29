@@ -86,22 +86,33 @@ export function isToolchainFolder(folder: string, platform: string = process.pla
     return toolchainPrograms(platform).every((name) => isFile(path.join(folder, "bin", name)));
 }
 
-/** `qb64rust toolchain path`'s output: the folder on the first line, the source's word before the colon on the
- * second; with a non-zero exit code, its message. */
-export function parseToolchainPath(run: ProcessRun): ToolchainDiscovery {
+/** The output of `qb64rust <command>`, a lookup of a folder: the folder on the first line, the source's word (one of
+ * `sources`) before the colon on the second; with a non-zero exit code, its message. One that starts with `missing`
+ * says that the lookup ran and found nothing. */
+export function parseLookup<S extends string>(
+    run: ProcessRun,
+    command: string,
+    sources: readonly S[],
+    missing: string,
+): { found: true; folder: string; source: S } | { found: false; reason: string; installable?: boolean } {
     const lines = run.output.split(/\r?\n/).filter((l) => l.trim() !== "");
     if (run.exitCode === 0 && lines.length >= 2) {
         const word = lines[1].split(":", 1)[0].trim();
-        const sources: ToolchainSource[] = ["option", "variable", "qb64pe", "installed", "clone", "system"];
-        if ((sources as string[]).includes(word)) {
-            return { found: true, folder: lines[0].trim(), source: word as ToolchainSource };
+        const source = sources.find((s) => s === word);
+        if (source) {
+            return { found: true, folder: lines[0].trim(), source };
         }
     }
     const message = lines.join(" ").replace(/^qb64rust: /, "");
-    if (run.exitCode === 1 && message.startsWith(MISSING)) {
+    if (run.exitCode === 1 && message.startsWith(missing)) {
         return { found: false, reason: message, installable: true };
     }
-    return { found: false, reason: message || `qb64rust toolchain path failed (exit code ${run.exitCode})` };
+    return { found: false, reason: message || `qb64rust ${command} failed (exit code ${run.exitCode})` };
+}
+
+/** `qb64rust toolchain path`'s output. */
+export function parseToolchainPath(run: ProcessRun): ToolchainDiscovery {
+    return parseLookup(run, "toolchain path", ["option", "variable", "qb64pe", "installed", "clone", "system"], MISSING);
 }
 
 /** The toolchain a build and a debug session use (design D6): `qb64rust.toolchainPath`, else `qb64rust toolchain

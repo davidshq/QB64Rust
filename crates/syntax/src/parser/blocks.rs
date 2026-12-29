@@ -801,10 +801,16 @@ fn if_header(p: &mut Parser) {
     } else if expr(p) {
         if p.at_word("THEN") {
             p.bump();
-        } else if !is_if {
-            p.syntax_error("expected `THEN`");
-        } else if !p.at_word("GOTO") {
+        } else if is_if && p.at_word("GOTO") {
+            // The branch starts with the `GOTO`.
+        } else if p.at_stmt_end() || p.at_statement_word() {
+            // `IF x PRINT 3`, `IF x` alone.
+            let word = if is_if { "IF" } else { "ELSEIF" };
+            p.error(format!("`THEN` is missing after the condition of this `{word}`"));
+        } else if is_if {
             p.syntax_error("expected `THEN` or `GOTO`");
+        } else {
+            p.syntax_error("expected `THEN`");
         }
     }
     p.finish_node();
@@ -931,6 +937,11 @@ pub(crate) fn for_block(p: &mut Parser) {
     for_header_rest(p);
     p.finish_node();
     p.header_end();
+    for_body(p, span);
+}
+
+/// The body of a `FOR` or `FOR EACH` whose header starts at `span`, and its `NEXT`; ends the `ForBlock`.
+fn for_body(p: &mut Parser, span: Span) {
     p.push_block(Block::For, span);
     match p.body() {
         Stop::Closer(Closer::Next) => {
@@ -974,21 +985,7 @@ pub(crate) fn for_each_block(p: &mut Parser) {
     }
     p.finish_node();
     p.header_end();
-    p.push_block(Block::For, span);
-    match p.body() {
-        Stop::Closer(Closer::Next) => {
-            let (count, next) = next_stmt(p);
-            p.chain_next(count - 1, next);
-        }
-        Stop::InnerNext => {
-            if let Some((left, next)) = p.pending_next.take() {
-                p.chain_next(left - 1, next);
-            }
-        }
-        stop => p.unclosed(stop),
-    }
-    p.pop_block();
-    p.finish_node();
+    for_body(p, span);
 }
 
 /// `[AS type] IN`, after the variable of a `FOR EACH`; false where the error is reported.

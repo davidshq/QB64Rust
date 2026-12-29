@@ -1,6 +1,7 @@
 # 74. An MCP server for QB64Rust: `qb64rust mcp`
 
-**Status:** open until the user answers §9. Written by Claude on 2026-12-21, at the user's request: "write a
+**Status:** the skill `skills\qb64rust` came first and the server is to follow later (user, 2026-12-29); open until the
+user answers §9 questions 2 to 4. Written by Claude on 2026-12-21, at the user's request: "write a
 study on a qb64rust MCP server, make sure to reference these". "These" are the three MCP servers for QB64pe compared
 in the same conversation, which §3 covers.
 
@@ -279,8 +280,8 @@ user answers Q2. `screen` and `test` come as a second change.
 
 ## 9. Questions for the user
 
-1. **Build `qb64rust mcp`, and when?** It is P4 in `someday\tools.md`. *Panel:* yes, as an OpenSpec change. It
-   follows no other change and could go before or after the open work on `next`.
+1. **Build `qb64rust mcp`, and when?** Answered (user, 2026-12-29): the skill first, the server later. It stays P4 in
+   `someday\tools.md`, as an OpenSpec change.
 2. **May the server send the reference's pages from inside the binary?** The ruling of 2026-12-01 (user) says
    "there is no offline help": F1 links to the website. That ruling was about the editor. A model reading pages
    from the binary is a kind of offline help. The other way is links to the website only, which the model then

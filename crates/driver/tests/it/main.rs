@@ -21,6 +21,7 @@ mod modules;
 mod mutate;
 mod names;
 mod numbers;
+mod skill;
 mod snippets;
 mod source_order;
 mod strings;

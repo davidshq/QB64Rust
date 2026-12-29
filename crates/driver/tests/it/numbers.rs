@@ -6,7 +6,6 @@
 
 use crate::source_order::{NEXT, prints_in, prints_with, text};
 use crate::support::{self, COMPILER_LIMIT, PROGRAM_LIMIT, run, unattended};
-use std::process::Command;
 
 /// `program` in the edition `next` prints `expected`, built with constant folding and without it.
 fn prints_folded_or_not(program: &str, expected: &str) {
@@ -92,8 +91,7 @@ fn runs_on(settings: &str, program: &str) -> (String, String, Option<i32>) {
     std::fs::write(d.path().join("qb64rust.toml"), settings).unwrap();
     std::fs::write(d.path().join("p.bas"), program).unwrap();
     let exe = d.path().join(format!("p{}", std::env::consts::EXE_SUFFIX));
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
+    let mut cmd = support::compiler();
     cmd.current_dir(d.path())
         .args(["-q", "-x", "p.bas", "-o", exe.to_str().unwrap()]);
     let o = run(&mut cmd, None, COMPILER_LIMIT, "compiler");

@@ -118,6 +118,8 @@ RUST_TEST_READS = (
     # guide_transcripts: the topic guides' transcripts, and the files their commands run beside (OpenSpec change
     # guide-topics, design 5).
     "tests/guide/topics/**",
+    # skill.rs compiles the programs of the skill for coding agents.
+    "skills/**",
     "tests/*.list",
     # grammar.rs: the grammar, the chapters' rule names, the list of known differences and its programs (OpenSpec
     # change language-specification, designs D4 and D6).
@@ -321,12 +323,13 @@ def linux_runner(suite: str) -> str:
     return f"python3 tools/legacy_tests/run_legacy_tests.py --suite {suite} --qb64 target/release/qb64rust{root}"
 
 
-# What libqb's C++ unit tests read (tools/libqb/unit_tests.py, which imports libqb_lcov.py and mesa_dlls.py). The
-# documents of tests/libqb/ are no input: the coverage steps write two of them.
+# What libqb's C++ unit tests read (tools/libqb/unit_tests.py, which imports same.py, libqb_lcov.py and
+# mesa_dlls.py). The documents of tests/libqb/ are no input: the coverage steps write two of them.
 LIBQB_UNIT_READS = (
     "tests/libqb/**",
     "!tests/libqb/**/*.md",
     "tools/libqb/unit_tests.py",
+    "tools/libqb/same.py",
     "tools/coverage/libqb_lcov.py",
     "tools/legacy_tests/press_any_key.py",
     "tools/legacy_tests/mesa_dlls.py",
@@ -912,12 +915,14 @@ STEPS: tuple[Step, ...] = (
         + (
             "tools/linux/**",
             "tools/libqb/unit_tests.py",
+            "tools/libqb/same.py",
             "tools/coverage/libqb_lcov.py",
             "tests/**",
             "verification/**",
             "!verification/*.exe",
             "docs/divergences/DIVERGENCES-QB64PE.md",
             "docs/specification/**",
+            "skills/**",
         ),
         forced=LINUX_SYNC + " --checksum",
     ),
@@ -983,6 +988,7 @@ STEPS: tuple[Step, ...] = (
             "tools/legacy_tests/compiler_copy.py",
             "tools/legacy_tests/digest.py",
             "tools/winvm/run.ps1",
+            "tools/winvm/ready.ps1",
         ),
         external=("clone",),
         after=("build",),

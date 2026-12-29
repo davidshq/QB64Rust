@@ -234,22 +234,7 @@ impl Fmt<'_> {
                         l.set_last(SP2);
                         l.text(b"(").sp2();
                     }
-                    let mut pending = Vec::new();
-                    for a in self.elems(c) {
-                        match a {
-                            Element::Token(t) if t.kind == Comma => pending.push(Item {
-                                text: b",".to_vec(),
-                                option: false,
-                            }),
-                            Element::Token(_) => {}
-                            Element::Node(x) => {
-                                self.items(&mut l, &pending, &mut st);
-                                pending.clear();
-                                let arg = self.expr(x);
-                                self.argument(&mut l, &arg, &mut st);
-                            }
-                        }
-                    }
+                    let pending = self.arguments(&mut l, c, &mut st);
                     self.items(&mut l, &pending, &mut st);
                 }
                 Element::Node(_) => return None,
@@ -266,6 +251,27 @@ impl Fmt<'_> {
             l.sp2().text(b")");
         }
         Some(l)
+    }
+
+    /// The arguments of `list` with the commas between them; the commas after the last one are returned.
+    fn arguments(&self, l: &mut Lay, list: Node<'_>, st: &mut Args) -> Vec<Item> {
+        let mut pending = Vec::new();
+        for a in self.elems(list) {
+            match a {
+                Element::Token(t) if t.kind == Comma => pending.push(Item {
+                    text: b",".to_vec(),
+                    option: false,
+                }),
+                Element::Token(_) => {}
+                Element::Node(x) => {
+                    self.items(l, &pending, st);
+                    pending.clear();
+                    let arg = self.expr(x);
+                    self.argument(l, &arg, st);
+                }
+            }
+        }
+        pending
     }
 
     /// Whether a call statement names a built-in statement (`KILL f$`, `CALL ABSOLUTE(…)`), which the rewrite
@@ -302,22 +308,7 @@ impl Fmt<'_> {
         let mut l = self.expr(target);
         l.sp2().text(b"(").sp2();
         let mut st = Args::default();
-        let mut pending = Vec::new();
-        for a in self.elems(list) {
-            match a {
-                Element::Token(t) if t.kind == Comma => pending.push(Item {
-                    text: b",".to_vec(),
-                    option: false,
-                }),
-                Element::Token(_) => {}
-                Element::Node(x) => {
-                    self.items(&mut l, &pending, &mut st);
-                    pending.clear();
-                    let arg = self.expr(x);
-                    self.argument(&mut l, &arg, &mut st);
-                }
-            }
-        }
+        self.arguments(&mut l, list, &mut st);
         if matches!(l.last(), Some(SP | SP2)) {
             l.pop();
         }

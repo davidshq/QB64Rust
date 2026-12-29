@@ -13,6 +13,8 @@ true (`IF`, then each `ELSEIF` in order) or else the `ELSE` branch. A single-lin
 `THEN` and `ELSE` parts; `IF c GOTO label` SHALL jump when `c` is true. A string condition SHALL be a compile error.
 A whole `FOR … NEXT` MAY stand in either part of a single-line `IF`; a `NEXT` directly before `ELSE` SHALL end the
 `THEN` part, `ELSE` being no loop variable (measured, `verification\v70_g1`, `g2`; QDigger in the QB64-PE Museum).
+An `IF` or `ELSEIF` whose condition is followed by another keyword or by the end of the statement SHALL be a compile
+error that says `THEN` is missing and is not "not supported yet".
 
 #### Scenario: ELSEIF chain
 - **WHEN** a block `IF` tests `x = 1`, `ELSEIF x = 2`, `ELSE`, with `x = 2`
@@ -21,6 +23,10 @@ A whole `FOR … NEXT` MAY stand in either part of a single-line `IF`; a `NEXT` 
 #### Scenario: Single-line IF with ELSE
 - **WHEN** `IF 0 THEN PRINT "a" ELSE PRINT "b": PRINT "c"` runs
 - **THEN** it prints `b` and `c` (the statements after `ELSE` belong to the `ELSE` part)
+
+#### Scenario: No THEN
+- **WHEN** `IF x PRINT 3` is compiled
+- **THEN** the error is at `PRINT`: "`THEN` is missing after the condition of this `IF`"
 
 ### Requirement: FOR loops
 `FOR v = a TO b [STEP s]` SHALL evaluate `a`, `b` and `s` once, in that order, assign `a` to `v`, and run the body

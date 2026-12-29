@@ -21,7 +21,7 @@ A question left open is put again at the next merge into `main`.
 - `studies\63` §3 row 7: whether to design modules that fit a program made of included files (2026-12-12).
 - `studies\71` §9: four questions on databases (2026-12-20): the order (SQLite first, the others on request),
   PDS's ISAM left out, SQLite's own module before a shared interface, and C code in `[dependencies]`.
-- `studies\74` §9: four questions on an MCP server, `qb64rust mcp` (2026-12-21): whether and when to build it,
+- `studies\74` §9: questions 2 to 4 on an MCP server, `qb64rust mcp` (2026-12-21), which comes after the skill:
   whether it may send the reference's pages from inside the binary (the ruling of 2026-12-01 says "there is no
   offline help"), `run` in the first step and `screen` in the second, and whether to tell grymmjack.
 
@@ -53,6 +53,9 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   (`DECISIONS.md` 2026-12-08), is pushed but not merged into the website's `main`.
 - **The tutorial and the cookbook are rewritten for `next`** where that fits, as a change after `guide-topics`
   (user, 2026-12-08).
+- **Just before the next merge's run: one function for the checks of a run record** in
+  `tools\legacy_tests\run_legacy_tests.py`, which writes them twice (suite, root, compiler, runner; user, 2026-12-29).
+  Not earlier: a record holds the runner's hash, so an edit of the runner makes every record on hand out of date.
 - **Dependencies per project are built** (`studies\50` §6.4 step 1): the `[dependencies]` table, `qb64rust.lock`
   and `qb64rust fetch`, OpenSpec change `project-dependencies` (archived 2026-12-21). The steps after it:
   the editor's part (`studies\50` §6.4 step 2: completion, hover

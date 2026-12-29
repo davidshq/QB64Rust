@@ -338,6 +338,41 @@ impl<'a> Checker<'a> {
         self.close_loop_counters(open, b.node().span());
     }
 
+    /// The `NEXT` that ends a loop, from the `end` of its body, with the loop's place among the variables it names, and
+    /// where it stands: its first token and its line.
+    fn loop_end(&self, end: Option<Event<'a>>) -> (Option<(ast::NextStmt<'a>, usize)>, Option<Span>, u32) {
+        let next = match end {
+            Some(Event::Close(Some(n), depth)) => ast::NextStmt::cast(n).map(|n| (n, depth)),
+            _ => None,
+        };
+        let end_at = next.map(|(n, _)| first_token_span(n.node()));
+        (next, end_at, end_at.map_or(0, |s| self.line(s)))
+    }
+
+    /// The variable `NEXT` names for a loop of `var`, checked as a statement of its own where `NEXT` stands; false
+    /// after an error. One `NEXT j, i` closes two loops, inner first; once it had an error, the outer loop reports no
+    /// second one.
+    fn next_names(&mut self, next: Option<(ast::NextStmt<'a>, usize)>, skips: &Skips, var: &Place, name: Tok) -> bool {
+        let Some((next, depth)) = next else {
+            return true;
+        };
+        let Some(next_name) = next.vars().nth(depth) else {
+            return true;
+        };
+        let key = next.node().key();
+        if self.bad_next == Some(key) {
+            return false;
+        }
+        if self
+            .header(Some(next.node()), skips, |c| c.next_var(next_name, var, name))
+            .is_none()
+        {
+            self.bad_next = Some(key);
+            return false;
+        }
+        true
+    }
+
     /// A `FOR` loop with its counter declared or not ([`Self::for_block`]).
     fn for_loop(&mut self, b: ast::ForBlock<'a>, cur: &mut Cursor<'a, '_>, skips: &Skips) {
         let header = b.header();
@@ -345,32 +380,12 @@ impl<'a> Checker<'a> {
             c.for_header(header.expect("checked"))
         });
         let (body, end) = self.block_body((b.node(), "FOR"), cur, skips);
-        // The `NEXT` that ends this loop, and this loop's place among the variables it names.
-        let (next, depth) = match end {
-            Some(Event::Close(Some(n), depth)) => (ast::NextStmt::cast(n), depth),
-            _ => (None, 0),
-        };
-        let end_at = next.map(|n| first_token_span(n.node()));
-        let end_line = end_at.map_or(0, |s| self.line(s));
+        let (next, end_at, end_line) = self.loop_end(end);
         let Some(((var, name), temp, start, end, step)) = parts else {
             return;
         };
-        // The variable `NEXT` names for this loop, checked as a statement of its own where `NEXT` stands. One
-        // `NEXT j, i` closes two loops, inner first; once it had an error, the outer loop reports no second one.
-        if let Some(next) = next
-            && let Some(next_name) = next.vars().nth(depth)
-        {
-            let key = next.node().key();
-            if self.bad_next == Some(key) {
-                return;
-            }
-            if self
-                .header(Some(next.node()), skips, |c| c.next_var(next_name, &var, name))
-                .is_none()
-            {
-                self.bad_next = Some(key);
-                return;
-            }
+        if !self.next_names(next, skips, &var, name) {
+            return;
         }
         let kind = StmtKind::For {
             var,
@@ -401,29 +416,12 @@ impl<'a> Checker<'a> {
     ) {
         let parts = self.header(Some(h.node()), skips, |c| c.for_each_header(h));
         let (mut body, end) = self.block_body((b.node(), "FOR EACH"), cur, skips);
-        let (next, depth) = match end {
-            Some(Event::Close(Some(n), depth)) => (ast::NextStmt::cast(n), depth),
-            _ => (None, 0),
-        };
-        let end_at = next.map(|n| first_token_span(n.node()));
-        let end_line = end_at.map_or(0, |s| self.line(s));
+        let (next, end_at, end_line) = self.loop_end(end);
         let Some(((var, name), over)) = parts else {
             return;
         };
-        if let Some(next) = next
-            && let Some(next_name) = next.vars().nth(depth)
-        {
-            let key = next.node().key();
-            if self.bad_next == Some(key) {
-                return;
-            }
-            if self
-                .header(Some(next.node()), skips, |c| c.next_var(next_name, &var, name))
-                .is_none()
-            {
-                self.bad_next = Some(key);
-                return;
-            }
+        if !self.next_names(next, skips, &var, name) {
+            return;
         }
         let span = h.node().span();
         let id = match over {

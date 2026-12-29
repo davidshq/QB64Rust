@@ -55,6 +55,8 @@ These are compile errors:
 
 - A string condition: "the condition of `IF` must be a number, not a string".
   <!-- src: language/control-flow "IF" -->
+- No `THEN`, as in `IF x PRINT 3`: "`THEN` is missing after the condition of this `IF`".
+  <!-- src: language/control-flow "IF" -->
 - A block `IF` with no `END IF`: "`IF` without `END IF`", at the `IF`. An `END IF` or `ELSE` with no `IF`:
   "`END IF` without `IF`", "`ELSE` without `IF`".
   <!-- src: compiler/pipeline "Block structure" -->

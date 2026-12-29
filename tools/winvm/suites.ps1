@@ -36,15 +36,14 @@ $ErrorActionPreference = 'Stop'
 $name = if ($env:QB64RUST_SUITES_VM) { $env:QB64RUST_SUITES_VM } else { 'qb64rust-suites' }
 $credentialFile = Join-Path $env:LOCALAPPDATA "qb64rust\winvm\$name\credential.xml"
 $own = 'qb64rust-vm'
-$windowsApplication = '55c92734-d682-4d71-983e-d6ec3f16059f'
-$startLimit = 120
+
+. (Join-Path $PSScriptRoot 'ready.ps1')
 
 function Refuse([string]$message) {
     Write-Host "suites-vm: refused: $message"
     exit 2
 }
 
-function Seconds([datetime]$since) { ((Get-Date) - $since).TotalSeconds }
 # The lines of a community heads.txt by repository: `<name> <HEAD>` and its `<name>/<path> <HEAD>` submodule lines.
 function Read-Heads($lines) {
     $heads = [ordered]@{}
@@ -114,24 +113,7 @@ if ($Stop) {
 }
 
 # The refusals that leave the VM untouched (design D6).
-if (-not $vm) { Refuse "there is no VM named ${name}: $make." }
-if (-not (Get-VMSnapshot -VMName $name -Name ready -ErrorAction SilentlyContinue)) {
-    Refuse "the VM $name has no checkpoint 'ready': remove it and $make."
-}
-if ($vm.State -ne 'Off') {
-    Refuse ("the VM $name is $($vm.State): a run never takes over a VM in use, and it is left as it is. When it is " +
-        "free, turn it off with tools\winvm\suites.ps1 -Stop.")
-}
-$consoles = @(Get-CimInstance Win32_Process -Filter "Name = 'vmconnect.exe'" | Where-Object {
-    $_.CommandLine -and ($_.CommandLine -match [regex]::Escape($name) -or $_.CommandLine -match $vm.Id.ToString())
-})
-if ($consoles) {
-    Refuse ("a console window of the VM $name is open (vmconnect.exe): in enhanced session mode it shares the " +
-        "host's clipboard. Close it first.")
-}
-if (-not (Test-Path -LiteralPath $credentialFile)) {
-    Refuse "the test account's credential ($credentialFile) is missing: remove the VM and $make."
-}
+Confirm-VMFree $name $vm $credentialFile $make "When it is free, turn it off with tools\winvm\suites.ps1 -Stop."
 if (-not (Test-Path -LiteralPath $cacheDisk)) {
     Refuse "the VM $name has no cache disk ($cacheDisk): remove it and $make."
 }
@@ -183,37 +165,9 @@ $session = $null
 
 function Invoke-Start {
     Remove-CacheDrive
-    Restore-VMSnapshot -VMName $name -Name ready -Confirm:$false
-    Start-VM -Name $name
-    while ((Get-VM -Name $name).Heartbeat -notmatch '^Ok') {
-        if ((Seconds $started) -gt $startLimit) { throw "the VM sent no heartbeat within $startLimit s" }
-        Start-Sleep -Milliseconds 500
-    }
-    while (-not $script:session) {
-        try {
-            $script:session = New-PSSession -VMName $name -Credential $credential -ErrorAction Stop
-        } catch {
-            if ((Seconds $started) -gt $startLimit) {
-                throw "no PowerShell Direct session within $startLimit s: $($_.Exception.Message)"
-            }
-            Start-Sleep -Seconds 1
-        }
-    }
+    Start-ReadyVM $name $credential $started
     $session = $script:session
-
-    # A restored VM resumes at the checkpoint's time until Hyper-V's time synchronization corrects it.
-    while ($true) {
-        $skew = [math]::Abs(((Get-Date).ToUniversalTime() -
-            (Invoke-Command -Session $session { (Get-Date).ToUniversalTime() })).TotalSeconds)
-        if ($skew -lt 60) { break }
-        if ((Seconds $started) -gt $startLimit) { throw "the guest's clock is still $([int]$skew) s off the host's" }
-        Start-Sleep -Seconds 1
-    }
-    $license = Invoke-Command -Session $session -ArgumentList $windowsApplication {
-        param($application)
-        Get-CimInstance SoftwareLicensingProduct -Filter "PartialProductKey IS NOT NULL AND ApplicationID='$application'" |
-            Select-Object -First 1 LicenseStatus, GracePeriodRemaining
-    }
+    $license = Get-GuestLicense $session
     if ($license.LicenseStatus -ne 1 -or $license.GracePeriodRemaining -le 0) {
         Write-Host ("suites-vm: refused: the VM's evaluation license has run out (status $($license.LicenseStatus), " +
             "$($license.GracePeriodRemaining) minutes left). Make it again from the base (tools\winvm\README.md, " +

@@ -146,6 +146,7 @@ A program behaves as QB64pe's build of it on an Apple silicon Mac does. QB64pe t
 | `-p` | Remove libqb's built objects first, so that the next build makes them again; alone, it does only that |
 | `-w` | Print warnings too, the warnings about likely mistakes among them; see [Warnings about likely mistakes](#warnings-about-likely-mistakes) |
 | `-q` | Print less while building |
+| `--check` | Check the program and print its errors, with `-w` its warnings too; writes no file |
 | `-z` | Check the program and write its C++ without building an executable |
 | `-y` | Lay the file out as QB64pe's IDE does; give the result with `-o <out.bas>`. Only a syntax error stops it: a program with another error, such as a SUB that is not defined, is still laid out and the errors are printed. An include file can be laid out alone (`qb64rust -y lib.bm -o out.bm`); a variable it does not declare keeps the letter case it has |
 | `--program <main.bas>` | With `-y` only: lay the input file out as a file of this program, as the editor does (`qb64rust -y lib/turn.bm --program game.bas -o out.bm`). Its names take the program's spelling, the settings file is the one found from the program, and the rewrites apply when the program has no error. Only the input file is laid out. It is an error when the program does not include the file |
@@ -808,6 +809,22 @@ the development machine (Windows, 2026-11-22), a loop of 10 million calls of an 
 A whole game shows no difference: Civil War Strategy's ten test scripts (`g12_game`) all passed with the option
 in a Windows VM (2026-11-22). Its `endings` script, timed three times with each build, took about 5 s to run
 either way, and its build about 6 s either way.
+
+## Using an AI assistant
+
+A model has read much QBasic and little QB64Rust, so it writes old forms, or forms that do not exist. The skill
+`qb64rust` corrects that: a short text that tells a coding agent which forms differ, how to check a program with
+`qb64rust --check`, and where the language reference is. It follows the Agent Skills format, so it is not tied to one
+company's agent.
+
+Copy the folder [`skills/qb64rust`](https://github.com/davidshq/QB64Rust/tree/main/skills/qb64rust) into your project:
+
+| Agent | Folder in your project |
+|---|---|
+| Codex | `.agents/skills/qb64rust/` |
+| Claude Code | `.claude/skills/qb64rust/` |
+
+The agent runs `qb64rust` itself, so the command must be on your `PATH`.
 
 ## Where it differs from QB64pe
 

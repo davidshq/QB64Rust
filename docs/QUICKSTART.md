@@ -186,7 +186,7 @@ when it has errors.
 | Command | What it does |
 |---|---|
 | `qb64rust -x game.bas -o game.exe` | Build an executable |
-| `qb64rust -z game.bas` | Check the program without building it |
+| `qb64rust --check game.bas` | Check the program without building it |
 | `qb64rust -w -x game.bas` | Build, and print warnings about likely mistakes |
 | `qb64rust -y game.bas -o out.bas` | Lay the code out as QB64pe's IDE does |
 | `qb64rust test` | Run the unit tests in the current folder and below |

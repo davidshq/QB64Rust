@@ -22,6 +22,8 @@ pub struct CompileOptions {
     pub quiet: bool,
     /// `-z`.
     pub cpp_only: bool,
+    /// `--check` (with `cpp_only`): the errors only; no file is written or removed.
+    pub check: bool,
     /// `--print-build-inputs` (with `cpp_only`): everything a build writes before `make`, then the program's half
     /// of the build's key printed in place of the build (design D1 of `testing-reset`), and on a second line the
     /// libqb half, from the libqb objects the build links (design D6 of `own-libqb`).
@@ -161,7 +163,11 @@ pub fn compile_exe(
     let exe = &o.exe;
     let include_root = &o.include_root;
     let platform = o.platform();
-    let remove_old = || remove_old(exe, platform);
+    let remove_old = || {
+        if !o.check {
+            remove_old(exe, platform);
+        }
+    };
     let mut fe = frontend_strict(
         platform,
         o.strict,
@@ -254,6 +260,9 @@ pub fn compile_exe(
         return Ok(false);
     }
     report(&fe, out);
+    if o.check {
+        return Ok(true);
+    }
 
     let ir = lower(&fe);
     settings.flags = build::make_flags(&ir.settings);

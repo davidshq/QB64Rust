@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::Duration;
 
-use support::{COMPILER_LIMIT, PROGRAM_LIMIT, run, unattended};
+use support::{COMPILER_LIMIT, PROGRAM_LIMIT, compiler, qb64rust, run, unattended};
 
 const SLICE_PROGRAM: &str = "$CONSOLE:ONLY\nx = 1 / 4\nPRINT \"x=\"; x; INSTR(3, \"hello\", \"l\")\nEND\n";
 
@@ -38,17 +38,6 @@ fn scratch(name: &str) -> Scratch {
             .tempdir()
             .unwrap(),
     )
-}
-
-fn compiler() -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
-    cmd
-}
-
-/// A run of the compiler that stops before `make` (a dump, `-z`, a report, an error), so it needs no lock.
-fn qb64rust(dir: &Path, args: &[&str]) -> Output {
-    run(compiler().current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
 }
 
 /// A run of the compiler that builds: `make` in the copy of libqb with the clone's toolchain. No lock of the clone, which
@@ -1710,6 +1699,52 @@ fn generate_cpp_only() {
         assert!(temp.join(f).is_file(), "{f}");
     }
     assert!(!d.join(default_exe("p")).exists());
+}
+
+/// The names in a folder, in order.
+fn names_in(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// `--check` prints what `-z` finds, and writes and removes no file (spec `compiler/cli`, "Check only").
+#[test]
+fn check_writes_nothing() {
+    let d = scratch("check");
+    std::fs::write(d.join("p.bas"), SLICE_PROGRAM).unwrap();
+    let exe = default_exe("p");
+    std::fs::write(d.join(&exe), "an older program").unwrap();
+    let before = names_in(&d);
+    let o = qb64rust(&d, &["--check", "p.bas"]);
+    assert_eq!((o.status.code(), stdout(&o).as_str()), (Some(0), ""));
+    assert_eq!(names_in(&d), before);
+
+    std::fs::write(d.join("p.bas"), "x = 1\nPRINT 1 +\n").unwrap();
+    let o = qb64rust(&d, &["--check", "p.bas"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(stdout(&o).starts_with("p.bas:2:"), "{}", stdout(&o));
+    assert_eq!(names_in(&d), before);
+
+    std::fs::write(d.join("p.bas"), "CONST c = 2 ^ 3 ^ 2\nPRINT c\n").unwrap();
+    let o = qb64rust(&d, &["--check", "-w", "p.bas"]);
+    assert_eq!(o.status.code(), Some(0));
+    assert!(stdout(&o).contains("warning:"), "{}", stdout(&o));
+
+    for other in [&["-z"][..], &["-o", "q.exe"], &["-p"], &["-y"], &["--dump", "ir"]] {
+        let args = [&["--check", "p.bas"], other].concat();
+        let o = qb64rust(&d, &args);
+        assert!(!o.status.success(), "{args:?}");
+        assert!(
+            stdout(&o).contains("--check writes no file"),
+            "{args:?}: {}",
+            stdout(&o)
+        );
+    }
+    assert_eq!(names_in(&d), before);
 }
 
 /// `--print-build-inputs` (design D1 of `testing-reset`, D6 of `own-libqb`): the program's half of the build's key

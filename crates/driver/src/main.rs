@@ -1,6 +1,6 @@
 //! `qb64rust`: the command line (design D9, spec `compiler/cli`).
 //!
-//! `qb64rust [-x] [-q] [-m] [-w] [-z|--print-build-inputs] [-f:<setting>=<value>]... <file.bas> [-o <exe>]
+//! `qb64rust [-x] [-q] [-m] [-w] [-z|--check|--print-build-inputs] [-f:<setting>=<value>]... <file.bas> [-o <exe>]
 //! [--dump tokens|tree|typed|ir|cpp|debug-info]
 //! [--toolchain-root <dir>] [--qb64pe-root <dir>] [--libqb-root <dir>] [--include-root <dir>] [--keep-build]
 //! [--coverage] [--libqb-coverage] [--trace-values] [--sanitize address] [--debug] [--call-trace|--no-call-trace] [--fixes on|off] [--fix <name>=on|off]...
@@ -55,7 +55,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Mutex;
 
-const USAGE: &str = "usage: qb64rust [-x|-c] [-q] [-m] [-w] [-e] [-p] [-z|--print-build-inputs] [-f:<setting>=<value>]... <file.bas> [-o <exe>] \
+const USAGE: &str = "usage: qb64rust [-x|-c] [-q] [-m] [-w] [-e] [-p] [-z|--check|--print-build-inputs] [-f:<setting>=<value>]... <file.bas> [-o <exe>] \
 [--dump tokens|tree|typed|ir|cpp|debug-info] [--toolchain-root <dir>] [--qb64pe-root <dir>] [--libqb-root <dir>] \
 [--include-root <dir>] [--keep-build] [--coverage] [--libqb-coverage] [--trace-values] [--sanitize address] [--debug] \
 [--call-trace|--no-call-trace] [--edition next|qb64pe] [--fixes on|off] [--fix <name>=on|off]... [--lints on|off] [--lint <code>=on|off]... [--no-settings] \
@@ -142,6 +142,8 @@ struct Options {
     output: Option<PathBuf>,
     quiet: bool,
     cpp_only: bool,
+    /// `--check`: `-z` without its files (spec `compiler/cli`, "Check only"). `cpp_only` is set too.
+    check: bool,
     /// `--print-build-inputs`: `-z`, then the program's half of the build's key (design D1 of `testing-reset`).
     print_build_inputs: bool,
     dump: Option<String>,
@@ -292,6 +294,8 @@ fn layout_settings(settings: &[String], defaults: &[String], file: &Overrides) -
 
 fn parse_args() -> Result<Options, String> {
     let mut o = Options::default();
+    // `-z` itself was given, which `--check` does not go with.
+    let mut z = false;
     let mut args = std::env::args_os().skip(1);
     while let Some(a) = args.next() {
         let s = a.to_string_lossy().to_string();
@@ -312,7 +316,14 @@ fn parse_args() -> Result<Options, String> {
             "-e" => o.explicit = true,
             "-p" => o.purge = true,
             "-q" => o.quiet = true,
-            "-z" => o.cpp_only = true,
+            "-z" => {
+                o.cpp_only = true;
+                z = true;
+            }
+            "--check" => {
+                o.cpp_only = true;
+                o.check = true;
+            }
             "--print-build-inputs" => {
                 o.cpp_only = true;
                 o.print_build_inputs = true;
@@ -390,6 +401,22 @@ fn parse_args() -> Result<Options, String> {
     }
     if o.inputs.len() > 1 && o.report.is_none() {
         return Err("more than one input file".into());
+    }
+    if o.check
+        && (z
+            || o.output.is_some()
+            || o.format
+            || o.purge
+            || o.dump.is_some()
+            || o.report.is_some()
+            || o.print_paths
+            || o.print_build_inputs)
+    {
+        return Err(
+            "--check writes no file and prints only the errors; it does not go with -o, -p, -y, -z, --dump, --report, \
+             --print-paths or --print-build-inputs"
+                .into(),
+        );
     }
     if !o.format_defaults.is_empty() && !o.format {
         return Err("--format-default is for -y only".into());
@@ -1456,6 +1483,7 @@ fn run() -> Result<ExitCode, String> {
         exe,
         quiet: o.quiet,
         cpp_only: o.cpp_only,
+        check: o.check,
         print_build_inputs: o.print_build_inputs,
         dump: o.dump.clone(),
         root: o.root.clone(),

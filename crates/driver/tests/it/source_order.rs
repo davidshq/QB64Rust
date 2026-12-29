@@ -5,7 +5,6 @@
 
 use crate::support::{self, COMPILER_LIMIT, PROGRAM_LIMIT, run, unattended};
 use std::fmt::Write;
-use std::process::Command;
 
 #[expect(clippy::disallowed_methods, reason = "the compiler's and the program's own messages")]
 pub(crate) fn text(bytes: &[u8]) -> String {
@@ -31,8 +30,7 @@ pub(crate) fn prints_in(vars: &[(&str, &str)], settings: &str, others: &[(&str, 
     }
     std::fs::write(d.path().join("p.bas"), program).unwrap();
     let exe = d.path().join(format!("p{}", std::env::consts::EXE_SUFFIX));
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
+    let mut cmd = support::compiler();
     cmd.current_dir(d.path())
         .envs(vars.iter().copied())
         .args(["-q", "-x", "p.bas", "-o", exe.to_str().unwrap()]);

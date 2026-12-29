@@ -3,15 +3,9 @@
 //! tests make. Each test works in a temporary folder with a cache of its own (`QB64RUST_DEPENDENCIES_HOME`), and
 //! runs `git` on local folders only (design D9).
 
-use crate::support::{COMPILER_LIMIT, run};
+use crate::support::{COMPILER_LIMIT, run, write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-
-/// Writes `text` to `path`, making its folders.
-fn write(path: &Path, text: &str) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, text).unwrap();
-}
 
 /// A test's folder: the project in `project`, the cache in `cache`, and a compiler root with no libraries in it.
 struct Project {

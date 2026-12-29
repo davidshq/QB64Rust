@@ -3,7 +3,7 @@
 // and "Emscripten SDK install command"; spec editor/build-run, "Run in browser"). The setting `qb64rust.emsdkPath`,
 // else what `qb64rust toolchain path --target wasm` reports; when none is found, the user is asked before anything
 // is downloaded. Free of VS Code, as toolchain.ts is: the window and the processes are given.
-import { InstallUi, ProcessRun, offerInstall, showFailure } from "./toolchain";
+import { InstallUi, ProcessRun, offerInstall, parseLookup, showFailure } from "./toolchain";
 import { Roots, rootArgs } from "./qb64rust";
 
 export type EmsdkSource = "setting" | "option" | "variable" | "installed";
@@ -48,22 +48,9 @@ export interface EmsdkInput {
     run: (binary: string, args: string[]) => Promise<ProcessRun>;
 }
 
-/** `qb64rust toolchain path --target wasm`'s output: the folder on the first line, the source's word before the
- * colon on the second; with a non-zero exit code, its message. */
+/** `qb64rust toolchain path --target wasm`'s output. */
 export function parseEmsdkPath(run: ProcessRun): EmsdkDiscovery {
-    const lines = run.output.split(/\r?\n/).filter((l) => l.trim() !== "");
-    if (run.exitCode === 0 && lines.length >= 2) {
-        const word = lines[1].split(":", 1)[0].trim();
-        const sources: EmsdkSource[] = ["option", "variable", "installed"];
-        if ((sources as string[]).includes(word)) {
-            return { found: true, folder: lines[0].trim(), source: word as EmsdkSource };
-        }
-    }
-    const message = lines.join(" ").replace(/^qb64rust: /, "");
-    if (run.exitCode === 1 && message.startsWith(MISSING)) {
-        return { found: false, reason: message, installable: true };
-    }
-    return { found: false, reason: message || `qb64rust toolchain path --target wasm failed (exit code ${run.exitCode})` };
+    return parseLookup(run, "toolchain path --target wasm", ["option", "variable", "installed"], MISSING);
 }
 
 /**

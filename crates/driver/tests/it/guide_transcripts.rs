@@ -17,9 +17,9 @@
 //! transcript that still holds a drive letter or a path above its folder fails. `QB64RUST_BLESS=1` writes the
 //! transcripts in place of comparing them.
 
-use crate::support::{self, COMPILER_LIMIT, PROGRAM_LIMIT, run, unattended};
+use crate::support::{self, COMPILER_LIMIT, PROGRAM_LIMIT, run, unattended, write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 
 /// The environment variable that writes the transcripts in place of comparing them.
 const BLESS_ENV: &str = "QB64RUST_BLESS";
@@ -127,8 +127,7 @@ fn perform(script: &Script, dir: &Path) -> String {
     let mut out = String::new();
     for words in &script.commands {
         let o = if words[0] == "qb64rust" {
-            let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-            cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
+            let mut cmd = support::compiler();
             run(cmd.current_dir(dir).args(&words[1..]), None, COMPILER_LIMIT, "compiler")
         } else {
             let exe = dir.join(format!("{}{}", words[0], std::env::consts::EXE_SUFFIX));
@@ -281,11 +280,6 @@ fn the_guide_s_transcripts_that_build_nothing() {
 fn the_guide_s_transcripts_that_build() {
     let problems = check_folder(&topics(), true, bless());
     assert!(problems.is_empty(), "{}", problems.join("\n"));
-}
-
-fn write(path: &Path, text: &str) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, text).unwrap();
 }
 
 /// The scratch transcript of a compile error: written by a bless, then equal, then different after one word of

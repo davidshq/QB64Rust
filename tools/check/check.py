@@ -99,7 +99,12 @@ SUITES_PS1 = "tools/winvm/suites.ps1"
 STEP_PS1 = "tools/winvm/step.ps1"
 # What a step in the VM is run through: inputs of each VM step besides its own. Only the files that take part in a
 # step, not create.ps1, run.ps1, the README or the tests: a new file that does must be added here.
-VM_INPUTS = ("tools/winvm/suites.ps1", "tools/winvm/step.ps1", "tools/winvm/outputs.py")
+VM_INPUTS = (
+    "tools/winvm/suites.ps1",
+    "tools/winvm/ready.ps1",
+    "tools/winvm/step.ps1",
+    "tools/winvm/outputs.py",
+)
 # How long `suites.ps1 -Check` may take (Hyper-V's cmdlets hung), and `-Start` (a new clone copied in: about 4 min).
 VM_CHECK_SECONDS = 120
 VM_START_SECONDS = 1800
