@@ -33,6 +33,8 @@ qb64rust test                        run the test SUBs of the *_test.bas files
 - An error that starts "not supported yet" names something this compiler cannot do yet. Write it another way.
 - Run a program only when it has `$CONSOLE:ONLY` and asks for no input. Any other opens a window or waits. End it with
   `SYSTEM`, since `END` waits for a key.
+- Set the environment variable `QB64PE_NOPROMPT=y` for each run. A run-time error then goes to stderr and ends the
+  program with exit code 1. Without it, the error opens a message box and waits for a person.
 
 ## 3. The modern forms
 
