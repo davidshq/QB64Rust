@@ -48,8 +48,8 @@ fn checked_helper(op: BinOp) -> &'static str {
         BinOp::Mul => "num_mul",
         BinOp::IDiv => "num_idiv",
         BinOp::Mod => "num_mod",
-        BinOp::Div
-        | BinOp::Pow
+        BinOp::Div => "num_div",
+        BinOp::Pow
         | BinOp::Eq
         | BinOp::Ne
         | BinOp::Lt
@@ -426,6 +426,23 @@ impl Emitter<'_> {
                     (Conv::FitColor, ty, _) => {
                         self.nums = true;
                         format!("num_fit_color<{}>({x})", c_type(ty))
+                    }
+                    (Conv::RoundFit | Conv::FloorFit | Conv::CeilFit | Conv::ChopFit, ty, _) => {
+                        self.nums = true;
+                        let rounded = if *how == Conv::RoundFit {
+                            "std::nearbyint"
+                        } else if *how == Conv::FloorFit {
+                            "std::floor"
+                        } else if *how == Conv::CeilFit {
+                            "std::ceil"
+                        } else {
+                            "std::trunc"
+                        };
+                        format!("num_whole<{}>({rounded}({x}))", c_type(ty))
+                    }
+                    (Conv::Finite, ty, _) => {
+                        self.nums = true;
+                        format!("num_finite<{}>({x})", c_type(ty))
                     }
                     (Conv::RoundEven, Ty::I32, _) => format!("qbr_float_to_long({x})"),
                     (Conv::RoundEven, _, _) => format!("qbr({x})"),

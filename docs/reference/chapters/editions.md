@@ -81,6 +81,7 @@ Each of these is a compile error in `next`, in every file of the program, and no
 | An `_UNSIGNED LONG` array for a `LONG` parameter | An array of the parameter's type |
 | A written number that does not fit, as `i = 70000` with an INTEGER | A wider or an unsigned type |
 | A 32-bit color in a LONG, `c = _RGB32(255, 0, 0)` | `DIM c AS _UNSIGNED LONG` |
+| A value that may be a fraction for a whole number, `n = a / b` with `n` a LONG | `n = a \ b`, `n = CLNG(a / b)`, or a DOUBLE |
 | [`$IF`](../entries/meta-if.md) with parentheses, or with a name that no `$LET` sets above it | `$IF DEBUG = DEFINED THEN`, or `$LET DEBUG = 0` above it |
 <!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
 
@@ -239,7 +240,8 @@ it held the last member again.
 [Numbers](numeric-semantics.md#numbers-in-the-edition-next) changed after release 0.11.0, and this breaks programs. A whole
 number that does not fit raises error 6 where it lost its high bits before: use a wider type, or `_CAST` where the low bits
 are wanted. A 32-bit color needs an `_UNSIGNED LONG`. `&HFFFF` is 65535. `s = 2.1` stays true for a SINGLE set to 2.1, but a
-SINGLE beside a DOUBLE now compares and computes in DOUBLE.
+SINGLE beside a DOUBLE now compares and computes in DOUBLE. A value that may be a fraction needs `\`, `CLNG`, `INT` or `FIX`
+to become a whole number. `/` by 0 raises error 11, an infinite result error 6, and a `FOR` no longer rounds its limit.
 <!-- src: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\written.bas; tests\frontend\next_numbers_errors.bas -->
 
 An unused label became an error in `next` after release 0.8.0, and it breaks programs that have one. Take the

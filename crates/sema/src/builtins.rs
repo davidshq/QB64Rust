@@ -898,10 +898,10 @@ fn stmt_slot_type(b: &Builtin, k: usize, table: &str) -> Slot {
 pub fn takes_color(id: BuiltinId, k: usize) -> bool {
     matches!(
         (id.get().callname, k),
-        ("qbg_sub_color", 0..=3)
+        ("qbg_sub_color", 0..=2)
             | ("sub_pset" | "sub_preset" | "sub_paint", 2)
-            | ("sub_paint" | "sub_circle", 3)
-            | ("sub_line" | "qbg_sub_view" | "sub_graphics_put", 4)
+            | ("sub_paint" | "sub_circle" | "sub_graphics_put", 3)
+            | ("sub_line" | "qbg_sub_view", 4)
             | ("qbg_sub_view" | "sub_graphics_get", 5)
             | ("sub_clsDest" | "qbg_palette" | "sub__palettecolor" | "sub__setalpha", 1)
             | ("sub__setalpha", 2)

@@ -84,6 +84,21 @@ character, 65533. The variable is a `LONG`, `_UNSIGNED LONG`, `_INTEGER64`, `_UN
 `DOUBLE` or `_FLOAT` ([Unicode strings](../chapters/unicode-strings.md)).
 <!-- src: language/unicode-strings "FOR EACH over a string's characters"; language/unicode-strings "Bytes that are no character"; verification\v88_c1_for_each_chars; verification\v88_c4_invalid_bytes -->
 
+In the edition `next`, a loop with a whole-number counter compares by value
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)):
+
+- `end` may be a fraction and is not rounded: `FOR i = 1 TO 7 / 2` runs for 1, 2 and 3. It may also lie outside the range
+  of the counter's type.
+  <!-- src: crates\driver\tests\it\numbers\for.bas -->
+- `start` and `step` are whole numbers. One that may be a fraction is a compile error.
+  <!-- src: tests\frontend\next_fractions_errors.bas -->
+- The loop ends when the next value does not fit the counter, which keeps its last one: with an `_UNSIGNED _BYTE`,
+  `FOR b = 250 TO 255` leaves `b` at 255. This holds for a counter of any type.
+  A `start` that does not fit the counter raises error 6.
+  <!-- src: crates\driver\tests\it\numbers\for.bas -->
+- A `step` of 0 raises error 5, with a counter of any type, and the body does not run.
+  <!-- src: crates\driver\tests\it\numbers\for.bas -->
+
 ## Errors
 
 These are compile errors:

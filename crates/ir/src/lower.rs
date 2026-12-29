@@ -709,6 +709,7 @@ impl<'a> Lowerer<'a> {
                 start,
                 end,
                 step,
+                exact,
                 body,
                 end_line,
                 end_at,
@@ -719,6 +720,7 @@ impl<'a> Lowerer<'a> {
                     start,
                     end,
                     step: step.as_ref(),
+                    exact: *exact,
                 };
                 return self.for_loop(s, parts, body, (*end_line, end_at.unwrap_or(s.span)));
             }
@@ -1129,7 +1131,13 @@ impl<'a> Lowerer<'a> {
     /// The header is one statement, so `RESUME` re-runs all of it (measured). With an error pending its jump is
     /// not taken: the body runs with `v` unassigned, after the limits were stored from the placeholder values.
     /// The step statement carries the `NEXT` line and keyword (`end`).
+    ///
+    /// One that a program of the edition `next` writes ends, as [`Self::exact_for_loop`] does, when the sum is infinite in
+    /// the type of `v`, and a first value that is raises error 6.
     fn for_loop(&mut self, s: &sema::Stmt, f: ForParts, body: &[sema::Stmt], (end_line, end_at): (u32, Span)) {
+        if f.exact && f.temp.is_int() {
+            return self.exact_for_loop(s, f, body, (end_line, end_at));
+        }
         let lbody = self.label(s.line);
         let entry = self.label(end_line);
         let exit = self.label(end_line);
@@ -1159,7 +1167,8 @@ impl<'a> Lowerer<'a> {
             ]),
             Op::Jump(entry),
         ];
-        self.emit(s.span, s.line, header);
+        let maybe_zero = f.exact && f.step.is_some_and(|e| !is_not_zero(e));
+        self.for_header(s, header, maybe_zero.then(|| m.var(st, f.temp)), exit);
 
         self.place(lbody);
         self.exits.push((sema::LoopKind::For, exit, None));
@@ -1168,13 +1177,42 @@ impl<'a> Lowerer<'a> {
 
         // The step is added to the variable's current value (measured: `k = k + 1` in the body counts on from it).
         let current = m.convert(m.expr(var_ty, ExprKind::Load(f.var.clone())), f.temp);
-        let next = Op::Assign {
-            place: Place::Var(t),
-            value: m.binary(BinOp::Add, f.temp, m.var(st, f.temp), current),
+        let next = if f.exact {
+            let fits = self.temp(format!("for{n}.fits"), Ty::I32);
+            let count = Op::NextCount {
+                value: current,
+                step: m.var(st, f.temp),
+                next: t,
+                counter: var_ty,
+                fits,
+            };
+            let leave = Op::Branch {
+                cond: m.var(fits, Ty::I32),
+                when: When::Zero,
+                to: exit,
+                on_error: if s.checked { OnError::Skip } else { OnError::UseValue },
+            };
+            vec![count, leave]
+        } else {
+            vec![Op::Assign {
+                place: Place::Var(t),
+                value: m.binary(BinOp::Add, f.temp, m.var(st, f.temp), current),
+            }]
         };
+        let count = m.var(t, f.temp);
         let store = Op::Assign {
             place: f.var.clone(),
-            value: m.convert(m.var(t, f.temp), var_ty),
+            value: if f.exact && var_ty != f.temp {
+                m.expr(
+                    var_ty,
+                    ExprKind::Convert {
+                        how: sema::ConvKind::Finite,
+                        from: Box::new(count),
+                    },
+                )
+            } else {
+                m.convert(count, var_ty)
+            },
         };
         let neg_v = || m.var(neg, Ty::I32);
         let below = m.binary(BinOp::Lt, Ty::I32, m.var(t, f.temp), m.var(lim, f.temp));
@@ -1205,15 +1243,20 @@ impl<'a> Lowerer<'a> {
                 to: exit,
                 on_error: OnError::UseValue,
             };
-            self.emit(end_at, s.line, vec![next, store.clone(), test()]);
+            let mut step = next;
+            step.extend([store.clone(), test()]);
+            self.emit(end_at, s.line, step);
             self.emit(s.span, s.line, vec![Op::Jump(lbody)]);
             self.place(entry);
             self.emit(s.span, s.line, vec![store, test()]);
+            if f.exact {
+                self.keep(s);
+            }
             self.emit(s.span, s.line, vec![Op::Jump(lbody)]);
             self.place(exit);
             return;
         }
-        self.emit(end_at, end_line, vec![next]);
+        self.emit(end_at, end_line, next);
 
         self.place(entry);
         // The old compiler's test is `if (value>final) break;`, which an error left pending does not stop. Below
@@ -1228,7 +1271,115 @@ impl<'a> Lowerer<'a> {
             to: exit,
             on_error: if s.checked { OnError::Skip } else { OnError::UseValue },
         };
-        self.emit(s.span, end_line, vec![store, test, Op::Jump(lbody)]);
+        // Only the first value of an exact loop can raise an error here, so it is the `FOR` line's.
+        let line = if f.exact { s.line } else { end_line };
+        self.emit(s.span, line, vec![store, test, Op::Jump(lbody)]);
+        if f.exact {
+            self.keep(s);
+        }
+        self.place(exit);
+    }
+
+    /// The header of a `FOR`, whose last operation is the jump to the loop's entry. With `step`, a step that may be 0
+    /// (the edition `next`): the jump is taken when it is not, else error 5 is raised, and the body does not run (spec
+    /// `language/control-flow`, "A FOR step of zero in the edition next").
+    fn for_header(&mut self, s: &sema::Stmt, mut header: Vec<Op>, step: Option<Expr>, exit: LabelId) {
+        let Some(cond) = step else {
+            return self.emit(s.span, s.line, header);
+        };
+        let Some(Op::Jump(to)) = header.pop() else {
+            unreachable!("a `FOR` header ends with its jump");
+        };
+        header.push(Op::Branch {
+            cond,
+            when: When::NonZero,
+            to,
+            on_error: OnError::Skip,
+        });
+        header.push(Op::Raise(Make(s.span).number(5, Ty::I32)));
+        self.emit(s.span, s.line, header);
+        self.emit_own(s.span, s.line, vec![Op::Jump(exit)]);
+    }
+
+    /// [`Self::for_loop`] of a whole-number counter that a program of the edition `next` writes (OpenSpec change
+    /// `next-numbers`, design D7). The count `t` has the counter's type, the limit `f` its own, a fraction too, and the two
+    /// are compared by value. A step written as a number needs no temporary.
+    ///
+    /// ```text
+    ///         AssignAll(t = a, f = b, st = s); Jump(Lentry)               FOR line, one statement
+    /// Lbody:  body
+    ///         NextCount(t = v + st, fits); Branch(fits, Zero → Lexit)     NEXT line
+    /// Lentry: v = t; Branch(t past f, NonZero → Lexit); Jump(Lbody)
+    /// Lexit:
+    /// ```
+    fn exact_for_loop(&mut self, s: &sema::Stmt, f: ForParts, body: &[sema::Stmt], (end_line, end_at): (u32, Span)) {
+        let lbody = self.label(s.line);
+        let entry = self.label(end_line);
+        let exit = self.label(end_line);
+        self.counts.fors += 1;
+        let n = self.counts.fors;
+        let t = self.temp(format!("for{n}.value"), f.temp);
+        let lim = self.temp(format!("for{n}.limit"), f.end.ty);
+        let fits = self.temp(format!("for{n}.fits"), Ty::I32);
+        let m = Make(s.span);
+        let mut stores = vec![(t, f.start.clone()), (lim, f.end.clone())];
+        let step = match f.step {
+            None => m.number(1, Ty::I64),
+            Some(e) if is_not_zero(e) => e.clone(),
+            Some(e) => {
+                let st = self.temp(format!("for{n}.step"), Ty::I64);
+                stores.push((st, e.clone()));
+                m.var(st, Ty::I64)
+            }
+        };
+        let known = is_not_zero(&step);
+        let header = vec![Op::AssignAll(stores), Op::Jump(entry)];
+        self.for_header(s, header, (!known).then(|| step.clone()), exit);
+
+        self.place(lbody);
+        self.exits.push((sema::LoopKind::For, exit, None));
+        self.stmts_of(body);
+        self.place_continue();
+        let count = Op::NextCount {
+            value: m.expr(f.temp, ExprKind::Load(f.var.clone())),
+            step: step.clone(),
+            next: t,
+            counter: f.temp,
+            fits,
+        };
+        let on_error = if s.checked { OnError::Skip } else { OnError::UseValue };
+        let leave = |cond: Expr, when: When| Op::Branch {
+            cond,
+            when,
+            to: exit,
+            on_error,
+        };
+        self.emit(end_at, end_line, vec![count, leave(m.var(fits, Ty::I32), When::Zero)]);
+
+        self.place(entry);
+        let past = |op: BinOp| m.by_value(op, m.var(t, f.temp), m.var(lim, f.end.ty));
+        let zero = || m.number(0, Ty::I64);
+        let past = if let (true, ExprKind::Int(by)) = (known, &step.kind) {
+            past(if *by > 0 { BinOp::Gt } else { BinOp::Lt })
+        } else {
+            let down = m.binary(BinOp::Lt, Ty::I32, step.clone(), zero());
+            let up = m.binary(BinOp::Gt, Ty::I32, step, zero());
+            m.binary(
+                BinOp::Or,
+                Ty::I32,
+                m.binary(BinOp::And, Ty::I32, down, past(BinOp::Lt)),
+                m.binary(BinOp::And, Ty::I32, up, past(BinOp::Gt)),
+            )
+        };
+        let store = Op::Assign {
+            place: f.var.clone(),
+            value: m.var(t, f.temp),
+        };
+        self.emit(
+            s.span,
+            end_line,
+            vec![store, leave(past, When::NonZero), Op::Jump(lbody)],
+        );
         self.place(exit);
     }
 
@@ -1485,6 +1636,19 @@ struct ForParts<'e> {
     start: &'e sema::Expr,
     end: &'e sema::Expr,
     step: Option<&'e sema::Expr>,
+    /// [`sema::StmtKind::For`]'s.
+    exact: bool,
+}
+
+/// Whether the step of a `FOR` is a number written in the program that is not 0.
+fn is_not_zero(e: &Expr) -> bool {
+    if let ExprKind::Int(v) = e.kind {
+        v != 0
+    } else if let ExprKind::Float(text) = &e.kind {
+        text.parse::<f64>().is_ok_and(|v| v != 0.0)
+    } else {
+        false
+    }
 }
 
 /// Makes the values of a lowered statement, all with its span (`qb` is the type: the emitter does not read it).
@@ -1546,6 +1710,29 @@ impl Make {
             self.convert(value.clone(), item.ty)
         };
         self.binary(op, Ty::I32, value, item.clone())
+    }
+
+    /// A comparison of a whole number with a number of any type, by their values: two whole numbers in a type that holds
+    /// both, or as they are when none does ([`ExprKind::Binary`]); with a fraction in a type that holds every value of
+    /// both, a `DOUBLE` or a `_FLOAT`.
+    fn by_value(&self, op: BinOp, a: Expr, b: Expr) -> Expr {
+        let wide = |t: Ty| t.is_unsigned() && t.int_bits() == Some(64);
+        let to = if b.ty.is_float() {
+            if a.ty.int_bits() == Some(64) || b.ty == Ty::F80 {
+                Ty::F80
+            } else {
+                Ty::F64
+            }
+        } else if wide(a.ty) != wide(b.ty) {
+            return self.binary(op, Ty::I32, a, b);
+        } else if a.ty == b.ty {
+            a.ty
+        } else if wide(a.ty) {
+            Ty::U64
+        } else {
+            Ty::I64
+        };
+        self.binary(op, Ty::I32, self.convert(a, to), self.convert(b, to))
     }
 
     /// Between a `FOR` variable's type and the type its loop counts in: wider (exact), or back (an integer keeps

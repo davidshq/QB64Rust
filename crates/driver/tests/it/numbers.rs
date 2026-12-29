@@ -1,7 +1,8 @@
 //! What a number means in the edition `next` (OpenSpec change `next-numbers`; spec `language/numeric-semantics`). The
 //! rules belong to the edition, so the verification suite, which builds without one, cannot hold these programs. They
 //! are in `numbers\`, each with its reviewed output. The compile errors are a frontend test
-//! (`tests\frontend\next_numbers_errors.bas`), and so is the C++ of what needs no check (`next_numbers_cpp.bas`).
+//! (`tests\frontend\next_numbers_errors.bas` and `next_fractions_errors.bas`), and so is the C++ of what needs no check
+//! (`next_numbers_cpp.bas`).
 
 use crate::source_order::{NEXT, prints_in, prints_with};
 
@@ -48,6 +49,32 @@ fn the_module_text_keeps_its_bytes() {
     );
 }
 
+/// The scenarios of the spec `language/builtin-functions` for the edition `next`, and the stores of `ASC` and `READ`, which
+/// keep the old value when the new one does not fit.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn built_ins_give_one_type_and_round_once() {
+    prints_folded_or_not(
+        include_str!("numbers/builtins.bas"),
+        include_str!("numbers/builtins.out"),
+    );
+}
+
+/// The scenarios of the spec `language/control-flow` on `FOR` in the edition `next`, with a counter of each integer type at
+/// both ends of its range and a limit beyond each.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_for_compares_by_value_and_ends_with_its_counter() {
+    prints_folded_or_not(include_str!("numbers/for.bas"), include_str!("numbers/for.out"));
+}
+
+/// The scenarios of "Division by zero" and "No infinite result", for each type of a fraction in each place that uses one.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_result_that_is_not_finite_is_an_error_where_it_is_used() {
+    prints_folded_or_not(include_str!("numbers/finite.bas"), include_str!("numbers/finite.out"));
+}
+
 /// "The edition qb64pe": what the rules change stays as it was there.
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
@@ -59,8 +86,16 @@ fn the_edition_qb64pe_keeps_its_numbers() {
         n& = 100000: PRINT n& * n&; &HFFFF; mask; CLNG(Masks.Low)\n\
         s! = 2.1: PRINT s! = 2.1\n\
         i% = 70000: PRINT i%\n\
-        SYSTEM\n";
-    prints_with("", program, " 1410065408 -1 -1 -1 \n-1 \n 4464 \n");
+        t$ = \"abc\": ASC(t$, 1) = 70000: PRINT t$\n\
+        PRINT CINT(2.5000001#); HEX$(n& + 0); 7 / 2\n\
+        FOR k& = 1 TO 7 / 2: PRINT k&;: NEXT: PRINT\n\
+        ON ERROR GOTO handler\n\
+        i% = 5: READ i%: PRINT i%\n\
+        SYSTEM\n\
+        DATA 70000\n\
+        handler: PRINT \"error\"; ERR: RESUME NEXT\n";
+    let printed = " 1410065408 -1 -1 -1 \n-1 \n 4464 \npbc\n 3 186A0 3.5 \n 1  2  3  4 \nerror 6 \n 0 \n";
+    prints_with("", program, printed);
 }
 
 /// 1,140 random cases of whole numbers against Python's integers, which have no limit (`tools/numbers/make_numbers.py`).

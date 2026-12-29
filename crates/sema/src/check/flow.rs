@@ -685,11 +685,11 @@ impl<'a> Checker<'a> {
                 format!("the value of `ON … {}` must be a number", self.word(kw)),
             ));
         }
-        let value = if e.qb.is_float() {
+        let value = if self.next_numbers(e.span) {
+            self.store(e, Ty::I32)?
+        } else if e.qb.is_float() {
             let single = self.convert_exact(e, Ty::F32);
             super::expr::conv(single, Ty::I32, ConvKind::RoundEven)
-        } else if self.next_numbers(e.span) {
-            self.store(e, Ty::I32)?
         } else {
             self.convert_exact(e, Ty::I32)
         };

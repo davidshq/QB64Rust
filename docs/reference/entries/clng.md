@@ -34,6 +34,11 @@ With the language extension `ENUM`, `CLNG` of a value of an enum gives the membe
 ([`ENUM`](enum.md)).
 <!-- src: language/enums "From an enum value to a number"; verification\v81_e1_enum_values_names -->
 
+In the edition `next`, a fraction is stored in a whole-number variable only through a conversion: `n = CLNG(d)` rounds,
+and `n = d` is a compile error
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; tests\frontend\next_fractions_errors.bas -->
+
 ## Errors
 
 - A value that rounds outside the LONG range, such as `CLNG(2147483647.5#)`, raises run-time error 6, "Overflow".

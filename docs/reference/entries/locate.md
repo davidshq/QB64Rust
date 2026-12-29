@@ -36,6 +36,10 @@ example, a start greater than the stop draws from the stop's line to the bottom.
 checked and kept, and no cursor is drawn.
 <!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\text-output.cpp:1445-1508; read: libqb\internal\c\libqb\src\display.cpp:402-545 -->
 
+In the edition `next`, a row or a column that may be a fraction is a compile error. A centered text takes `\`:
+`LOCATE 5, (80 - LEN(t)) \ 2`.
+<!-- src: tests\frontend\next_fractions_errors.bas -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

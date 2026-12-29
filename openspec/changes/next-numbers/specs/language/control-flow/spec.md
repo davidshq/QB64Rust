@@ -53,6 +53,10 @@ keep its last value. When the next value fits, the counter SHALL hold it after t
 - **WHEN** `FOR v = 18446744073709551613 TO 18446744073709551615: PRINT v;: NEXT` runs with `v` an `_UNSIGNED _INTEGER64`
 - **THEN** it prints ` 18446744073709551613  18446744073709551614  18446744073709551615 `, and the loop ends
 
+#### Scenario: The largest SINGLE
+- **WHEN** `s` is a `SINGLE` and `FOR s = 3E+38 TO 3.4E+38 STEP 1E+38: NEXT: PRINT s` runs
+- **THEN** it prints ` 3E+38 `, and no error is raised
+
 #### Scenario: Any other loop
 - **WHEN** `FOR i = 1 TO 3: NEXT: PRINT i` runs with `i` a `LONG`
 - **THEN** it prints ` 4 `

@@ -32,6 +32,9 @@ A DOUBLE or `_FLOAT` value is rounded to the nearest SINGLE: `CSNG(2# / 3)` prin
 Large unsigned values convert too: `CSNG` of an `_UNSIGNED LONG` of 4294967295 prints `4.294967E+09`.
 <!-- src: verification\v21_d_builtins -->
 
+In the edition `next`, the result is a SINGLE in arithmetic too: with `n` a LONG of 16777217, `CSNG(n) = 16777216` is true.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas -->
+
 ## Errors
 
 - A value beyond SINGLE's range, such as `CSNG(1D+300)`, raises run-time error 6, "Overflow". After `RESUME NEXT`,

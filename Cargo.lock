@@ -373,6 +373,7 @@ dependencies = [
  "qb64rust-base",
  "qb64rust-builtins",
  "qb64rust-syntax",
+ "serde_json",
 ]
 
 [[package]]

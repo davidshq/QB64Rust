@@ -466,6 +466,31 @@ impl Validator<'_> {
                     }
                 }
             }
+            Op::NextCount {
+                value,
+                step,
+                next,
+                counter,
+                fits,
+            } => {
+                for v in [next, fits] {
+                    self.place(&Place::Var(*v), owner, at);
+                }
+                let ty = self.p.var(*next).ty;
+                let typed = if ty.is_int() {
+                    *counter == ty && step.ty.is_int()
+                } else {
+                    counter.is_float() && step.ty == ty
+                };
+                if !typed || value.ty != ty {
+                    self.problem(format!(
+                        "{at}: a count of a {:?} by a {:?} in a {ty:?} for a {counter:?}",
+                        value.ty, step.ty
+                    ));
+                }
+                self.value(value, owner, at);
+                self.value(step, owner, at);
+            }
             Op::AssignAll(stores) => {
                 for (place, value) in stores {
                     self.place(&Place::Var(*place), owner, at);

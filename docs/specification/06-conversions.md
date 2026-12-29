@@ -13,14 +13,14 @@ gives. In which type an operator computes is in chapter 7.
   <!-- src: language/numeric-semantics "Storing into an integer variable"; language/procedures "Arguments are copies where PARAMS is on"; language/procedures "RETURN with a value in a FUNCTION" -->
   <!-- test: tests\corpus\slice\s22_store_rules; verification\v97_a1_copies; verification\v96_a1_return_value -->
 - `conv.where.2` An index of an array or a list, a bound and the dimension of `LBOUND` and `UBOUND` are converted to
-  `_INTEGER64`.
-  <!-- src: language/arrays-and-types "Array elements"; language/arrays-and-types "LBOUND and UBOUND" -->
-  <!-- test: tests\corpus\slice\s20_arrays; verification\v85_d2_list_items -->
-- `conv.where.3` A number is converted to any other numeric type. Every other conversion between two types is an error:
-  between a string and a number, between an enum and anything else, between two record types, between two list or
-  map types.
-  <!-- src: language/numeric-semantics "Storing into an integer variable"; language/enums "A value of another type is refused"; language/arrays-and-types "Whole user-type values" -->
-  <!-- test: verification\v17_g_err_string_number; tests\frontend\enum_refuse_number_errors; tests\frontend\coll_value_errors -->
+  `_INTEGER64`, by the rules of section 6.2.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\corpus\slice\s20_arrays; verification\v85_d2_list_items; tests\frontend\next_fractions_errors -->
+- `conv.where.3` A number is converted to any other numeric type, but a floating-point value to no integer type (`conv.num.1`). Every
+  other conversion between two types is an error: between a string and a number, between an enum and anything else,
+  between two record types, between two list or map types.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: verification\v17_g_err_string_number; tests\frontend\enum_refuse_number_errors; tests\frontend\coll_value_errors; tests\frontend\next_fractions_errors -->
 
 ### Remarks
 
@@ -32,20 +32,22 @@ gives. In which type an operator computes is in chapter 7.
 
 ```qb64
 DIM i AS INTEGER, n AS LONG
-n = 2.5             ' 2
-n = 3.5             ' 4
+n = 1E3             ' 1000
+n = CLNG(3.5)       ' 4
+n = 7 / 2           ' an error when the program is compiled
 i = n * 20000       ' error 6: 80000 does not fit
 i = 70000           ' an error when the program is compiled
 ```
 
 ### Semantics
 
-- `conv.num.1` (open: Q11) A floating-point value that is stored as an integer is rounded to the nearest whole number, and a half to
-  the even one. Nothing reports the lost fraction.
-  <!-- open: Q11 -->
-  <!-- src: language/numeric-semantics "Storing into an integer variable" -->
-  <!-- test: tests\corpus\slice\s03_float_to_int; tests\frontend\store_integer; tests\differential\store\long.bas -->
-- `conv.num.3` A whole number that the integer type does not hold raises error 6, and nothing is stored. So does a rounded one.
+- `conv.num.1` A value of a floating-point type is an error where an integer is needed, whatever it is when the program runs. That
+  is a place of `conv.where.1` or `conv.where.2` with an integer type, an argument of a built-in that takes an integer, an
+  operand of `\` and `MOD`, and the number of `ON … GOTO`. A number written in the program, or a constant, that is whole is
+  allowed. `READ` and `INPUT` round the number they read to the nearest whole one, and a half to the even one.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\frontend\next_fractions_errors; tests\frontend\next_numbers_errors -->
+- `conv.num.3` A whole number that the integer type does not hold raises error 6, and nothing is stored.
   `_CAST` gives the lowest bits, as many as the type has, and raises no error.
   <!-- src: crates\sema\src\check\numbers.rs -->
   <!-- test: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\generated_stores.bas -->
@@ -57,20 +59,16 @@ i = 70000           ' an error when the program is compiled
   where it is stored in a signed type of 32 bits or fewer. An `_UNSIGNED LONG` holds it.
   <!-- src: crates\sema\src\check\numbers.rs -->
   <!-- test: tests\frontend\next_numbers_errors -->
-- `conv.num.4` (open: Q7) A value stored in a floating-point type is the nearest one that the type has, and of two equally near the
-  one whose last bit is 0. A value beyond the type's range becomes infinity, with its sign. No error is raised.
-  <!-- open: Q7 -->
-  <!-- src: crates\codegen-cpp\src\value.rs -->
-  <!-- test: tests\differential\store\single.bas; tests\differential\store\double.bas -->
-
-### Not fixed
-
-- `conv.num.5` (open: Q8) What a floating-point value beyond the range of `_INTEGER64` gives as an integer is
-  implementation-defined. On x86-64 Windows, 1D+30 gives -9223372036854775808 in an `_INTEGER64`, and so raises error 6
-  in a `LONG`.
-  <!-- open: Q8 -->
-  <!-- src: language/numeric-semantics "Storing into an integer variable" -->
-  <!-- test: tests\differential\store\int64.bas -->
+- `conv.num.4` A value stored in a floating-point type is the nearest one that the type has, and of two equally near the
+  one whose last bit is 0. A value beyond the type's range raises error 6, and nothing is stored. A number written in the
+  program that is beyond it is an error.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\differential\store\single.bas; tests\differential\store\double.bas; crates\driver\tests\it\numbers\finite.bas; tests\frontend\next_fractions_errors -->
+- `conv.num.5` `INT`, `FIX`, `_CEIL` and `_ROUND` make an `_INTEGER64` of a floating-point value, `CINT` an `INTEGER` and `CLNG` a `LONG`.
+  They round once: down, towards 0, up, and the last three to the nearest whole number, a half to the even one. A result that
+  the type does not hold raises error 6.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\builtins.bas -->
 
 ## 6.3 Conditions
 

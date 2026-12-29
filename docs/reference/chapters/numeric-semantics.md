@@ -124,6 +124,21 @@ gives the low bits without an error, and `AND` keeps a value in range: `h = (k *
 numbers give a DOUBLE. A comparison is made in the same type, and a result prints in the type it was computed in.
 <!-- src: crates\driver\tests\it\numbers\written.bas -->
 
+**A fraction does not become a whole number by itself.** Where a whole number is needed, a value of type SINGLE, DOUBLE or
+`_FLOAT` is a compile error, whatever it is when the program runs: in a store, an argument, a FUNCTION's result, an index, a
+bound, the operands of `\` and `MOD`, and the number of `ON … GOTO`. `avg = sum / n` with `avg` a LONG says: "`avg` holds whole
+numbers and this may be a fraction: declare it `AS DOUBLE`, divide with `\`, or write `CLNG(…)`, `INT(…)` or `FIX(…)`". A
+written number that is whole, such as `1E3`, is no fraction. `READ` and `INPUT` round a fraction that they read.
+<!-- src: tests\frontend\next_fractions_errors.bas -->
+
+**`/` by 0 raises error 11**, as `\` and `MOD` do.
+<!-- src: crates\driver\tests\it\numbers\finite.bas -->
+
+**No result is infinite.** A computed fraction that is infinite or no number raises error 6 where it is stored, printed,
+compared, passed or turned into text. So does a value too large for the SINGLE or DOUBLE it is stored in. On the way it may
+be infinite: with `d` at 1D+308, `1 / (d * 10)` is 0.
+<!-- src: crates\driver\tests\it\numbers\finite.bas -->
+
 **A written number takes the type beside it.** `2.1` is a SINGLE beside a SINGLE and where it is stored in one, so `s = 2.1` is
 true after `s = 2.1`. It is a `_FLOAT` beside a `_FLOAT`, and a DOUBLE everywhere else. A `-`, parentheses and the name of a
 `CONST` without a type change nothing. A whole number that a SINGLE does not hold exactly, such as 16777217, is a DOUBLE

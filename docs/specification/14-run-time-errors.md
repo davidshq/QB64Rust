@@ -21,11 +21,11 @@ chapter says what an error does, how a program takes one, and how it runs a SUB 
   | 7 | Out of memory | a list or a map that grows too large |
   | 9 | Subscript out of range | an index outside its bounds, an array without elements, a missing item or key |
   | 10 | Duplicate definition | a second `DIM` of an array, a `REDIM` of a static one |
-  | 11 | Division by zero | `\` and `MOD` by 0 |
+  | 11 | Division by zero | `/`, `\` and `MOD` by 0 |
   | 53 | File not found | `RUN` of a program that is not there |
   | 91 | Object variable not set | a field used through `NOTHING`, a FUNCTION that gives no record |
 
-- `error.num.2` `ERROR n` raises error `n`, rounded to a whole number. With `n` at 0 or less, or above 255, it raises
+- `error.num.2` `ERROR n` raises error `n`, a whole number. With `n` at 0 or less, or above 255, it raises
   error 5. `ERROR n, message$` also gives the error a message of its own, of which 1,024 bytes are kept, cut after a whole
   character. An error in `message$` is raised in place of error `n`.
   <!-- src: language/error-handling "ERROR, ERR and ERL"; compiler/fixes "Named fixes"; libqb\internal\c\libqb\src\qb64rust-error-message.cpp -->

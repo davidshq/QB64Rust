@@ -91,27 +91,25 @@ NEXT i
   the step is 1. The first value is assigned to the counter.
   <!-- src: language/control-flow "FOR loops" -->
   <!-- test: tests\corpus\slice\s15_for; tests\frontend\lower_for -->
-- `flow.for.3` (open: Q25) The limit and the step are converted to the counter's kind: for an integer counter both are rounded to
-  whole numbers. So with a `LONG` counter `FOR i = 1 TO 10 STEP 1.6` counts by 2.
-  <!-- open: Q25 -->
-  <!-- src: language/control-flow "FOR loops" -->
-  <!-- test: tests\corpus\slice\s15_for -->
+- `flow.for.3` With an integer counter, the first value and the step are integers (`conv.num.1`). The limit may be of any numeric type,
+  and is neither rounded nor converted to the counter's type.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\for.bas; tests\frontend\next_fractions_errors -->
 - `flow.for.4` The body runs while the counter is not beyond the limit: not above it with a step of 0 or more, not below
   it with a negative step. The test comes before each pass, so the body may run no time.
   <!-- src: language/control-flow "FOR loops" -->
   <!-- test: tests\corpus\slice\s15_for -->
 - `flow.for.5` `NEXT` adds the step to the value that the counter then has, so a change of the counter in the body counts.
-  After the loop, the counter holds the first value that was beyond the limit.
-  <!-- src: language/control-flow "FOR loops" -->
-  <!-- test: tests\corpus\slice\s15_for -->
-- `flow.for.6` The sum is tested before it is cut to the counter's type. `FOR b = 250 TO 255` ends with an
-  `_UNSIGNED _BYTE` too, after which `b` is 0.
-  <!-- src: language/control-flow "FOR loops" -->
-  <!-- test: tests\corpus\slice\s15_for; tests\corpus\slice\s30_new_types -->
-- `flow.for.7` (open: Q25) A step of 0 runs the loop without end. So does a step that rounds to 0: `STEP .5` with a `LONG` counter.
-  <!-- open: Q25 -->
-  <!-- src: language/control-flow "FOR loops" -->
-  <!-- test: none -->
+  After the loop, the counter holds the first value that was beyond the limit, or by `flow.for.6` its last one.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\corpus\slice\s15_for; crates\driver\tests\it\numbers\for.bas -->
+- `flow.for.6` When the counter's type does not hold the sum, the loop ends without an error and the counter keeps its
+  value: `FOR b = 250 TO 255` leaves an `_UNSIGNED _BYTE` at 255. A floating-point type does not hold an infinite sum.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\for.bas -->
+- `flow.for.7` A step of 0 raises error 5 at the `FOR`, whatever the counter's type, and the body does not run.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\for.bas -->
 - `flow.for.8` `FOR name AS type = …` declares the counter. It is known from the body's first statement to the `NEXT`. The
   name may not be one that is already a variable, a parameter or a constant there. Two loops may declare one name.
   <!-- src: language/control-flow "A FOR line that declares its counter"; language/control-flow "The scope of a declared FOR counter"; language/control-flow "Names a declared FOR counter cannot take" -->

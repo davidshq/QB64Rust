@@ -61,8 +61,7 @@ impl Checker<'_> {
         Ok(if e.ty == Ty::Str {
             PrintItem::Str(e)
         } else {
-            let shown = self.shown_type(&e);
-            PrintItem::Num(self.convert_exact(e, shown))
+            PrintItem::Num(self.shown(e))
         })
     }
 
@@ -216,6 +215,7 @@ impl Checker<'_> {
                         return Err(self.error(at, "the values of `USING` need `;` or `,` between them"));
                     }
                     let e = self.unjoined(NoJoin::Item(before + 1 + values.len()), |c| c.expr(*n))?;
+                    let e = self.used(e);
                     values.push(using_value(e, *n, self.prog.pointer_bytes()));
                     after_value = true;
                 }
@@ -773,7 +773,14 @@ impl Checker<'_> {
             Some(p) => number(self, p, "position")?,
             None => StmtArg::Absent,
         };
-        let v = number(self, value, "value")?;
+        let mut v = number(self, value, "value")?;
+        if self.next_numbers(span)
+            && let StmtArg::Value(e) = v
+        {
+            // The byte holds the value, or error 6.
+            let byte = self.store(e, Ty::U8)?;
+            v = StmtArg::Value(self.convert_exact(byte, Ty::I32));
+        }
         let args = vec![StmtArg::Place(place), position, v];
         self.push(node, StmtKind::Builtin { id: form.id, args });
         Ok(())

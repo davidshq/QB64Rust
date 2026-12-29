@@ -28,6 +28,9 @@ A line with no number does not change it, and it keeps its value after `RESUME`.
 The value is the number as QB64pe writes it: `10.5` gives 10.5 and `50.` gives 50.
 <!-- src: language/error-handling "ERROR, ERR and ERL" -->
 
+In the edition `next`, `ERL` is an `_INTEGER64`.
+<!-- src: crates\sema\tests\it\next_builtins.rs -->
+
 ## Availability
 
 <!-- begin generated: availability -->

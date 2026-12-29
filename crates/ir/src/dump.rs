@@ -411,6 +411,23 @@ fn body(p: &Program, b: &Body, out: &mut String) {
                     };
                     writeln!(out, "  Branch {when} -> {} {on_error}: {}", label(b, *to), val(p, cond)).unwrap();
                 }
+                Op::NextCount {
+                    value,
+                    step,
+                    next,
+                    counter,
+                    fits,
+                } => writeln!(
+                    out,
+                    "  NextCount {}:{} = {} by {}, fits {} in {}",
+                    var(p, *next),
+                    ty(p, p.var(*next).ty),
+                    val(p, value),
+                    val(p, step),
+                    var(p, *fits),
+                    ty(p, *counter)
+                )
+                .unwrap(),
                 Op::AssignAll(stores) => {
                     writeln!(out, "  AssignAll").unwrap();
                     for (place, value) in stores {

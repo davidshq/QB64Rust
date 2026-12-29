@@ -34,6 +34,10 @@ QB64pe gives it.
 `HEX$` of an unsigned value gives its digits: with `u~& = 4294967295`, `HEX$(u~&)` is `"FFFFFFFF"`.
 <!-- src: language/builtin-functions "Supported built-in functions" -->
 
+In the edition `next`, a computed whole number has 64 bits and is written so: with `k` a LONG of -1, `HEX$(k + 0)` is 16 times `F`.
+A written number without a suffix has the narrowest of 16, 32 and 64 bits that holds it. A fraction is a compile error.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; tests\frontend\next_fractions_errors.bas -->
+
 ## Errors
 
 - A string as the argument is a compile error: "`HEX$` needs a number".

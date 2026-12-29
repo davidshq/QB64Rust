@@ -1213,6 +1213,7 @@ fn untraced_what(p: &Program, op: &Op) -> String {
         | Op::Jump(_)
         | Op::Branch { .. }
         | Op::AssignAll(_)
+        | Op::NextCount { .. }
         | Op::Gosub(_)
         | Op::Return(_)
         | Op::OnEvent { .. }

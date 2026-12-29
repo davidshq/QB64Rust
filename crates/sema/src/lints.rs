@@ -628,7 +628,15 @@ fn rounded_to_integer(e: &Expr) -> Option<&Expr> {
     match how {
         ConvKind::RoundEven => Some(from),
         ConvKind::Truncate | ConvKind::Fit | ConvKind::FitColor => rounded_to_integer(from),
-        ConvKind::Widen | ConvKind::Nearest | ConvKind::Cast | ConvKind::Copy => None,
+        ConvKind::Widen
+        | ConvKind::Nearest
+        | ConvKind::Cast
+        | ConvKind::Copy
+        | ConvKind::RoundFit
+        | ConvKind::FloorFit
+        | ConvKind::CeilFit
+        | ConvKind::ChopFit
+        | ConvKind::Finite => None,
     }
 }
 

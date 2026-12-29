@@ -1459,13 +1459,31 @@ pub enum ConvKind {
     /// [`ConvKind::Fit`] for a slot of a built-in that takes a color: any value that a `LONG` or an `_UNSIGNED LONG`
     /// holds, as its 32 bits.
     FitColor,
+    /// Float to integer in the edition `next`, where the program asks for it: the value rounded half to even (`CINT`,
+    /// `CLNG`, `_ROUND`), or error 6 and 0 when the type does not hold it.
+    RoundFit,
+    /// [`ConvKind::RoundFit`], rounded down (`INT`).
+    FloorFit,
+    /// [`ConvKind::RoundFit`], rounded up (`_CEIL`).
+    CeilFit,
+    /// [`ConvKind::RoundFit`], the fraction dropped (`FIX`).
+    ChopFit,
+    /// Float to the same or another float type in the edition `next`, where the value is used: the nearest value, or error
+    /// 6 and 0 when that is infinite or no number.
+    Finite,
 }
 
 impl ConvKind {
     /// Whether the conversion itself may raise an error.
     pub fn may_raise(self) -> bool {
         match self {
-            ConvKind::Fit | ConvKind::FitColor => true,
+            ConvKind::Fit
+            | ConvKind::FitColor
+            | ConvKind::RoundFit
+            | ConvKind::FloorFit
+            | ConvKind::CeilFit
+            | ConvKind::ChopFit
+            | ConvKind::Finite => true,
             ConvKind::Widen
             | ConvKind::Truncate
             | ConvKind::RoundEven
@@ -2215,6 +2233,10 @@ pub enum StmtKind {
         end: Expr,
         /// `None` without `STEP` (a step of 1).
         step: Option<Expr>,
+        /// A `FOR` the program writes in the edition `next` (OpenSpec change `next-numbers`, design D7): a step of 0 raises
+        /// error 5. With an integer counter `temp` is the counter's own type, `end` keeps its type, a fraction too, `step`
+        /// is an `_INTEGER64`, and the loop ends when the counter's type does not hold the next value.
+        exact: bool,
         body: Vec<Stmt>,
         /// 1-based source line of the `NEXT` that closes the loop.
         end_line: u32,

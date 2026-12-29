@@ -29,6 +29,10 @@ The result's type follows the argument's: SINGLE for a SINGLE or an INTEGER, DOU
 `_INTEGER64`. So `SIN(2%)` prints 7 digits and `SIN(2#)` 16.
 <!-- src: language/builtin-functions "Result types"; verification\v20_b_result_types -->
 
+In the edition `next`, the result is a SINGLE for a SINGLE, a `_FLOAT` for a `_FLOAT`, and else a DOUBLE: `SIN(2)` prints 16
+digits.
+<!-- src: crates\sema\tests\it\next_builtins.rs -->
+
 ## Errors
 
 - A string as the argument is a compile error.

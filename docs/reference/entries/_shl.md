@@ -32,6 +32,11 @@ The value is shifted as an `_UNSIGNED _INTEGER64`, whatever its type, so a negat
 The count is taken modulo 64: `_SHL(1, 65)` is 2, and `_SHL(1, 64)` is 1.
 <!-- src: language/builtin-functions "Shifts and rotations"; language/builtin-functions "Bit functions" -->
 
+In the edition `next`, the 64 bits are the same, and the result is an `_INTEGER64` when the value shifted has a signed type or
+is a written number: `n * _SHL(1, 3)` with `n` at -5 is -40. For an unsigned value it is an `_UNSIGNED _INTEGER64`, so
+`n - _SHL(u, 3)` raises error 6 when the true result is below 0.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; crates\sema\tests\it\next_builtins.rs -->
+
 ## Errors
 
 - A float or a string as an argument, or a `_BIT` type, is a compile error.

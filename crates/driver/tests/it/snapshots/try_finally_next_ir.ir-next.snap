@@ -5,10 +5,8 @@ expression: snap
 Settings: window, errors end the program, source order
 Stmt line 5
   AssignAll
-    for1.value(temp):I64 = Const 1:I64
-    for1.limit(temp):I64 = Const 3:I64
-    for1.step(temp):I64 = Const 1:I64
-    for1.negative(temp):I32 = Lt:I32(Var for1.step(temp):I64, Const 0:I64)
+    for1.value(temp):I32 = Const 1:I32
+    for1.limit(temp):I32 = Const 3:I32
   Jump @2
 Label @1 line 5
 Stmt line 6
@@ -105,11 +103,12 @@ Stmt line 26
 Label @4 line 26
 Label @11 line 10
 Stmt line 27
-  Assign for1.value(temp):I64 = Add:I64(Var for1.step(temp):I64, (Var I:I32 -> Convert I64 Widen)) wrap
+  NextCount for1.value(temp):I32 = Var I:I32 by Const 1:I64, fits for1.fits(temp) in I32
+  Branch Zero -> @3 Skip: Var for1.fits(temp):I32
 Label @2 line 27
 Stmt line 27
-  Assign I:I32 = (Var for1.value(temp):I64 -> Convert I32 Truncate)
-  Branch NonZero -> @3 Skip: Or:I32(And:I32(Var for1.negative(temp):I32, Lt:I32(Var for1.value(temp):I64, Var for1.limit(temp):I64)), And:I32(Not:I32(Var for1.negative(temp):I32), Gt:I32(Var for1.value(temp):I64, Var for1.limit(temp):I64)))
+  Assign I:I32 = Var for1.value(temp):I32
+  Branch NonZero -> @3 Skip: Gt:I32(Var for1.value(temp):I32, Var for1.limit(temp):I32)
   Jump @1
 Label @3 line 27
 Stmt line 28 may_raise keeps

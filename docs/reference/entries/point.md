@@ -26,6 +26,10 @@ A point off the image gives -1, in a palette or a 32-bit image and under `WINDOW
 `SCREEN 0`, both forms raise error 5.
 <!-- src: verification\v82_r1_mode_effects -->
 
+In the edition `next`, `POINT(x, y)` gives an `_INTEGER64`, which an `_UNSIGNED LONG` takes for a 32-bit color. `POINT(n)` may be
+a fraction and is a DOUBLE.
+<!-- src: crates\sema\tests\it\next_builtins.rs; crates\driver\tests\it\numbers\colors.bas -->
+
 ## Availability
 
 <!-- begin generated: availability -->

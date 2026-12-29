@@ -115,10 +115,9 @@ if(__LONG_J==NULL){
 __LONG_J=(int32*)mem_static_malloc(4);
 *__LONG_J=0;
 }
-static int64 temp_for1_value=0;
-static int64 temp_for1_limit=0;
-static int64 temp_for1_step=0;
-static int32 temp_for1_negative=0;
+static int32 temp_for1_value=0;
+static int32 temp_for1_limit=0;
+static int32 temp_for1_fits=0;
 ==> mainerr.txt <==
 if (!error_handler_history) error_handler_history = qbs_new(0, 0);
 if (error_occurred){ error_occurred=0;
@@ -142,13 +141,9 @@ S_0:;
 #line 6 "next_dim_again_cpp.bas"
 do{
 #line 6 "next_dim_again_cpp.bas"
-temp_for1_value=1ll;
+temp_for1_value=1;
 #line 6 "next_dim_again_cpp.bas"
-temp_for1_limit=2ll;
-#line 6 "next_dim_again_cpp.bas"
-temp_for1_step=1ll;
-#line 6 "next_dim_again_cpp.bas"
-temp_for1_negative=(-(temp_for1_step<0ll));
+temp_for1_limit=2;
 #line 6 "next_dim_again_cpp.bas"
 goto L_2;
 #line 6 "next_dim_again_cpp.bas"
@@ -368,7 +363,9 @@ if(!qbevent)break;evnt(9);}while(r);
 #line 10 "next_dim_again_cpp.bas"
 do{
 #line 10 "next_dim_again_cpp.bas"
-temp_for1_value=(temp_for1_step+((int64)(*__LONG_I)));
+temp_for1_fits=-(!__builtin_add_overflow(*__LONG_I,1ll,&(temp_for1_value)));
+#line 10 "next_dim_again_cpp.bas"
+if ((!(temp_for1_fits))&&(!is_error_pending())) goto L_3;
 #line 10 "next_dim_again_cpp.bas"
 if(!qbevent)break;evnt(10);}while(r);
 #line 10 "next_dim_again_cpp.bas"
@@ -376,9 +373,9 @@ L_2:;
 #line 10 "next_dim_again_cpp.bas"
 do{
 #line 10 "next_dim_again_cpp.bas"
-*__LONG_I=((int32)(temp_for1_value));
+*__LONG_I=temp_for1_value;
 #line 10 "next_dim_again_cpp.bas"
-if (((((temp_for1_negative&(-(temp_for1_value<temp_for1_limit)))|((~(temp_for1_negative))&(-(temp_for1_value>temp_for1_limit))))))&&(!is_error_pending())) goto L_3;
+if ((((-(temp_for1_value>temp_for1_limit))))&&(!is_error_pending())) goto L_3;
 #line 10 "next_dim_again_cpp.bas"
 goto L_1;
 #line 10 "next_dim_again_cpp.bas"

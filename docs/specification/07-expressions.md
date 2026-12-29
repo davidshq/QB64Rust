@@ -138,7 +138,7 @@ PRINT NOT 1 = 2     ' -1: the same as NOT (1 = 2)
   | `+` `-` `*` `\` `MOD` | both integers | `expr.type.3` |
   | `+` `-` `*` `/` `^` | one or both floating-point | `SINGLE` for two `SINGLE`s, `_FLOAT` when either is a `_FLOAT`, else `DOUBLE` |
   | `/` `^` | both integers | `DOUBLE` |
-  | `\` `MOD` | one or both floating-point | `expr.type.3`, with a floating-point operand first rounded to `_INTEGER64` |
+  | `\` `MOD` | one or both floating-point | None: an error, by `conv.num.1` |
   | `AND` `OR` `XOR` `EQV` `IMP` | any | `expr.type.5`, with a floating-point operand first rounded to `_INTEGER64` |
   | comparisons | both integers | None: the two values are compared, whatever their types |
   | comparisons | one or both floating-point | As for `+` |
@@ -212,12 +212,8 @@ PRINT -7 \ 2        ' -3
   left operand, so `-7 MOD 3` is -1.
   <!-- src: language/numeric-semantics "Integer division and MOD" -->
   <!-- test: tests\differential\ops\idiv.bas; tests\differential\ops\mod.bas -->
-- `expr.val.3` (open: Q7) `/` by 0 raises no error. It gives infinity with the sign of the left operand, and 0 / 0 gives NaN.
-  <!-- open: Q7 -->
-  <!-- src: crates\sema\src\check\ops.rs -->
-  <!-- test: none -->
-- `expr.val.4` Wherever a rule rounds, it rounds to the nearest integer, and a half to the even one: `2.5 \ 1` is 2
-  and `3.5 \ 1` is 4.
+- `expr.val.4` Wherever a rule rounds, it rounds to the nearest integer, and a half to the even one: `2.5 AND 7` is 2
+  and `3.5 AND 7` is 4.
   <!-- src: language/numeric-semantics "Integer division and MOD"; language/numeric-semantics "Logical operators" -->
   <!-- test: tests\differential\ops\idiv.bas -->
 - `expr.val.5` `NOT`, `AND`, `OR`, `XOR`, `EQV` and `IMP` work on each bit. `a IMP b` is `(NOT a) OR b`.
@@ -243,21 +239,23 @@ PRINT -7 \ 2        ' -3
   negative power.
   <!-- src: language/numeric-semantics "Power" -->
   <!-- test: none -->
+- `expr.val.3` `/` by 0 raises error 11. If the program goes on, the result is 0.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\finite.bas -->
+- `expr.val.11` A floating-point result that is infinite or no number raises error 6 where it is stored, printed, compared,
+  passed as an argument, used as a condition or turned into text. An operator computes on with it: `1 / (d * 10)` is 0 with `d` at
+  1D+308.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\finite.bas -->
 
 ### Not fixed
 
-- `expr.val.11` (open: Q8) Where `expr.type.2` rounds a floating-point operand that is beyond the range of `_INTEGER64`, the
-  result is implementation-defined. On x86-64 Windows, with `d` at 1D+30, `d \ 1` gives -9223372036854775808 and
-  `d AND 1` gives 0. No error is raised.
-  <!-- open: Q8 -->
-  <!-- src: crates\sema\src\check\ops.rs -->
-  <!-- test: none -->
-- `expr.val.12` The text that `PRINT` writes for infinity and NaN is implementation-defined.
+- `expr.val.12` The text that `PRINT` writes for an infinity or a NaN that a variable holds, as one read from a file, is
+  implementation-defined.
   <!-- src: language/numeric-semantics "Printing numbers" -->
   <!-- test: none -->
 
 ### Remarks
 
 The rules marked open describe what the compiler does today; their questions, Q1 to Q10, are in
-`docs\studies\67-language-specification.md` §7. Q11, a fraction stored in an integer, belongs to
-conversions (`conv.num.1`).
+`docs\studies\67-language-specification.md` §7.

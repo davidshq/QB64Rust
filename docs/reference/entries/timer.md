@@ -51,6 +51,9 @@ still running. A timer event ends a `SLEEP`.
 `TIMER(n) ON`, `ON TIMER(n, seconds)` and `TIMER(n) FREE` act on a timer `n` given by `_FREETIMER`.
 <!-- src: language/events "Numbered timers"; tests\corpus\slice\s134_events_timer -->
 
+In the edition `next`, the function gives a DOUBLE.
+<!-- src: crates\sema\tests\it\next_builtins.rs -->
+
 ## Errors
 
 - A timer that `_FREETIMER` did not give raises error 5, as does `TIMER FREE` of timer 0. The number is rounded:

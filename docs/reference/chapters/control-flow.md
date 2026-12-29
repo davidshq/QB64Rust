@@ -24,6 +24,10 @@ A `FOR` loop computes its start, limit and step once, and runs while the variabl
 from 5 to 1 does not run. Its test uses a type wider than the variable, as QB64pe's does.
 <!-- src: language/control-flow "FOR loops"; tests\reference\examples\for_1 -->
 
+In the edition `next`, a whole-number counter is compared with the limit by value, a fraction too. The loop ends at the last
+value of the counter's type, and a step of 0 raises error 5 ([`FOR`](../entries/for.md)).
+<!-- src: crates\driver\tests\it\numbers\for.bas -->
+
 With the language extension `DIMINIT`, `FOR i AS INTEGER = 1 TO 3` declares its counter, which is known only
 inside that loop.
 <!-- src: language/control-flow "A FOR line that declares its counter"; language/control-flow "The scope of a declared FOR counter" -->

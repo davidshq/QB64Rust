@@ -413,6 +413,7 @@ impl Ctx<'_> {
             ExprKind::Binary { op, checked, lhs, rhs } => {
                 let own = match op {
                     BinOp::IDiv | BinOp::Mod | BinOp::Pow => Class::RAISES,
+                    BinOp::Div if *checked => Class::RAISES,
                     BinOp::Add | BinOp::Sub | BinOp::Mul if *checked => Class::OVERFLOW,
                     BinOp::Add
                     | BinOp::Sub
@@ -852,6 +853,7 @@ pub(crate) fn acting_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> Option<Vec<Part<'a>>>
         | Op::Finally { .. }
         | Op::FinallyEnd { .. }
         | Op::AssignAll(_)
+        | Op::NextCount { .. }
         | Op::Gosub(_)
         | Op::Return(_)
         | Op::Key(_) => false,
@@ -897,6 +899,7 @@ fn op_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         // Separate C++ statements: each store, each copy, each bound, each item, each target, each argument's
         // offset before the call.
         | Op::AssignAll(_)
+        | Op::NextCount { .. }
         | Op::CopyWhole { .. }
         | Op::Allocate { .. }
         | Op::Clear { .. }

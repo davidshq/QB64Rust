@@ -37,6 +37,9 @@ As a statement, `ASC(s$) = n` or `ASC(s$, i) = n` sets that byte of the string v
 `ASC(a$) = 321` stores 65. The string's length does not change.
 <!-- src: language/builtin-statements "ASC statement"; verification\v52_d_asc -->
 
+In the edition `next`, the statement raises error 6 for an `n` that is not from 0 to 255, and the string does not change.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas -->
+
 ## Errors
 
 - An empty string, or a position below 1 or past the end, raises run-time error 5. The function then gives 0, and the

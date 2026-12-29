@@ -22,6 +22,17 @@ pub(super) enum Mark {
     Color,
 }
 
+/// What needs a whole number, for the error of a fraction there (design D5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Taker {
+    /// The target of an assignment, written there.
+    Target(Span),
+    /// The first value or the step of a `FOR`.
+    For,
+    /// Anything else: an argument, an index, a bound, an operand.
+    Slot,
+}
+
 /// How the edition `next` computes an operator (design D2): the types its operands are converted to, and its result's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Numbers {
@@ -255,7 +266,16 @@ impl Range {
             ExprKind::Convert { how, from } if from.ty.is_int() => match how {
                 ConvKind::Widen | ConvKind::Truncate => or_own(self.at(from, depth - 1)),
                 ConvKind::Fit => with_zero(self.at(from, depth - 1)),
-                ConvKind::RoundEven | ConvKind::Nearest | ConvKind::Cast | ConvKind::Copy | ConvKind::FitColor => own,
+                ConvKind::RoundEven
+                | ConvKind::Nearest
+                | ConvKind::Cast
+                | ConvKind::Copy
+                | ConvKind::FitColor
+                | ConvKind::RoundFit
+                | ConvKind::FloorFit
+                | ConvKind::CeilFit
+                | ConvKind::ChopFit
+                | ConvKind::Finite => own,
             },
             ExprKind::Unary { op, operand } if operand.ty.is_int() => match op {
                 UnOp::Neg => {
@@ -306,6 +326,9 @@ impl Range {
     /// Whether `lhs op rhs`, a value of type `ty`, needs its check: the result may not fit, the divisor may be 0, or the
     /// operands are not of the type that C++ would compute in.
     fn needs_check(self, op: BinOp, lhs: &Expr, rhs: &Expr, ty: Ty) -> bool {
+        if op == BinOp::Div {
+            return self.may_be_zero(rhs);
+        }
         if !ty.is_int() || !matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::IDiv | BinOp::Mod) {
             return false;
         }
@@ -318,6 +341,134 @@ impl Range {
             None => (b.0 <= 0 && b.1 >= 0) || (b.0 < 0 && a.0 == i64::MIN.into()),
         }
     }
+
+    /// Whether a fraction may be 0.
+    fn may_be_zero(self, e: &Expr) -> bool {
+        if let Some(text) = literal_text(e) {
+            return text.parse::<f64>().is_ok_and(|v| v == 0.0);
+        }
+        match whole_inside(e) {
+            Some(from) => {
+                let (low, high) = self.of(from);
+                low <= 0 && high >= 0
+            }
+            None => true,
+        }
+    }
+
+    /// A limit of the size of a fraction: the least known `p` for which it is always below 2^p, infinite for one
+    /// that may be infinite. A variable never is, since every store is checked.
+    fn size(self, e: &Expr) -> f64 {
+        self.size_at(e, RANGE_DEPTH)
+    }
+
+    fn size_at(self, e: &Expr, depth: u32) -> f64 {
+        if depth == 0 {
+            return f64::INFINITY;
+        }
+        let own = float_size(e.ty);
+        let all = |of: &mut dyn Iterator<Item = &Expr>| of.map(|a| self.size_at(a, depth - 1)).fold(0.0, f64::max);
+        #[expect(clippy::wildcard_enum_match_arm, reason = "every other value is one that was stored")]
+        let size = match &e.kind {
+            ExprKind::Float(text) => {
+                text.parse::<f64>().map_or(
+                    f64::INFINITY,
+                    |v| {
+                        if v == 0.0 { 0.0 } else { v.abs().log2().floor() + 1.0 }
+                    },
+                )
+            }
+            ExprKind::Convert { from, .. } if from.ty.is_int() => {
+                let (low, high) = self.of(from);
+                // One more, since the conversion may round up to the power of two.
+                f64::from(i128::BITS + 1 - low.abs().max(high.abs()).leading_zeros())
+            }
+            ExprKind::Convert {
+                how: ConvKind::Finite, ..
+            } => own,
+            ExprKind::Convert { from, .. } => self.size_at(from, depth - 1),
+            ExprKind::Unary { operand, .. } => self.size_at(operand, depth - 1),
+            ExprKind::Binary { op, lhs, rhs, .. } => match op {
+                BinOp::Add | BinOp::Sub => all(&mut [&**lhs, &**rhs].into_iter()) + 1.0,
+                BinOp::Mul => self.size_at(lhs, depth - 1) + self.size_at(rhs, depth - 1),
+                BinOp::Div => match least_size(rhs) {
+                    Some(least) => self.size_at(lhs, depth - 1) - least,
+                    None => f64::INFINITY,
+                },
+                _ => f64::INFINITY,
+            },
+            ExprKind::Choice { then, else_, .. } => all(&mut [&**then, &**else_].into_iter()),
+            ExprKind::Call { builtin, args } => match builtin.get().name.to_ascii_uppercase().as_str() {
+                "RND" | "SIN" | "COS" | "ATN" => 1.0,
+                "TIMER" => 17.0,
+                "ABS" | "SQR" | "_MIN" | "_MAX" | "_CLAMP" => all(&mut args.iter().flatten()).max(1.0),
+                _ => f64::INFINITY,
+            },
+            _ => own,
+        };
+        if size > own { f64::INFINITY } else { size }
+    }
+}
+
+/// The power of two that every value of a float type is below.
+fn float_size(t: Ty) -> f64 {
+    if t == Ty::F32 {
+        128.0
+    } else if t == Ty::F64 {
+        1024.0
+    } else {
+        16384.0
+    }
+}
+
+/// The whole number that `e` is the conversion of.
+fn whole_inside(e: &Expr) -> Option<&Expr> {
+    if let ExprKind::Convert { from, .. } = &e.kind {
+        if from.ty.is_int() {
+            Some(from)
+        } else {
+            whole_inside(from)
+        }
+    } else {
+        None
+    }
+}
+
+/// A `p` for which 2^p is not above the size of a divisor: known of a literal, and of a whole number, which is at
+/// least 1 once it is not 0.
+fn least_size(e: &Expr) -> Option<f64> {
+    if let Some(text) = literal_text(e) {
+        let v = text.parse::<f64>().ok()?;
+        return (v != 0.0).then(|| v.abs().log2().floor());
+    }
+    whole_inside(e).map(|_| 0.0)
+}
+
+/// Whether `e` is a `/`, or a sum, a difference or a product with one in it.
+fn divides(e: &Expr) -> bool {
+    if let ExprKind::Binary { op, lhs, rhs, .. } = &e.kind {
+        *op == BinOp::Div || matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul) && (divides(lhs) || divides(rhs))
+    } else if let ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } = &e.kind {
+        divides(from)
+    } else {
+        false
+    }
+}
+
+/// The digits of a number written as a fraction, or of a constant that is one; a `SINGLE` is held as a conversion.
+fn literal_text(e: &Expr) -> Option<&str> {
+    if let ExprKind::Float(text) = &e.kind {
+        return Some(text);
+    }
+    if let ExprKind::Convert {
+        how: ConvKind::Nearest,
+        from,
+    } = &e.kind
+        && let ExprKind::Float(text) = &from.kind
+    {
+        return Some(text);
+    }
+    None
 }
 
 /// The whole number that a decimal text in C form (`-1.5E+3`, [`NumLit::Float`]) says, or the farthest `i128` for one far
@@ -495,12 +646,16 @@ impl Checker<'_> {
                 e
             };
         }
+        let point = callname == "func_point" && args.get(1).is_some_and(Option::is_some);
+        if point || matches!(callname, "func__mousex" | "func__mousey") || id.get().name.eq_ignore_ascii_case("ERL") {
+            // libqb gives a whole number in a `double`.
+            return conv(e, Ty::I64, ConvKind::RoundEven);
+        }
         if e.ty == Ty::Str || !(e.ty.is_float() && e.qb.is_float()) {
             return self.one_type(e);
         }
         let to = match id.get().name.to_ascii_uppercase().as_str() {
-            "CSNG" => Ty::F32,
-            "CDBL" | "TIMER" => Ty::F64,
+            "TIMER" => Ty::F64,
             // `RND`, `_MOUSEX` and their kin have one type already.
             _ if e.ty == e.qb && e.ty != Ty::F80 => return e,
             _ => {
@@ -516,6 +671,58 @@ impl Checker<'_> {
         };
         let e = Expr { qb: e.ty, ..e };
         self.convert_exact(e, to)
+    }
+
+    /// A call of a built-in that converts its argument (spec `language/builtin-functions`, "Functions that give a whole
+    /// number in the edition next" and "Conversions round once in the edition next"), as that conversion; `None` for any
+    /// other. `ABS` of a whole number stays a call.
+    pub(super) fn next_call(&mut self, name: &str, args: &mut [Option<Expr>], span: Span) -> Option<Expr> {
+        let (to, how) = match name {
+            "INT" => (Ty::I64, ConvKind::FloorFit),
+            "FIX" => (Ty::I64, ConvKind::ChopFit),
+            "_CEIL" => (Ty::I64, ConvKind::CeilFit),
+            "_ROUND" => (Ty::I64, ConvKind::RoundFit),
+            "CINT" => (Ty::I16, ConvKind::RoundFit),
+            "CLNG" => (Ty::I32, ConvKind::RoundFit),
+            "CSNG" => (Ty::F32, ConvKind::Finite),
+            "CDBL" => (Ty::F64, ConvKind::Finite),
+            "ABS" => {
+                let arg = args.first_mut()?;
+                *arg = arg.take().map(|a| if a.ty.is_int() { self.abs_argument(a) } else { a });
+                return None;
+            }
+            _ => return None,
+        };
+        let e = args.first_mut()?.take()?;
+        let e = if to.is_float() {
+            self.finite(e, to)
+        } else if e.ty.is_int() {
+            self.fit(e, to)
+        } else {
+            // One test of the value is enough.
+            let e = if let ExprKind::Convert {
+                how: ConvKind::Finite,
+                from,
+            } = &e.kind
+                && from.ty == e.ty
+            {
+                (**from).clone()
+            } else {
+                e
+            };
+            conv(e, to, how)
+        };
+        Some(Expr { span, ..e })
+    }
+
+    /// The argument of `ABS` of a whole number, in the type of the result. The least `_INTEGER64` has no positive
+    /// counterpart: `ABS` takes the negated value where that may be it, and the check of the negation raises error 6.
+    fn abs_argument(&mut self, e: Expr) -> Expr {
+        let to = whole(e.qb);
+        if to == Ty::I64 && self.range().of(&e).0 == i64::MIN.into() {
+            return self.next_prefix(UnOp::Neg, e.span, e);
+        }
+        self.fit(e, to)
     }
 
     /// The type `e` counts as beside a value of type `other`, or alone (design D3): its own, and for a written number the
@@ -589,6 +796,33 @@ impl Checker<'_> {
         } else {
             None
         }
+    }
+
+    /// The whole number that a fraction written in the program is, or a constant that is one: `1E3`, `CDBL(5)`. One with a
+    /// type is the value that the type has for it: 16777216 for `16777217!`.
+    #[expect(clippy::cast_possible_truncation, reason = "the SINGLE it is, and a whole number")]
+    #[expect(clippy::cast_precision_loss, reason = "the nearest value of the type")]
+    fn whole_literal(&self, e: &Expr) -> Option<i128> {
+        let single = e.ty == Ty::F32;
+        let v = if let Some(text) = literal_text(e) {
+            if self.is_written(e) || e.ty == Ty::F80 {
+                return whole_of(text);
+            }
+            let v = text.parse::<f64>().ok()?;
+            if single { f64::from(v as f32) } else { v }
+        } else if let ExprKind::Convert { from, .. } = &e.kind
+            && let ExprKind::Int(v) = from.kind
+            && e.ty.is_float()
+        {
+            let v = decode(v, from.ty);
+            if e.ty == Ty::F80 {
+                return Some(v);
+            }
+            if single { f64::from(v as f32) } else { v as f64 }
+        } else {
+            return None;
+        };
+        (v.fract() == 0.0).then_some(v as i128)
     }
 
     /// `e` as a value of type `to`, for an operator: a written number as one of that type; any other converted, a whole
@@ -677,12 +911,16 @@ impl Checker<'_> {
             return Err(self.error(span, "`^` cannot be used with an `_OFFSET`"));
         };
         if t.ty.is_int() && matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::IDiv | BinOp::Mod) {
+            let lhs = self.next_whole(lhs, Taker::Slot);
+            let rhs = self.next_whole(rhs, Taker::Slot);
             let lhs = self.as_whole(lhs, t.left, t.ty);
             let rhs = self.as_whole(rhs, t.right, t.ty);
             return Ok(self.next_op(op, span, lhs, rhs, t.ty));
         }
-        let lhs = self.as_operand(lhs, t.left);
-        let rhs = self.as_operand(rhs, t.right);
+        let (mut lhs, mut rhs) = (self.as_operand(lhs, t.left), self.as_operand(rhs, t.right));
+        if op.is_comparison() || matches!(op, BinOp::AndAlso | BinOp::OrElse) {
+            (lhs, rhs) = (self.used(lhs), self.used(rhs));
+        }
         #[expect(clippy::wildcard_enum_match_arm, reason = "every other operator is written as it is")]
         Ok(match op {
             BinOp::Eqv | BinOp::Imp => {
@@ -722,7 +960,10 @@ impl Checker<'_> {
         }
         let own = self.type_beside(&e, None, false);
         let t = next_typing(Op::Un(op), own, None).unwrap_or_else(|e| unreachable!("a unary operator: {e:?}"));
-        let e = self.as_operand(e, t.left);
+        let mut e = self.as_operand(e, t.left);
+        if op == UnOp::Negate {
+            e = self.used(e);
+        }
         match op {
             UnOp::Neg if t.ty.is_int() => {
                 let least = within(self.range().of(&e), (i128::from(i64::MIN) + 1, i64::MAX.into()));
@@ -766,12 +1007,18 @@ impl Checker<'_> {
     /// exact, or error 6 when the program runs. A written number that does not fit, and a color in a signed type, are
     /// compile errors; the check goes on as if they fitted.
     pub(super) fn next_store(&mut self, e: Expr, to: Ty, target: Option<Span>) -> Expr {
+        // An item of a list literal is given as its own target.
+        let target = target.filter(|&t| t != e.span);
         if to.is_float() {
-            return self.as_operand(e, to);
+            self.too_large(&e, to);
+            return self.finite(e, to);
         }
-        if self.is_written(&e)
-            && let Some(v) = self.whole_value(&e)
-        {
+        let known = if self.is_written(&e) {
+            self.whole_value(&e)
+        } else {
+            self.whole_literal(&e)
+        };
+        if let Some(v) = known {
             if !within((v, v), self.range().of_type(to)) {
                 self.does_not_fit(e.span, v, to);
             }
@@ -789,16 +1036,151 @@ impl Checker<'_> {
                 format!("`{shown}` is a 32-bit color, which {holds} does not hold: {place} `AS _UNSIGNED LONG` (the edition `next`)"),
             );
         }
+        let e = self.next_whole(e, target.map_or(Taker::Slot, Taker::Target));
         self.fit(e, to)
     }
 
-    /// `e` as a whole number of type `to`, with a check when its value may not fit.
-    pub(super) fn fit(&self, e: Expr, to: Ty) -> Expr {
-        let e = if e.ty.is_float() {
-            conv(e, Ty::I64, ConvKind::RoundEven)
+    /// `e` where a whole number is needed: an error for a value that may be a fraction (design D5), whatever it is when
+    /// the program runs. The check goes on as if it were rounded.
+    pub(super) fn next_whole(&mut self, e: Expr, taker: Taker) -> Expr {
+        if !e.ty.is_float() {
+            return e;
+        }
+        if let Some(v) = self.whole_literal(&e) {
+            let ty = literal::whole_type(v);
+            if !within((v, v), literal::range(ty)) {
+                self.does_not_fit(e.span, v, Ty::I64);
+            }
+            return int_of(e.span, v, ty);
+        }
+        self.fraction(&e, taker);
+        conv(e, Ty::I64, ConvKind::RoundEven)
+    }
+
+    /// The error of the value `e`, which may be a fraction, where `taker` needs a whole number.
+    fn fraction(&mut self, e: &Expr, taker: Taker) -> Failed {
+        let mut value = e;
+        while let ExprKind::Convert { from, .. } = &value.kind {
+            value = from;
+        }
+        let is = if literal_text(e).is_some() { "is" } else { "may be" };
+        let (what, else_) = match taker {
+            Taker::Target(t) => (
+                format!(
+                    "`{}` holds whole numbers and this {is} a fraction",
+                    show_bytes(self.text(t))
+                ),
+                "declare it `AS DOUBLE`, ",
+            ),
+            Taker::For => (
+                format!(
+                    "a `FOR` with a whole-number counter starts at and steps by whole numbers, and this {is} a fraction"
+                ),
+                "count in a `DOUBLE`, ",
+            ),
+            Taker::Slot => (format!("a whole number is needed here and this {is} a fraction"), ""),
+        };
+        let divided = divides(value);
+        let how = if let ExprKind::Call { builtin, args } = &value.kind
+            && builtin.get().name.eq_ignore_ascii_case("VAL")
+            && let Some(Some(text)) = args.first()
+        {
+            let text = show_bytes(self.text(text.span));
+            format!("write `CLNG(…)`, which rounds, or `VAL({text}, LONG)`, which drops the fraction")
+        } else if divided || taker == Taker::For {
+            "divide with `\\`, or write `CLNG(…)`, `INT(…)` or `FIX(…)`".to_string()
+        } else {
+            "or write `CLNG(…)`, `INT(…)` or `FIX(…)`".to_string()
+        };
+        // `or` needs a choice before it.
+        let how = if else_.is_empty() {
+            how.strip_prefix("or ").unwrap_or(&how)
+        } else {
+            &how
+        };
+        self.error(e.span, format!("{what}: {else_}{how} (the edition `next`)"))
+    }
+
+    /// The error of a number written in the program that is beyond the float type `to` it is stored in.
+    #[expect(clippy::cast_possible_truncation, reason = "the SINGLE it would become")]
+    fn too_large(&mut self, e: &Expr, to: Ty) {
+        let Some(v) = literal_text(e).and_then(|t| t.parse::<f64>().ok()) else {
+            return;
+        };
+        let most = if to == Ty::F32 && (v as f32).is_infinite() {
+            "3.402823E+38"
+        } else if to == Ty::F64 && v.is_infinite() {
+            "1.797693134862315D+308"
+        } else {
+            return;
+        };
+        let (shown, holds) = (show_bytes(self.text(e.span)), self.prog.a_type_name(to));
+        let msg = format!("`{shown}` does not fit {holds}, which holds up to {most} (the edition `next`)");
+        let _ = self.error(e.span, msg);
+    }
+
+    /// `e` as a value of the float type `to` that is used: with a check when it may be infinite there (spec
+    /// `language/numeric-semantics`, "No infinite result in the edition next").
+    pub(super) fn finite(&self, e: Expr, to: Ty) -> Expr {
+        let e = if self.is_written(&e) || e.ty.is_int() {
+            self.as_operand(e, to)
         } else {
             e
         };
+        // Rounding to a narrower type may reach the next power of two.
+        let most = float_size(to) - if e.ty == to { 0.0 } else { 1.0 };
+        if self.range().size(&e) > most {
+            conv(e, to, ConvKind::Finite)
+        } else {
+            self.convert_exact(e, to)
+        }
+    }
+
+    /// A value that is printed, compared or passed in its own type: [`Self::finite`] for a fraction of the edition `next`,
+    /// any other as it is.
+    pub(super) fn used(&self, e: Expr) -> Expr {
+        let ty = e.ty;
+        if ty.is_float() && self.next_numbers(e.span) {
+            self.finite(e, ty)
+        } else {
+            e
+        }
+    }
+
+    /// -1 when `e` is not 0, as `IF` takes a condition, and 0 when it is.
+    pub(super) fn is_true(&mut self, e: Expr) -> Expr {
+        let not = self.next_prefix(UnOp::Negate, e.span, e);
+        self.next_prefix(UnOp::Negate, not.span, not)
+    }
+
+    /// The first value of a `FOR`, stored in the counter's type `to`, or its step.
+    pub(super) fn for_value(&mut self, e: Expr, to: Ty) -> Expr {
+        let e = if to.is_int() { self.next_whole(e, Taker::For) } else { e };
+        self.next_store(e, to, None)
+    }
+
+    /// The limit of a `FOR` that counts in `temp`. That of an integer counter keeps its value and its type, a fraction
+    /// too: the loop compares by value (design D7).
+    pub(super) fn for_limit(&mut self, e: Expr, temp: Ty) -> Expr {
+        if temp.is_float() {
+            return self.next_store(e, temp, None);
+        }
+        let known = self.whole_value(&e).or_else(|| self.whole_literal(&e));
+        if let Some(v) = known {
+            let ty = if within((v, v), self.range().of_type(temp)) {
+                temp
+            } else {
+                literal::whole_type(v)
+            };
+            if within((v, v), literal::range(ty)) {
+                return int_of(e.span, v, ty);
+            }
+        }
+        self.used(e)
+    }
+
+    /// `e`, a whole number, as one of type `to`, with a check when its value may not fit.
+    pub(super) fn fit(&self, e: Expr, to: Ty) -> Expr {
         let held = to.storage();
         if within(self.range().of(&e), self.range().of_type(to)) {
             return Expr {
@@ -815,11 +1197,7 @@ impl Checker<'_> {
     /// An argument for a slot of a built-in that takes a color, of the type `to` of 32 bits: any value that a `LONG` or an
     /// `_UNSIGNED LONG` holds.
     pub(super) fn color_argument(&mut self, e: Expr, to: Ty) -> Expr {
-        let e = if e.ty.is_float() {
-            conv(e, Ty::I64, ConvKind::RoundEven)
-        } else {
-            e
-        };
+        let e = self.next_whole(e, Taker::Slot);
         let colors = (literal::range(Ty::I32).0, literal::range(Ty::U32).1);
         if within(self.range().of(&e), colors) {
             self.convert_exact(e, to)

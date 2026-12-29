@@ -183,6 +183,8 @@ through the same function.
 - `_SHL` and `_SHR` give an `_INTEGER64` for a value of a signed type, a written number among them, and an
   `_UNSIGNED _INTEGER64` for one of an unsigned type. The 64 bits are the same as today. So `n * _SHL(1, 3)` with a negative
   `n` computes in `_INTEGER64`.
+- `_SETBIT`, `_RESETBIT` and `_TOGGLEBIT` follow the same rule (user, 2026-12-28; built in group 4). They give an
+  `_UNSIGNED _INTEGER64` today, so `n = _SETBIT(n, 3)` with a negative `n` would raise error 6.
 - `slot_arg` has one exception: a slot that takes a color holds the values of `LONG` and of `_UNSIGNED LONG`, by a `Fit` of its
   own. The built-in table gives such a slot the type `LONG` or `_UNSIGNED LONG`, as it does a length or a handle. So a list in
   `crates\sema\src\builtins.rs` names the color slots, by C++ name and position, as `sub_paint`'s fill is named today. Every
@@ -194,19 +196,18 @@ through the same function.
 
 ### D7. FOR
 
-`for_header` checks the first value and the step with D5. A limit that is a fraction becomes a whole number when the loop
-starts: rounded down for a step above 0 and up for one below. The loop counts in `_INTEGER64`, as today for the 32-bit and
-64-bit counters. Those of 8 and 16 bits count in `INTEGER` and `LONG` today (`for_temp`) and move to `_INTEGER64` too, so that a
-limit beyond the counter's type is held.
+`for_header` checks the first value and the step with D5. A loop with an integer counter counts in the counter's own type,
+with the step an `_INTEGER64`.
 
-A counter of `_UNSIGNED _INTEGER64` or `_UNSIGNED _OFFSET` counts in its own type, with the step an `_INTEGER64`. Today it counts in
-`_INTEGER64`, which does not hold its upper half.
+The limit keeps its own type, a fraction or a whole number beyond the counter's type too, and each pass compares the two by
+value: two whole numbers in a type that holds both, or with `num_cmp`, and a fraction in `DOUBLE`, or in `_FLOAT` for a 64-bit
+counter. So no limit has to be rounded or cut to the counter's type.
 
-A limit may lie outside the type the loop counts in. When the loop counts towards it, it becomes that type's last value on
-that side. When it lies on the other side of the first value, the body does not run.
+`NEXT` adds with the IR operation `NextCount`, which says whether the counter's type holds the sum. When it does not, the loop ends
+without a store. A step written as a number needs neither the test for 0 nor the one for its sign.
 
-`NEXT` tests the sum, for overflow and against the limit, before it stores. When the sum does not fit the counter, the
-loop ends without a store.
+A loop with a floating-point counter counts as in the edition `qb64pe`, but with `NextCount` too: it ends without a store when
+the sum is infinite in the counter's type.
 
 ### D8. Constants
 

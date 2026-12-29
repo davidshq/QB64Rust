@@ -839,6 +839,17 @@ pub enum Op {
     /// Evaluate and store each value in order, every store made also after a raising value; then the statement
     /// rule as for [`Op::Assign`]. (A `FOR` header: all its limits are stored before an error is serviced.)
     AssignAll(Vec<(VarId, Expr)>),
+    /// The next value of a `FOR` that counts exactly ([`sema::StmtKind::For`](qb64rust_sema::StmtKind::For)): `value +
+    /// step` into the temporary `next`, and into `fits` -1 when the type of the counter, `counter`, holds the sum and 0
+    /// when not: for a fraction, when it is infinite there. An integer `next` has that type, a fraction may be wider. It
+    /// raises no error of its own.
+    NextCount {
+        value: Expr,
+        step: Expr,
+        next: VarId,
+        counter: Ty,
+        fits: VarId,
+    },
     /// Continue at a label of this body; a [`Op::Return`] without label comes back after this statement. One
     /// stack of pending `GOSUB`s for the whole program. Not taken while an error is pending.
     Gosub(LabelId),
@@ -914,6 +925,7 @@ impl Op {
             Op::Assign { place, value } => place.may_raise() || value.may_raise(),
             Op::CopyWhole { from, to } => from.may_raise() || to.may_raise(),
             Op::AssignAll(stores) => stores.iter().any(|(_, v)| v.may_raise()),
+            Op::NextCount { value, step, .. } => value.may_raise() || step.may_raise(),
             Op::Branch { cond, .. } => cond.may_raise(),
             Op::Log { msg, .. } => msg.may_raise(),
             Op::End(Some(code)) | Op::System(Some(code)) => code.may_raise(),
@@ -1003,6 +1015,9 @@ impl Op {
                 }
             },
             Op::AssignAll(stores) => stores.iter().map(|(v, _)| Store::ByName(Target::Var(*v))).collect(),
+            Op::NextCount { next, fits, .. } => {
+                [next, fits].map(|v| Store::ByName(Target::Var(*v))).into()
+            }
             Op::Lset { target, .. } => vec![Store::ByName(Target::Place(target))],
             Op::Input { targets, allocs, .. } | Op::Read { targets, allocs } => {
                 let mut out = bulk(allocs);

@@ -30,6 +30,11 @@ A value that rounds into the INTEGER range is converted, so `CINT(32767.4)` is 3
 -32768.
 <!-- src: verification\v20_f_math_edges -->
 
+In the edition `next`, a fraction is stored in a whole-number variable only through a conversion: `i = CINT(d)` rounds,
+and `i = d` is a compile error
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; tests\frontend\next_fractions_errors.bas -->
+
 ## Errors
 
 - A value that rounds outside -32768 to 32767, such as `CINT(32767.5)` or `CINT(40000)`, raises run-time error 6,

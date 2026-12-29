@@ -454,7 +454,7 @@ qbr_fixed_arg(const qbr_fixed_arg&)=delete;\n\
 /// a `_CAST` its cast, which the overload then follows (corpus `slice\s152_library_cast`).
 pub(crate) fn byval_value(v: &Expr) -> &Expr {
     if let ExprKind::Convert { how, from } = &v.kind
-        && !matches!(how, Conv::RoundEven | Conv::Cast | Conv::Fit | Conv::FitColor)
+        && !(matches!(how, Conv::RoundEven | Conv::Cast) || how.may_raise())
     {
         return byval_value(from);
     }

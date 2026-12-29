@@ -32,6 +32,10 @@ The smallest value of a signed integer type has no positive counterpart in the t
 unchanged: `ABS` of an INTEGER holding -32768 is -32768.
 <!-- src: verification\v20_f_math_edges; verification\v20_b_result_types -->
 
+In the edition `next`, `ABS` of a whole number is an `_INTEGER64`, and of an `_UNSIGNED _INTEGER64` that type. So `ABS` of an
+INTEGER holding -32768 is 32768. `ABS` of -9223372036854775808 raises error 6.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas -->
+
 ## Errors
 
 - A string as the argument is a compile error.

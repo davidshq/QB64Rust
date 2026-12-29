@@ -3429,7 +3429,17 @@ fn constant(e: &Expr) -> Option<Num> {
                 (ConvKind::Nearest, Num::Float(f)) => whole(f).then_some(Num::Float(f)),
                 (ConvKind::RoundEven, Num::Int(_))
                 | (ConvKind::Truncate, Num::Float(_))
-                | (ConvKind::Cast | ConvKind::Copy | ConvKind::FitColor, _) => None,
+                | (
+                    ConvKind::Cast
+                    | ConvKind::Copy
+                    | ConvKind::FitColor
+                    | ConvKind::RoundFit
+                    | ConvKind::FloorFit
+                    | ConvKind::CeilFit
+                    | ConvKind::ChopFit
+                    | ConvKind::Finite,
+                    _,
+                ) => None,
                 (ConvKind::Fit, v) => super::numbers::constant_fit(v.int()?, from.ty, e).map(Num::Int),
             }
         }

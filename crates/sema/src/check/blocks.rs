@@ -220,7 +220,7 @@ impl<'a> Checker<'a> {
                 format!("the condition of `{what}` must be a number, not a string"),
             ));
         }
-        Ok(e)
+        Ok(self.used(e))
     }
 
     fn if_block(&mut self, b: ast::IfBlock<'a>, cur: &mut Cursor<'a, '_>, skips: &Skips) {
@@ -378,6 +378,7 @@ impl<'a> Checker<'a> {
             start,
             end,
             step,
+            exact: self.next_numbers(b.node().span()),
             body,
             end_line,
             end_at,
@@ -471,6 +472,7 @@ impl<'a> Checker<'a> {
                     start: i32_of(ExprKind::Int(0)),
                     end,
                     step: None,
+                    exact: false,
                     body,
                     end_line,
                     end_at,
@@ -535,6 +537,7 @@ impl<'a> Checker<'a> {
                     },
                     end: count,
                     step: None,
+                    exact: false,
                     body,
                     end_line,
                     end_at,
@@ -603,6 +606,7 @@ impl<'a> Checker<'a> {
             start: int(1, temp),
             end: int(count, temp),
             step: None,
+            exact: false,
             body,
             end_line,
             end_at,
@@ -1008,7 +1012,7 @@ impl<'a> Checker<'a> {
     }
 
     /// `FOR var = start TO end [STEP step]`: the variable (and its name token), the type the loop counts in, and
-    /// the three values converted to it.
+    /// the three values converted to it; in the edition `next` as [`StmtKind::For`] says.
     #[expect(clippy::type_complexity, reason = "one use; the parts of `StmtKind::For`")]
     fn for_header(&mut self, h: ast::ForHeader) -> R<((Place, Tok), Ty, Expr, Expr, Option<Expr>)> {
         let span = h.node().span();
@@ -1023,24 +1027,35 @@ impl<'a> Checker<'a> {
                 (Some(var), ty)
             }
         };
-        let temp = for_temp(ty);
-        let limit = |c: &mut Self, e: Option<ast::Expr>| -> R<Expr> {
+        let next = self.next_numbers(span);
+        let temp = if next && ty.is_int() { ty } else { for_temp(ty) };
+        let value = |c: &mut Self, e: Option<ast::Expr>| -> R<Expr> {
             let node = c.need(e, span)?;
             let e = c.expr(node)?;
             if e.ty == Ty::Str {
                 // Measured: "Illegal string-number conversion" (`v17_c_err_for_string_limit`).
                 return Err(c.error(e.span, "a `FOR` start, limit or step must be a number, not a string"));
             }
-            c.store(e, temp)
+            Ok(e)
         };
         let values = (|c: &mut Self| -> R<(Expr, Expr, Option<Expr>)> {
-            let start = limit(c, h.start())?;
-            let end = limit(c, h.end())?;
+            let start = value(c, h.start())?;
+            let end = value(c, h.end())?;
             let step = match h.step() {
-                Some(s) => Some(limit(c, Some(s))?),
+                Some(s) => Some(value(c, Some(s))?),
                 None => None,
             };
-            Ok((start, end, step))
+            if next {
+                let by = if temp.is_int() { Ty::I64 } else { temp };
+                let start = c.for_value(start, temp);
+                let end = c.for_limit(end, temp);
+                return Ok((start, end, step.map(|s| c.for_value(s, by))));
+            }
+            let step = match step {
+                Some(s) => Some(c.store(s, temp)?),
+                None => None,
+            };
+            Ok((c.store(start, temp)?, c.store(end, temp)?, step))
         })(self);
         // Declared even when a value failed, so that the body's uses of the counter are not errors of their own
         // (the statement's first error is the one shown).
@@ -1576,7 +1591,7 @@ impl<'a> Checker<'a> {
         let copy = match e.qb.storage() {
             // An enum's value is copied as it is; it is a `LONG` after the lowering.
             Ty::Str | Ty::Enum(_) => return Ok((e, true, every)),
-            crate::numeric_types!() if next => return Ok((e, true, every)),
+            crate::numeric_types!() if next => return Ok((self.used(e), true, every)),
             Ty::I8 | Ty::I16 | Ty::I32 => Ty::I32,
             Ty::U8 | Ty::U16 | Ty::U32 => Ty::U32,
             Ty::Off => Ty::I64,
@@ -1645,7 +1660,8 @@ impl<'a> Checker<'a> {
             let to = typing
                 .unwrap_or_else(|e| unreachable!("two numbers can be compared: {e:?}"))
                 .right;
-            return Ok(self.as_operand(e, to));
+            let e = self.as_operand(e, to);
+            return Ok(self.used(e));
         }
         if self.settings.next_forms {
             // As `selector = item` compares them (spec `language/control-flow`, "The comparisons of a CASE in the edition

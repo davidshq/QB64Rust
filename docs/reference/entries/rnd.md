@@ -39,6 +39,9 @@ The sequence is QB64pe's: after `RANDOMIZE USING 5` or `RANDOMIZE 5`, a program 
 The value is a SINGLE: stored in a DOUBLE it shows the SINGLE's digits, as `.3257257342338562`.
 <!-- src: verification\v22_d_random -->
 
+In the edition `next`, `RND * 6` may be a fraction, so a whole-number variable takes it through `INT`: `n = INT(RND * 6) + 1`.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas -->
+
 ## Errors
 
 - A string as the argument is a compile error.

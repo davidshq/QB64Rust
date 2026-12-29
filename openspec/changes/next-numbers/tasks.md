@@ -42,22 +42,22 @@ Standing rules: AGENTS.md. What this change does differently:
 
 ## 3. Fractions
 
-- [ ] 3.1 The compile error of design D5 in stores, arguments, results, indexes, bounds, `\`, `MOD` and `ON … GOTO`. Verify
+- [x] 3.1 The compile error of design D5 in stores, arguments, results, indexes, bounds, `\`, `MOD` and `ON … GOTO`. Verify
       with a frontend snapshot for each of these places and each row of D5's table.
-- [ ] 3.2 The built-in functions and statements (design D6). Verify with CLI tests for each scenario of the delta
+- [x] 3.2 The built-in functions and statements (design D6). Verify with CLI tests for each scenario of the delta
       `language/builtin-functions`, and a unit test that lists the type every supported function gives in `next`. A second
       unit test lists every slot of 32 bits with whether it takes a color; compare it with the syntax lines of
       `tools\builtins\builtins.json`.
       Two stores that group 2 left: `ASC(s, 1) = 70000` keeps the low byte, and a `READ` that raises error 6 sets its
       variable to 0. Both raise error 6 and store nothing. Verify with a CLI test, and that the edition `qb64pe` keeps both.
-- [ ] 3.3 `FOR` (design D7). Verify with CLI tests for each scenario of the delta `language/control-flow`, with a counter of
+- [x] 3.3 `FOR` (design D7). Verify with CLI tests for each scenario of the delta `language/control-flow`, with a counter of
       each integer type at both ends of its range, `_UNSIGNED _INTEGER64` among them, and with a limit beyond each end.
-- [ ] 3.4 `/` by 0 and results that are not finite. Verify with CLI tests for the scenarios of both requirements, for
+- [x] 3.4 `/` by 0 and results that are not finite. Verify with CLI tests for the scenarios of both requirements, for
       `SINGLE`, `DOUBLE` and `_FLOAT`, in a store, a `PRINT`, an `IF`, an argument and an interpolated string.
-- [ ] 3.5 Correct the guide's programs of `next` and their pages, and list each edit, those of the other groups too: the file,
+- [x] 3.5 Correct the guide's programs of `next` and their pages, and list each edit, those of the other groups too: the file,
       the line and the rule that asked for it. Verify that `guide_transcripts` and the programs of
       `tests\guide\topics\pass.list` pass. Show the user the count beside that of 1.3.
-- [ ] 3.6 Reference: `cint.md`, `clng.md`, `csng.md`, `cdbl.md`, `int.md`, `fix.md`, `_ceil.md`, `_round.md`, `abs.md`, `val.md`, `timer.md`, `rnd.md`,
+- [x] 3.6 Reference: `cint.md`, `clng.md`, `csng.md`, `cdbl.md`, `int.md`, `fix.md`, `_ceil.md`, `_round.md`, `abs.md`, `val.md`, `timer.md`, `rnd.md`,
       `sqr.md`, `exp.md`, `log.md`, `sin.md`, `point.md`, `_mousex.md`, `erl.md`, `_iif.md`, `_min.md`, `_clamp.md`, `hex-str.md`, `oct-str.md`, `_bin-str.md`, `locate.md`,
       `_shl.md`, `_shr.md` and `for.md`, and the chapters `builtin-functions.md` and `control-flow.md`. Specification: rules `conv.where.2` and `.3`, `conv.num.1`, `.2`, `.4` and
       `.5`, `expr.val.3` and `.11`, `flow.for.3` and `.5` to `.7`, and `appendix-qb64pe.md`. Verify as in 2.6.
@@ -68,7 +68,13 @@ Standing rules: AGENTS.md. What this change does differently:
       three requirements on them, and `NOT`, `EQV` and `IMP` for each unsigned type.
 - [ ] 4.2 The prefix `+`, and signs before a string: `crates\syntax\src\parser\expr.rs`, the checker and the formatter. Verify with a parser
       test, a format test, the scenarios of "Signs before a value", and that the edition `qb64pe` keeps its errors.
-- [ ] 4.3 Reference: `and.md`, `or.md`, `xor.md`, `not.md`, `eqv.md`, `imp.md`, `_andalso.md`, `_orelse.md` and `_negate.md`. Specification: rules
+- [ ] 4.3 `_SETBIT`, `_RESETBIT` and `_TOGGLEBIT` give an `_INTEGER64` for a value of a signed type, as `_SHL` does (design D6;
+      user, 2026-12-28). Verify with CLI tests for the scenarios of "Setting a bit in the edition next", the snapshot of the type
+      of every function, and that the edition `qb64pe` keeps its results. Reference: `_setbit.md`.
+- [ ] 4.4 The exit code of `SYSTEM` and `END` is stored in a `LONG`, so 4294967299 raises error 6 and does not end the program with 3
+      (user, 2026-12-28). Verify with a CLI test for the scenario "An exit code that is out of range", and that the edition
+      `qb64pe` keeps its exit code. Reference: `system.md` and `end.md`.
+- [ ] 4.5 Reference: `and.md`, `or.md`, `xor.md`, `not.md`, `eqv.md`, `imp.md`, `_andalso.md`, `_orelse.md` and `_negate.md`. Specification: rules
       `expr.form.1` and `.2`, `conv.cond.1`, `expr.order.4`, `expr.val.5` and `.6`, the grammar of an operand, and `appendix-qb64pe.md`. Verify as in 2.6.
 
 ## 5. Constants and lints

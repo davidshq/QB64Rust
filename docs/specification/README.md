@@ -69,10 +69,8 @@ Appendix C: each rule that leaves something to the platform or to the implementa
 - `type.num.6`, in [04-types.md](04-types.md): The precision of a `_FLOAT` is implementation-defined. It has at least the precision of a `DOUBLE`. On x86-64 Windows and Linux it is the 80-bit format of the x87, stored in 32 bytes.
 - `type.str.6`, in [04-types.md](04-types.md): The longest string is implementation-defined. QB64Rust's limit is 2147483647 bytes. A longer one raises error 5.
 - `type.comp.6`, in [04-types.md](04-types.md): A record is stored without gaps between its members, in their order. How a member `STRING`, list, map or `_DYNAMIC` array is stored in it is implementation-defined.
-- `conv.num.5`, in [06-conversions.md](06-conversions.md): What a floating-point value beyond the range of `_INTEGER64` gives as an integer is implementation-defined. On x86-64 Windows, 1D+30 gives -9223372036854775808 in an `_INTEGER64`, and so raises error 6 in a `LONG`.
 - `expr.form.3`, in [07-expressions.md](07-expressions.md): An implementation may limit how deep an expression nests. QB64Rust's limit is 1,000 levels. A chain such as `a + b + c` nests one level for each operator.
-- `expr.val.11`, in [07-expressions.md](07-expressions.md): Where `expr.type.2` rounds a floating-point operand that is beyond the range of `_INTEGER64`, the result is implementation-defined. On x86-64 Windows, with `d` at 1D+30, `d \ 1` gives -9223372036854775808 and `d AND 1` gives 0. No error is raised.
-- `expr.val.12`, in [07-expressions.md](07-expressions.md): The text that `PRINT` writes for infinity and NaN is implementation-defined.
+- `expr.val.12`, in [07-expressions.md](07-expressions.md): The text that `PRINT` writes for an infinity or a NaN that a variable holds, as one read from a file, is implementation-defined.
 - `flow.end.5`, in [10-control-flow.md](10-control-flow.md): How much of `n` an exit code keeps is implementation-defined: 32 bits on Windows, 8 on Linux and macOS.
 - `proc.def.8`, in [11-procedures.md](11-procedures.md): How deep calls may nest is implementation-defined. When the stack is full, the program ends with the message "Out of stack space".
 - `proc.decl.5`, in [11-procedures.md](11-procedures.md): What a C function does is undefined here. Where a library's file is looked for is implementation-defined; the reference's page [`DECLARE LIBRARY`](../reference/entries/declare-library.md) says where.
@@ -87,15 +85,8 @@ Appendix C: each rule that leaves something to the platform or to the implementa
 - `const.form.5` (open: Q1), in [08-constant-expressions.md](08-constant-expressions.md)
 - `expr.form.1` (open: Q1), in [07-expressions.md](07-expressions.md)
 - `expr.form.2` (open: Q2), in [07-expressions.md](07-expressions.md)
-- `conv.num.4` (open: Q7), in [06-conversions.md](06-conversions.md)
-- `expr.val.3` (open: Q7), in [07-expressions.md](07-expressions.md)
-- `conv.num.5` (open: Q8), in [06-conversions.md](06-conversions.md)
-- `expr.val.11` (open: Q8), in [07-expressions.md](07-expressions.md)
 - `const.val.1` (open: Q9), in [08-constant-expressions.md](08-constant-expressions.md)
 - `const.val.2` (open: Q9), in [08-constant-expressions.md](08-constant-expressions.md)
 - `expr.prec.2` (open: Q9), in [07-expressions.md](07-expressions.md)
-- `conv.num.1` (open: Q11), in [06-conversions.md](06-conversions.md)
 - `conv.cond.1` (open: Q18), in [06-conversions.md](06-conversions.md)
-- `flow.for.3` (open: Q25), in [10-control-flow.md](10-control-flow.md)
-- `flow.for.7` (open: Q25), in [10-control-flow.md](10-control-flow.md)
 <!-- end generated -->

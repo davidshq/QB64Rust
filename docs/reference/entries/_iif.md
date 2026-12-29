@@ -38,6 +38,11 @@ b%%, ub~%%)` with `b%% = -1` gives 255.
 Two strings may be of different kinds; the result is the one chosen, with its length.
 <!-- src: language/builtin-functions "_IIF evaluates one part" -->
 
+In the edition `next`, the condition is true for any number but 0, so 0.4 is true. The result has the type that an operator
+gives for the two values
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; crates\sema\tests\it\next_builtins.rs -->
+
 ## Errors
 
 - A string as the condition, a string beside a number, or another number of arguments than three, is a compile error.

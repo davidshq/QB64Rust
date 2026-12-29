@@ -719,6 +719,7 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                 start,
                 end,
                 step,
+                exact,
                 body,
                 end_line,
                 ..
@@ -726,9 +727,10 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                 line(
                     out,
                     &format!(
-                        "For {}:{} counting in {} (NEXT line {end_line})",
+                        "For {}:{} counting{} in {} (NEXT line {end_line})",
                         place_text(p, var),
                         ty(p, p.place_ty(var)),
+                        if *exact { " exactly" } else { "" },
                         ty(p, *temp)
                     ),
                 );

@@ -284,6 +284,23 @@ impl Emitter<'_> {
                 ranges,
                 starts,
             } => self.array_copy((from, to), ranges, starts, out),
+            // The builtin tests the true sum against the type of `next`, the counter's.
+            Op::NextCount {
+                value,
+                step,
+                next,
+                counter,
+                fits,
+            } => {
+                let (v, by) = (self.value(value), self.value(step));
+                let (next, fits) = (self.scalar(*next), self.scalar(*fits));
+                if counter.is_float() {
+                    out.push(format!("{next}={v}+{by};"));
+                    out.push(format!("{fits}=-!!__builtin_isfinite(({})({next}));", c_type(*counter)));
+                } else {
+                    out.push(format!("{fits}=-(!__builtin_add_overflow({v},{by},&({next})));"));
+                }
+            }
             Op::AssignAll(stores) => {
                 for (place, value) in stores {
                     self.assign(&Place::Var(*place), value, out);

@@ -59,6 +59,32 @@ template <typename T, typename A, typename B> static inline T num_mul(A a, B b) 
     return r;
 }
 
+// `x`, which is whole, as a T, when T holds it. An infinite one and one that is no number are not held.
+template <typename T, typename X> static inline T num_whole(X x) {
+    if (x >= (X)std::numeric_limits<T>::min() && x < (X)std::numeric_limits<T>::max() + 1)
+        return (T)x;
+    error(6);
+    return 0;
+}
+
+// `x` as a T, the nearest one, when that is finite.
+template <typename T, typename X> static inline T num_finite(X x) {
+    T r = (T)x;
+    if (!__builtin_isfinite(r)) {
+        error(6);
+        return 0;
+    }
+    return r;
+}
+
+template <typename T, typename A, typename B> static inline T num_div(A a, B b) {
+    if (!b) {
+        error(11);
+        return 0;
+    }
+    return a / b;
+}
+
 // The number without its sign.
 template <typename X> static inline uint64 num_size(X x) { return x < 0 ? 0 - (uint64)x : (uint64)x; }
 

@@ -1,0 +1,29 @@
+PRINT 11 
+SINGLE 11  1 
+DOUBLE 11  1 
+_FLOAT 11  1 
+IF 11 
+IF 11 
+argument 11 
+text old 11 
+CLNG 11  0 
+ .25  1.333333333333333  1.5 
+large 1  6 
+large 2  6 
+large 3  6 
+large 4  6 
+large 5  6 
+large 6  6 
+ 3E+38  1D+308 old
+argument 6 
+STR$ 6  old
+item 6  0 
+result 6 
+condition 6 
+SELECT 6 
+-1 
+_FLOAT 6 -1 
+no number 6 
+SINGLE 6  5 
+DOUBLE 6 -1 
+ 0 

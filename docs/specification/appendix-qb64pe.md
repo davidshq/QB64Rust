@@ -33,7 +33,8 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 5 | A variable that a `DIM` or `STATIC` declares in a block is known in that block | It is known to the end of the main module or the procedure | `decl.scope.1`, `decl.scope.9` |
 | 5 | A `DIM` that runs again gives its variables their first values | It does nothing, or raises error 10 for a dynamic array | `decl.var.7` |
 | 6 | A whole number that does not fit raises error 6 when it is stored | It keeps its lowest bits: 70000 is 4464 in an `INTEGER` | `conv.num.3` |
-| 6 | A fraction stored in 16 bits or fewer is rounded once: 2.5000001 is 3 | It is made a `SINGLE` first: 2.5000001 is 2 in an `INTEGER` | `conv.num.1` |
+| 6 | A value too large for a `SINGLE` or a `DOUBLE` raises error 6 when it is stored | Infinity is stored | `conv.num.4` |
+| 7 | `/` by 0 raises error 11, and an infinite result raises error 6 where it is used | They give infinity, or no number | `expr.val.3`, `expr.val.11` |
 | 7 | Whole numbers compute in 64 bits, and a result that does not fit raises error 6 | They compute in 32 bits, or in 64 with a 64-bit operand, and wrap | `expr.type.3`, `expr.val.1` |
 | 7 | Fractions compute in `DOUBLE`, and two `SINGLE`s in `SINGLE` | A whole number beside a `SINGLE` computes in `SINGLE`, and `/` of two whole numbers in `_FLOAT` | `expr.type.2` |
 | 7 | A result prints in the type it was computed in | It may report another: `i ^ .5` prints 7 digits, `(i + 0) ^ .5` prints 16 | `expr.type.2` |
@@ -44,6 +45,9 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 9 | The indexes of the target are evaluated, and then the value | For a number stored in a member of an array's element, and for a record that a FUNCTION gives, the value is evaluated first | `assign.order.1` |
 | 9 | The targets of a call with several results are evaluated before the call | After it, each before its store | `assign.many.2` |
 | 10 | A `CASE` compares as the operators do | A fraction is first rounded to an integer selector's type: an `INTEGER` of 2 passes `CASE 1.6` | `flow.select.3` |
+| 10 | The limit of a `FOR` is not rounded: `1 TO 2.6` runs for 1 and 2 | It is rounded for an integer counter: 1, 2 and 3 | `flow.for.3` |
+| 10 | A `FOR` that reaches the last value of its counter's type leaves it there | The counter wraps: after `250 TO 255` an `_UNSIGNED _BYTE` is 0 | `flow.for.6` |
+| 10 | A `FOR` step of 0 raises error 5 | The loop runs without end | `flow.for.7` |
 | 10 | After the last pass of a `FOR EACH` over an enum, the variable holds what the body left in it | It holds the last member | `flow.each.4` |
 | 10 | The selector of a `SELECT` is evaluated once | A variable alone is read again at each test, and any other selector has one place for all calls of the procedure | `flow.select.4` |
 | 11 | A parameter holds the value its argument had when its turn came | A FUNCTION called in a later argument may change a string, a record or an array first | `proc.call.5` |
@@ -65,6 +69,9 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 3 | `'$DYNAMIC` and `'$STATIC` | Errors | `meta.set.1` |
 | 5 | `DIM SHARED` and `COMMON` in a block | Errors | `decl.scope.10` |
 | 4 | A number that its suffix's type does not hold: `&HFF%%` is -1 | An error | `type.lit.4` |
+| 6 | A fraction stored in an integer, or as an index: it is rounded | An error | `conv.num.1` |
+| 7 | `\` and `MOD` with a fraction: they round it | An error | `expr.type.2` |
+| 10 | A `FOR` with an integer counter and a fraction as its first value or step: rounded | An error | `flow.for.3` |
 | 6 | A written number stored in a type that does not hold it: `i% = 70000` | An error | `conv.num.6` |
 | 6 | A 32-bit color stored in a `LONG` | An error | `conv.num.7` |
 | 10 | A label that nothing names | An error | `flow.jump.9` |

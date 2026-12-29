@@ -30,6 +30,11 @@ The result has the argument's type: `INT` of a SINGLE is a SINGLE, of a DOUBLE a
 unchanged.
 <!-- src: language/builtin-functions "Result types"; verification\v20_b_result_types -->
 
+In the edition `next`, `INT` gives an `_INTEGER64`, so `n = INT(RND * 6) + 1` stores a whole number. A value that it does
+not hold, such as `INT(1D+30)`, raises error 6
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\builtins.bas -->
+
 ## Errors
 
 - A string as the argument is a compile error.

@@ -2,6 +2,7 @@
 //! Which functions, their rules and result types: `crate::builtins`.
 
 use super::expr::{Use, conv};
+use super::numbers::Taker;
 use super::ops::{held, rotated, widest};
 use super::places::numeric_type;
 use super::{Checker, Failed, R};
@@ -202,6 +203,9 @@ impl Checker<'_> {
             args.push(Some(self.slot_arg(s.id, s.rule, slot, k, e, &which)?));
         }
         let next = self.next_numbers(span);
+        if next && let Some(e) = self.next_call(s.name, &mut args, span) {
+            return Ok(e);
+        }
         if next && s.rule == Rule::Widest {
             let values: Vec<&Expr> = args.iter().flatten().collect();
             let common = self.common_type(&values);
@@ -349,7 +353,9 @@ impl Checker<'_> {
         if condition.ty == Ty::Str {
             return Err(self.error(condition.span, format!("argument 1 of `{}` needs a number", s.name)));
         }
-        let condition = if condition.ty.is_float() {
+        let condition = if self.next_numbers(condition.span) {
+            self.is_true(condition)
+        } else if condition.ty.is_float() {
             conv(condition, Ty::I64, ConvKind::RoundEven)
         } else {
             condition
@@ -409,13 +415,13 @@ impl Checker<'_> {
         }
     }
 
-    /// The type a number is printed in ([`Ty::printed`]); in the edition `next` the one that holds it.
-    pub(super) fn shown_type(&self, e: &Expr) -> Ty {
+    /// A number in the type it is printed in ([`Ty::printed`]); in the edition `next` the one that holds it.
+    pub(super) fn shown(&self, e: Expr) -> Expr {
         if self.next_numbers(e.span) {
-            e.ty
-        } else {
-            e.qb.printed()
+            return self.used(e);
         }
+        let shown = e.qb.printed();
+        self.convert_exact(e, shown)
     }
 
     /// An argument converted to its slot (design D3; measured `v20_a_slots`). `which` names it in errors.
@@ -461,7 +467,14 @@ impl Checker<'_> {
             (false, false) => {}
         }
         if takes_as_is(rule) {
-            return Ok(e);
+            // `HEX$`, `OCT$` and `_BIN$` write the digits of a whole number.
+            return Ok(if matches!(rule, Rule::Radix(_)) && self.next_numbers(e.span) {
+                self.next_whole(e, Taker::Slot)
+            } else if rule == Rule::Exp {
+                self.used(e)
+            } else {
+                e
+            });
         }
         if self.next_numbers(e.span) {
             match slot {
@@ -469,17 +482,16 @@ impl Checker<'_> {
                 Slot::ULong if takes_color(id, k) => return Ok(self.color_argument(e, Ty::U32)),
                 Slot::ColorOrTile => return Ok(self.color_argument(e, Ty::U32)),
                 // The 64 bits of the value, a negative one's too.
-                Slot::UInt64 => return Ok(self.as_operand(e, Ty::U64)),
-                Slot::Integer if e.ty.is_int() => {
-                    // Whether it is 0: the condition of `_ASSERT`.
-                    let not = self.next_prefix(crate::UnOp::Negate, e.span, e);
-                    return Ok(self.next_prefix(crate::UnOp::Negate, not.span, not));
+                Slot::UInt64 => {
+                    let e = self.next_whole(e, Taker::Slot);
+                    return Ok(self.as_operand(e, Ty::U64));
                 }
+                // The condition of `_ASSERT`.
+                Slot::Integer => return Ok(self.is_true(e)),
+                Slot::Double => return Ok(self.next_store(e, Ty::F64, None)),
+                Slot::Float => return Ok(self.used(e)),
                 Slot::Long
                 | Slot::Int64
-                | Slot::Integer
-                | Slot::Double
-                | Slot::Float
                 | Slot::AnyNumeric
                 | Slot::Str
                 | Slot::ULong
@@ -505,10 +517,7 @@ impl Checker<'_> {
             Slot::ColorOrTile => e,
             Slot::Double => self.convert_exact(e, Ty::F64),
             Slot::Float => e,
-            Slot::AnyNumeric => {
-                let shown = self.shown_type(&e);
-                self.convert_exact(e, shown)
-            }
+            Slot::AnyNumeric => self.shown(e),
             Slot::Str | Slot::Block | Slot::Bytes | Slot::Mem => unreachable!("handled above"),
         })
     }

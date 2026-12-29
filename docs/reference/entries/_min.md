@@ -31,6 +31,10 @@ integers the wider wins, and of two of one width the unsigned one: `_MIN(b%%, ub
 255` gives 255.
 <!-- src: language/builtin-functions "The result type of _IIF, _MIN, _MAX and _CLAMP" -->
 
+In the edition `next`, the arguments are compared by value, and the result has the type that an operator gives for them:
+`_MIN(n, u)` is -1 for a LONG of -1 and an `_UNSIGNED LONG` of 5.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; crates\sema\tests\it\next_builtins.rs -->
+
 ## Errors
 
 - A string or a whole `TYPE` value, or another number of arguments, is a compile error.

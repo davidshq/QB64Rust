@@ -2115,7 +2115,9 @@ impl Checker<'_> {
                     let word = show_bytes(&self.text(first_token_span(node)).to_ascii_uppercase());
                     return Err(self.error(e.span, format!("the exit code of `{word}` must be a number")));
                 }
-                Some(if e.ty.is_float() {
+                Some(if self.next_numbers(e.span) {
+                    self.next_whole(e, numbers::Taker::Slot)
+                } else if e.ty.is_float() {
                     expr::conv(e, Ty::I32, crate::ConvKind::RoundEven)
                 } else {
                     e

@@ -30,6 +30,9 @@ A number of the type QB64pe gives the three arguments.
 Each argument is evaluated once, in the order `value`, `low`, `high`.
 <!-- src: language/builtin-functions "_MIN, _MAX and _CLAMP" -->
 
+In the edition `next`, the arguments are compared by value, and the result has the type that an operator gives for them.
+<!-- src: crates\sema\tests\it\next_builtins.rs -->
+
 ## Errors
 
 - A string, a `TYPE` value, or another number of arguments than three, is a compile error.
