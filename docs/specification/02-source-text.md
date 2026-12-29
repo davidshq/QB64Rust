@@ -173,7 +173,7 @@ DeclaredName = name { "." name } .
   `ENUMVALID`, `MODULE`, `EXPORT`, `IMPORT`, `REF`, `NEW`, `NOTHING`, `TRY`, `CATCH` and `FINALLY`. These twelve may not be a part of a
   dotted name either. With a type suffix a reserved word is a name: `print$` is a variable.
   <!-- src: crates\syntax\src\parser\keywords.rs; language/enums "The words of the feature are reserved where it is on"; language/collections "LIST, MAP and OF are not reserved"; tests\frontend\reftypes_new_errors.bas -->
-  <!-- test: crates\syntax\tests\it\grammar.rs; tests\frontend\enum_names_taken_errors.bas -->
+  <!-- test: crates\syntax\tests\it\grammar.rs; tests\frontend\enum_names_taken_errors.bas; tests\frontend\next_reserved_errors -->
 
 ### Remarks
 

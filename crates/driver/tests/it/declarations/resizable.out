@@ -5,6 +5,11 @@ no elements yet: 9
  4  0 
 ERASE
 erased: 9 
+An upper bound below the lower
+DIM: 5 
+REDIM: 5 
+no elements left: 9 
+ERASE of fixed arrays
  5  0  5 [] 3  0 
 Shared
  4  8 

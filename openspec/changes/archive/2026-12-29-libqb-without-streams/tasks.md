@@ -50,14 +50,14 @@ its two exceptions, and the spec's first requirement and the scenario on files s
   Verify: `check libqb-unit` passes on Windows and `check linux-libqb-unit` on Linux, before 5.2.
 - [x] 5.2 Use `qb64rust_file` in `gfs.h` and `gfs.cpp` under `GFS_C`. Add the includes that files got through `gfs.h`.
   Verify: the two checks of 5.1 pass with the same values.
-- [ ] 5.3 Take the exceptions out of 4.1's test. Build the console program for the web, run it under Node, and run
-  `check wasm-slice`. Verify: all pass.
+- [x] 5.3 Take the exceptions out of 4.1's test. Build the console program for the web, run it under Node, and run
+  `check wasm-slice`. Verify: all pass. (36 of 36 on GitHub, run 52038190501, 2026-12-26.)
 
 ## 6. Close
 
 - [x] 6.1 Record the sizes of the console program, the window program and Civil War Strategy, and of the web's console
   program, in the `DECISIONS.md` row. Verify: the row holds the sizes before and after.
-- [ ] 6.2 The other records: `LAYOUT.md` rows for the new files, a line in `docs\LIBQB.md` on streams, `CHANGELOG.md`
+- [x] 6.2 The other records: `LAYOUT.md` rows for the new files, a line in `docs\LIBQB.md` on streams, `CHANGELOG.md`
   with the sizes, the item "Make executables smaller" out of `TODO.md`, `STATUS.md`'s "Next", and `studies\78` §8
   and §9. Verify: `just quick` passes.
 - [x] 6.3 Ask the user whether to run `check self-build-ide`, since console output and stack traces changed. Verify: it

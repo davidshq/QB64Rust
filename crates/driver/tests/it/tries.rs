@@ -208,6 +208,25 @@ fn errors_that_no_block_takes() {
     );
 }
 
+/// Rule `error.trap.6` of the specification: out of stack space, and an array larger than memory, end a program of `next`
+/// from inside a `TRY` part, and neither its `CATCH` nor its `FINALLY` part runs.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn errors_that_end_the_program_inside_a_block() {
+    let d = scratch("critical");
+    let program = "$CONSOLE:ONLY\nDIM a() AS _INTEGER64, big AS LONG = 2147483647\nPRINT \"start\"\nTRY\n    \
+                   IF COMMAND$ = \"stack\" THEN Forever(1)\n    REDIM a(big, big)\n    PRINT \"after\"\nCATCH\n    \
+                   PRINT \"caught\"; ERR\nFINALLY\n    PRINT \"finally\"\nEND TRY\nPRINT \"end\"\nSYSTEM\n\
+                   SUB Forever (n AS LONG)\n    Forever(n + 1)\n    PRINT n\nEND SUB\n";
+    let exe = build(d.path(), program, &["--edition", "next"]);
+    for (arg, message) in [("stack", "Out of stack space"), ("memory", "Out of memory")] {
+        let (out, err, code) = ran_as(d.path(), &exe, arg, "y");
+        assert_eq!(out, "start\n", "{arg}: {err}");
+        assert!(err.contains(message), "{arg}: {err}");
+        assert_eq!(code, Some(1), "{arg}: {err}");
+    }
+}
+
 /// "An error rises to the nearest TRY": two calls deep, out of an expression, and beside `ON ERROR`.
 #[test]
 #[ignore = "needs the QB64pe reference clone"]

@@ -141,7 +141,7 @@ PRINT $"{n} of {n * 2}"     ' 5 of 10
 - `conv.text.2` An enum's value stands as `PRINT` writes it: its member's name. A value of any other type in braces is
   an error: a record, a list, a map.
   <!-- src: language/string-interpolation "The text of a value in an interpolated string" -->
-  <!-- test: verification\v95_d1_interp_enum; tests\frontend\interpolation_errors -->
+  <!-- test: verification\v95_d1_interp_enum; tests\frontend\interpolation_errors; crates\driver\tests\it\numbers\features.bas -->
 - `conv.text.3` The expressions are evaluated from left to right, and each value's text is taken before the next
   expression is evaluated.
   <!-- src: language/string-interpolation "An interpolated string is a value" -->

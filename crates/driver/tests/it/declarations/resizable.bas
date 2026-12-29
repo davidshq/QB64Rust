@@ -30,6 +30,29 @@ TRY
 CATCH
     PRINT "erased:"; ERR
 END TRY
+
+PRINT "An upper bound below the lower"
+n = 2
+TRY
+    DIM low(5 TO n) AS LONG
+    PRINT "no"
+CATCH
+    PRINT "DIM:"; ERR
+END TRY
+REDIM b(4)
+TRY
+    REDIM b(n + 1 TO n)
+    PRINT "no"
+CATCH
+    PRINT "REDIM:"; ERR
+END TRY
+TRY
+    PRINT UBOUND(b)
+CATCH
+    PRINT "no elements left:"; ERR
+END TRY
+
+PRINT "ERASE of fixed arrays"
 n = 5
 DIM f(n) AS LONG, words(n) AS STRING, fixed(3) AS LONG
 f(1) = 4: words(5) = "five": fixed(3) = 3

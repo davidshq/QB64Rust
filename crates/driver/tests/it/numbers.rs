@@ -76,6 +76,24 @@ fn a_result_that_is_not_finite_is_an_error_where_it_is_used() {
     prints_folded_or_not(include_str!("numbers/finite.bas"), include_str!("numbers/finite.out"));
 }
 
+/// `^` with no result raises error 5: rule `expr.val.10` of the specification.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_power_without_a_result_is_error_5() {
+    prints_folded_or_not(include_str!("numbers/power.bas"), include_str!("numbers/power.out"));
+}
+
+/// The features that the edition turns on, with its rules on numbers: `+=`, items, results, `BYREF`, copies, values in a
+/// `DIM` and a `STATIC`, `FOR EACH` and interpolated strings.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn the_editions_features_keep_its_rules_on_numbers() {
+    prints_folded_or_not(
+        include_str!("numbers/features.bas"),
+        include_str!("numbers/features.out"),
+    );
+}
+
 /// The scenarios of "Bits of whole numbers", "The type of a bit operation", "The short-circuit operators", "Signs before a
 /// value", "Setting a bit" and "An exit code that is out of range", and `NOT`, `EQV` and `IMP` for each unsigned type.
 #[test]

@@ -38,7 +38,7 @@ END FUNCTION
 - `module.file.1` A file whose first statement is `MODULE name` is a module of that name. The whole file is the module,
   and it holds one `MODULE`.
   <!-- src: language/modules "The MODULE statement" -->
-  <!-- test: tests\frontend\module_not_first_errors; tests\frontend\module_two_lines_errors; crates\driver\tests\it\modules.rs -->
+  <!-- test: tests\frontend\module_not_first_errors; tests\frontend\module_two_lines_errors; crates\driver\tests\it\modules.rs; crates\driver\tests\it\declarations.rs -->
 - `module.file.2` A module is not a program: building one as the main file is an error.
   <!-- src: language/modules "A module file is not a program" -->
   <!-- test: crates\driver\tests\it\modules.rs -->

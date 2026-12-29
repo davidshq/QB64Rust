@@ -137,7 +137,7 @@ PRINT s = 2.1       ' -1
   <!-- test: crates\driver\tests\it\numbers\written.bas -->
 - `type.lit.4` A number too large for its type, or for every type, is an error: `300~%%`, `&HFF%%`.
   <!-- src: language/numeric-semantics "Integer literal typing" -->
-  <!-- test: tests\frontend\literal_overflow -->
+  <!-- test: tests\frontend\literal_overflow; tests\frontend\next_numbers_errors -->
 
 ## 4.4 Strings
 
@@ -184,7 +184,7 @@ PRINT s = 2.1       ' -1
 - `type.comp.3` A list holds any number of items of one type, in an order. A map holds values of one type, each under a
   key of another. An item of a list and a value of a map may be of any type but `_BIT`, `_BIT * n` and `STRING * n`.
   <!-- src: language/collections "The LIST and MAP types"; language/collections "What may be an item" -->
-  <!-- test: tests\frontend\coll_type_errors; tests\frontend\coll_types_check -->
+  <!-- test: tests\frontend\coll_type_errors; tests\frontend\coll_types_check; crates\driver\tests\it\numbers\features.bas -->
 - `type.comp.4` A key of a map has the type `STRING`, an enum, or an integer type but `_BIT` and `_BIT * n`. Two strings
   are one key when their bytes are equal.
   <!-- src: language/collections "What may be a key" -->
@@ -197,7 +197,7 @@ PRINT s = 2.1       ' -1
   reference, not the record. A value of the type `T OR NOTHING` refers to one or is `NOTHING`, which refers to none
   (section 12.7). `OR NOTHING` after any other type is an error.
   <!-- src: language/shared-records "Assignment shares the record"; language/shared-records "A reference that may be NOTHING" -->
-  <!-- test: verification\v98_a1_share; tests\frontend\reftypes_types_errors -->
+  <!-- test: verification\v98_a1_share; tests\frontend\reftypes_types_errors; crates\driver\tests\it\numbers\features.bas -->
 
 ### Not fixed
 

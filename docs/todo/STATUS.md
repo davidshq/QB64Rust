@@ -18,17 +18,8 @@ The branch in progress is `fix-more-things`.
 
 A question left open is put again at the next merge into `main`. None is open.
 
-The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
-
 ## Next
 
-- **Smaller programs: C++ streams and the name demangler are out of libqb** (OpenSpec change
-  `libqb-without-streams`, released in 0.11.0). A small web build for publishing is in
-  `someday\runtime-and-platforms.md`.
-- **Programs for the gaps in the tests of the specification of `next`** (user, 2026-12-29; `studies\67` §8 step 5).
-  First list the rules where `next` differs from the edition `qb64pe` and no named test runs in `next`. Then write
-  programs for those, and for `expr.val.10` and `error.trap.6`, which name no test. This comes before the language
-  features below. No rule of `docs\specification\` is open.
 - **No merge has used the pass cache yet** (archived OpenSpec change `merge-pass-cache`, task 5.2). The runs of
   2026-12-23 and 2026-12-26 saved their caches on GitHub under their own branches. GitHub lets a run read only the
   caches of its own branch and of `main`, so the first merge run of a new branch finds none and runs every program.
@@ -54,10 +45,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 - **Just before the next merge's run: one function for the checks of a run record** in
   `tools\legacy_tests\run_legacy_tests.py`, which writes them twice (suite, root, compiler, runner; user, 2026-12-29).
   Not earlier: a record holds the runner's hash, so an edit of the runner makes every record on hand out of date.
-- **Dependencies per project are built** (`studies\50` §6.4 step 1): the `[dependencies]` table, `qb64rust.lock`
-  and `qb64rust fetch`, OpenSpec change `project-dependencies` (archived 2026-12-21). The steps after it:
-  the editor's part (`studies\50` §6.4 step 2: completion, hover
-  and an "add library" command). A dependency's C or C++ part comes after the language features below.
+- **The editor's part of dependencies per project** (`studies\50` §6.4 step 2): completion, hover and an "add
+  library" command.
 - **Then the language features, in the order of `studies\48` §5** (user, 2026-12-27): default parameters,
   procedure references, defaults on `TYPE` fields, fields by name, sets, methods. One OpenSpec change each.
 - **Then a dependency that brings C code**, an OpenSpec change of its own with SQLite as its test case (user,

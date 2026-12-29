@@ -190,7 +190,7 @@ all names with the program. A module file may not hold an `$INCLUDE`.
   hold UTF-8, which is what `next` starts with. The line stands in the main file, above its first statement and
   outside any `$IF`.
   <!-- src: language/unicode-strings "The $STRINGS line" -->
-  <!-- test: crates\driver\tests\it\strings.rs; tests\frontend\strings_below_statement_errors; tests\frontend\strings_in_if_errors -->
+  <!-- test: crates\driver\tests\it\strings.rs; tests\frontend\strings_below_statement_errors; tests\frontend\strings_in_if_errors; crates\driver\tests\it\editions.rs -->
 - `meta.set.4` `$EXTENSIONS:` and a list of names turn features of the language on, or off with a `!` before the name,
   for the file that holds the line. The line stands above the file's first statement.
   <!-- src: compiler/extensions "The $EXTENSIONS line"; compiler/extensions "Where the line stands" -->

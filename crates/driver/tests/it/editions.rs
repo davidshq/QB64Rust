@@ -483,6 +483,30 @@ fn next_leaves_older_forms_out() {
     assert_eq!(code, Some(0), "{out}");
 }
 
+/// Rule `array.whole.3` of the specification: in `next` a whole array is an argument and no value. The edition turns the fix
+/// `whole-array-value` on, which the frontend tests run without.
+#[test]
+fn a_whole_array_is_no_value_in_next() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "DIM a(3) AS LONG, b(3) AS LONG, n AS LONG\nShow(a())\nn = a() + 1\nPRINT a()\n\
+         IF a() = b() THEN PRINT \"same\"\nn = a()\nPRINT Whole(1)\nSUB Show (x() AS LONG)\n    PRINT x(1)\nEND SUB\n\
+         FUNCTION Whole (k AS LONG) RETURNS LONG\n    DIM own(2) AS LONG\n    RETURN own()\nEND FUNCTION\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(1), "{out}");
+    let at: Vec<&str> = out
+        .lines()
+        .filter_map(|l| l.strip_prefix("p.bas:")?.split_once(": error: "))
+        .map(|(place, message)| {
+            assert!(message.contains("whole array"), "{out}");
+            place
+        })
+        .collect();
+    assert_eq!(at, ["3:5", "4:7", "5:4", "6:5", "13:12"], "{out}");
+}
+
 /// The forms that `next` allows and QB64pe refuses (spec `compiler/editions`, "Forms only the next edition allows";
 /// Q16, Q19, Q20, Q22 and Q31 of the specification; user, 2026-12-18): each program compiles in `next`, and in the
 /// edition `qb64pe` gives the error shown. What they store is in `verification\v93_c1`, `v93_d1`, `v95_d1` and

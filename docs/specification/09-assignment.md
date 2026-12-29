@@ -82,7 +82,7 @@ stock["apple"] -= 1
   `*`. The types, the conversion and the run-time errors are those of that assignment. So `+=` also adds to the end
   of a `STRING`.
   <!-- src: language/compound-assignment "Compound assignment" -->
-  <!-- test: verification\v94_a1_opassign_numbers; tests\frontend\opassign_check -->
+  <!-- test: verification\v94_a1_opassign_numbers; tests\frontend\opassign_check; crates\driver\tests\it\numbers\features.bas -->
 - `assign.op.2` The target's indexes and keys are evaluated once, before the value.
   <!-- src: language/compound-assignment "The target of a compound assignment is evaluated once" -->
   <!-- test: verification\v94_b1_opassign_targets; verification\v94_c1_opassign_items -->
@@ -123,7 +123,7 @@ q, r = DivMod(17, 5)        ' 3 and 2
 - `assign.many.1` The right side is a call of a FUNCTION with several results (chapter 11), and nothing else:
   `a, b = b, a` is an error. There are as many targets as results.
   <!-- src: language/procedures "Taking several results"; language/procedures "Where a call with several results may stand" -->
-  <!-- test: tests\frontend\returnvalue_errors; verification\v96_b1_several_results -->
+  <!-- test: tests\frontend\returnvalue_errors; verification\v96_b1_several_results; crates\driver\tests\it\numbers\features.bas -->
 - `assign.many.2` The indexes and keys of all targets are evaluated first, from left to right, and then the call. Then each
   result is stored, from left to right. With `i` at 1, `i, a(i) = DivMod(17, 5)` stores into `a(1)`.
   <!-- src: crates\driver\tests\it\source_order.rs -->
@@ -131,7 +131,7 @@ q, r = DivMod(17, 5)        ' 3 and 2
 - `assign.many.3` Each target, the first one too, is a variable, an element of an array, an item of a list or a map,
   or a member of a record in any of them.
   <!-- src: language/procedures "Taking several results" -->
-  <!-- test: verification\v96_f1_first_target; verification\v96_c1_results_items_errors -->
+  <!-- test: verification\v96_f1_first_target; verification\v96_c1_results_items_errors; crates\driver\tests\it\numbers\features.bas -->
 
 ## 9.5 The program's data
 

@@ -191,7 +191,7 @@ ErrorStatement = TryBlock
 - `error.trap.6` Some errors end the program from inside a `TRY` part too, with messages of their own. "Out of stack
   space" and "Out of memory" for an array are two of them. The reference's appendix lists their numbers.
   <!-- src: language/error-handling "Error handler" -->
-  <!-- test: none -->
+  <!-- test: crates\driver\tests\it\tries.rs -->
 
 ## 14.5 Events
 
@@ -225,7 +225,7 @@ END SUB
   <!-- test: verification\v96_d1_event_subs; tests\corpus\slice\s134_events_timer; tests\frontend\events_errors; crates\driver\tests\it\editions.rs -->
 - `error.event.2` A label in place of the SUB, after `GOSUB`, is an error. So are the events `PEN`, `COM` and `UEVENT`.
   <!-- src: language/events "Event handlers where RETURNVALUE is on"; language/events "Events the old compiler does not have" -->
-  <!-- test: tests\frontend\returnvalue_gosub_errors; tests\frontend\events_errors -->
+  <!-- test: tests\frontend\returnvalue_gosub_errors; tests\frontend\events_errors; tests\frontend\next_left_out_errors -->
 - `error.event.3` The SUB runs only while its event is on: after `TIMER ON`, `KEY(k) ON` or `STRIG(b) ON`. `OFF` turns the
   event off and forgets one that happened. `STOP` keeps one that happens until the next `ON`.
   <!-- src: language/events "Event switches" -->

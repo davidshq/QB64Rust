@@ -50,12 +50,12 @@ DIM a%, b AS LONG
   `DIM a, b AS LONG` the name `a` is. This holds for `DIM`, `REDIM`, `STATIC`, `SHARED`, `COMMON` and a parameter.
   Exception: `REDIM` and `COMMON` of a name that a declaration above gave a type with `AS` need none.
   <!-- src: compiler/editions "Forms the next edition leaves out" -->
-  <!-- test: crates\driver\tests\it\editions.rs -->
+  <!-- test: crates\driver\tests\it\editions.rs; tests\frontend\next_left_out_errors -->
 - `decl.var.5` A variable with a value, `DIM name AS type = value`, is declared and then assigned the value, as chapter 9
   assigns it. The items of one `DIM` are declared and assigned from left to right, so a value may use the items
   before it.
   <!-- src: language/arrays-and-types "A DIM item with a value"; language/arrays-and-types "When and in which order DIM values are assigned" -->
-  <!-- test: verification\v93_a1_dim_values; tests\frontend\diminit_values_check -->
+  <!-- test: verification\v93_a1_dim_values; tests\frontend\diminit_values_check; crates\driver\tests\it\numbers\features.bas -->
 - `decl.var.6` An array takes no value in its `DIM` or `STATIC`, and neither does an item of `REDIM`, `SHARED` or
   `COMMON`. A `STATIC` value is in 5.3.
   <!-- src: language/arrays-and-types "Where a DIM value is refused" -->
@@ -174,7 +174,7 @@ END SUB
   line stores nothing. The variable is a number, a string or an enum; an enum takes one of its members. A whole
   number that does not fit the type is an error.
   <!-- src: language/arrays-and-types "A STATIC item with a value" -->
-  <!-- test: verification\v93_c1_static_values; verification\v95_d1_interp_enum; crates\driver\tests\it\editions.rs -->
+  <!-- test: verification\v93_c1_static_values; verification\v95_d1_interp_enum; crates\driver\tests\it\editions.rs; crates\driver\tests\it\numbers\features.bas -->
 
 ### Remarks
 

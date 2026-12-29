@@ -52,6 +52,28 @@ fn the_projects_key_and_a_files_line() {
     assert!(!declared.contains(r"\xE2"), "{declared}");
 }
 
+/// Rule `source.file.1` of the specification: a file of the edition `next` is UTF-8, but for one with the line
+/// `'$ENCODING:CP437` and for a project with `encoding = "cp437"`.
+#[test]
+fn a_file_of_the_edition_next() {
+    let d = tempfile::tempdir().unwrap();
+    let main = format!("$CONSOLE:ONLY\n'$INCLUDE:'old.bi'\nPRINT \"{LINE_UTF8}\"\n");
+    write(&d.path().join("main.bas"), main.as_bytes());
+    write(&d.path().join("old.bi"), b"'$ENCODING:CP437\nPRINT \"\xC4\xC4\"\n");
+    let settings = d.path().join("qb64rust.toml");
+    let (one, two) = (r#"Str Const "\xE2\x94\x80""#, r#"Str Const "\xE2\x94\x80\xE2\x94\x80""#);
+    write(&settings, b"[project]\nedition = \"next\"\n");
+    let out = ir(d.path(), &["main.bas"]);
+    assert!(out.contains(one) && out.contains(two), "{out}");
+    // Each of the three bytes is a character of code page 437: U+0393, U+00F6 and U+00C7.
+    write(&settings, b"[project]\nedition = \"next\"\nencoding = \"cp437\"\n");
+    let out = ir(d.path(), &["main.bas"]);
+    assert!(
+        out.contains(r#"Str Const "\xCE\x93\xC3\xB6\xC3\x87""#) && out.contains(two),
+        "{out}"
+    );
+}
+
 /// "A file outside the project's folder": a library file found under the compiler root is code page 437 unless it
 /// says otherwise, though the project's key is `"utf-8"`.
 #[test]

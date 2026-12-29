@@ -2,7 +2,7 @@
 
 **Status:** open (user, 2026-12-17: "yes, write it up as a study with the sample chapter"). Written by Claude. The
 specification itself is written, all 14 chapters (user, 2026-12-18: "finish the language specification"). The
-questions of §7 are all ruled, those on numbers in `studies\69`, and built. Of step 5 of §8, only the gaps are to be filled.
+questions of §7 are all ruled, those on numbers in `studies\69`, and built. Only publishing on the website is left (§8 step 6).
 
 **Question:** what would it take to build a language specification for QB64Rust?
 
@@ -292,10 +292,10 @@ The others are small changes in `crates\sema` and the code generator.
 
 Steps 2 and 3 are an OpenSpec change (`AGENTS.md` working rule 11): they add a tool and a kind of test.
 
-All steps but step 5 are done, but for publishing on the website. **Step 5 fills only the gaps** (user, 2026-12-29),
-not one program per rule: on that day 392 of the 403 rules named a test, and 9 of the other 11 leave the behavior
-open on purpose. The gaps are `expr.val.10`, `error.trap.6`, and the rules where `next` differs and no test runs in
-`next`, which are still to be counted.
+All steps are done, but for publishing on the website. **Step 5 fills only the gaps** (user, 2026-12-29), not one
+program per rule. Of the 403 rules, 394 name a test, and the other 9 leave the behavior open on purpose. The rules of
+appendix B, where `next` differs, name a test that runs in `next`, or one of the language extension that `next` turns on.
+How these extensions meet the rules on numbers is tested by `crates\driver\tests\it\numbers\features.bas`.
 
 **Claude's time:** a rough guess is a few hours for all six steps. Writing is the small part. Most of it is reading the
 sources, about 80,000 words for the core, and running programs to check rules.

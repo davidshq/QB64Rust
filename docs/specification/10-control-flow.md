@@ -113,7 +113,7 @@ NEXT i
 - `flow.for.8` `FOR name AS type = …` declares the counter. It is known from the body's first statement to the `NEXT`. The
   name may not be one that is already a variable, a parameter or a constant there. Two loops may declare one name.
   <!-- src: language/control-flow "A FOR line that declares its counter"; language/control-flow "The scope of a declared FOR counter"; language/control-flow "Names a declared FOR counter cannot take" -->
-  <!-- test: verification\v93_b1_for_counters; tests\frontend\diminit_for_errors -->
+  <!-- test: verification\v93_b1_for_counters; tests\frontend\diminit_for_errors; crates\driver\tests\it\numbers\features.bas -->
 - `flow.for.9` `NEXT` closes the innermost `FOR`. A name after it is that `FOR`'s counter, and several names close as many
   loops, the innermost first.
   <!-- src: language/control-flow "NEXT variables" -->
@@ -136,7 +136,7 @@ NEXT
 - `flow.each.1` `FOR EACH variable IN source` runs its body once for each part of the source, in order, with the part in
   the variable.
   <!-- src: language/collections "FOR EACH over a list or a map"; language/enums "A loop over all members"; language/unicode-strings "FOR EACH over a string's characters" -->
-  <!-- test: verification\v85_e8_for_each; verification\v81_e2_for_each; verification\v88_c1_for_each_chars -->
+  <!-- test: verification\v85_e8_for_each; verification\v81_e2_for_each; verification\v88_c1_for_each_chars; crates\driver\tests\it\numbers\features.bas -->
 
   | Source | Part | Variable |
   |---|---|---|
@@ -318,7 +318,7 @@ IF tries < 3 THEN GOTO retry
   <!-- test: tests\corpus\slice\s29_on_goto -->
 - `flow.jump.6` `GOSUB`, `ON n GOSUB` and a `RETURN` in the main module are errors. A SUB takes their place.
   <!-- src: language/procedures "GOSUB is off where RETURNVALUE is on" -->
-  <!-- test: tests\frontend\returnvalue_gosub_errors -->
+  <!-- test: tests\frontend\returnvalue_gosub_errors; tests\frontend\next_left_out_errors -->
 
 ### Exceptions
 

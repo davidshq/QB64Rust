@@ -1,0 +1,16 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+next_reserved_errors.bas:4:5: error: `enum` is a reserved word in this file, since the extension `ENUM` is on; to keep the name, write `$EXTENSIONS:_ENUM`
+next_reserved_errors.bas:5:5: error: `enumname` is a reserved word in this file, since the extension `ENUM` is on; to keep the name, write `$EXTENSIONS:_ENUM`
+next_reserved_errors.bas:6:5: error: `enumvalid` is a reserved word in this file, since the extension `ENUM` is on; to keep the name, write `$EXTENSIONS:_ENUM`
+next_reserved_errors.bas:7:5: error: `module` is a reserved word in this file, since the extension `MODULES` is on; to keep the name, write `$EXTENSIONS:_MODULES`
+next_reserved_errors.bas:8:5: error: `export` is a reserved word in this file, since the extension `MODULES` is on; to keep the name, write `$EXTENSIONS:_MODULES`
+next_reserved_errors.bas:9:5: error: `import` is a reserved word in this file, since the extension `MODULES` is on; to keep the name, write `$EXTENSIONS:_MODULES`
+next_reserved_errors.bas:10:5: error: `ref` is a reserved word in this file, since the extension `REFTYPES` is on; to keep the name, write `$EXTENSIONS:_REFTYPES`
+next_reserved_errors.bas:11:5: error: `new` is a reserved word in this file, since the extension `REFTYPES` is on; to keep the name, write `$EXTENSIONS:_REFTYPES`
+next_reserved_errors.bas:12:5: error: `nothing` is a reserved word in this file, since the extension `REFTYPES` is on; to keep the name, write `$EXTENSIONS:_REFTYPES`
+next_reserved_errors.bas:13:5: error: `try` is a reserved word in this file, since the extension `TRYCATCH` is on; to keep the name, write `$EXTENSIONS:_TRYCATCH`
+next_reserved_errors.bas:14:5: error: `catch` is a reserved word in this file, since the extension `TRYCATCH` is on; to keep the name, write `$EXTENSIONS:_TRYCATCH`
+next_reserved_errors.bas:15:5: error: `finally` is a reserved word in this file, since the extension `TRYCATCH` is on; to keep the name, write `$EXTENSIONS:_TRYCATCH`

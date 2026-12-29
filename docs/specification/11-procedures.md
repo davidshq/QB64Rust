@@ -46,12 +46,12 @@ END FUNCTION
   <!-- test: tests\corpus\slice\s24_proc_names; tests\frontend\proc_lowering -->
 - `proc.def.3` No two procedures have one name, whether a SUB, a FUNCTION or a library's procedure.
   <!-- src: language/procedures "Procedure definitions"; compiler/editions "Forms the next edition leaves out" -->
-  <!-- test: tests\frontend\proc_errors; crates\driver\tests\it\editions.rs -->
+  <!-- test: tests\frontend\proc_errors; crates\driver\tests\it\editions.rs; tests\frontend\next_left_out_errors -->
 - `proc.def.4` A FUNCTION's result has the type that the header names after `RETURNS`, or that of the type suffix on its
   name. Both together are an error, and so is neither. `AS` before the result's type is an error in `next`. The type
   may be any that a variable has, and no array.
   <!-- src: language/procedures "A FUNCTION header with RETURNS"; language/collections "A FUNCTION's result written with RETURNS"; compiler/editions "Forms the next edition leaves out" -->
-  <!-- test: tests\frontend\coll_returns_as_errors; tests\frontend\returnvalue_header_errors; verification\v96_a1_return_value; crates\driver\tests\it\editions.rs -->
+  <!-- test: tests\frontend\coll_returns_as_errors; tests\frontend\returnvalue_header_errors; verification\v96_a1_return_value; crates\driver\tests\it\editions.rs; tests\frontend\next_left_out_errors -->
 - `proc.def.5` A FUNCTION with several results names each, with its type, in parentheses after `RETURNS`. The FUNCTION's
   own name then has no suffix.
   <!-- src: language/procedures "A FUNCTION header with RETURNS" -->
@@ -131,7 +131,7 @@ Greet "Cy"          ' an error: the parentheses are missing
 - `proc.call.1` A SUB is called by its name and its arguments in parentheses, as a statement. With no arguments, the
   parentheses may be left out. `CALL` before the name changes nothing. Arguments without parentheses are an error.
   <!-- src: language/procedures "A SUB call with parentheses"; language/procedures "A call without parentheses where they are required" -->
-  <!-- test: verification\v86_b1_call_forms; tests\frontend\callparens_old_form_errors -->
+  <!-- test: verification\v86_b1_call_forms; tests\frontend\callparens_old_form_errors; crates\driver\tests\it\editions.rs -->
 - `proc.call.2` A built-in statement keeps the form of its page in the reference: `COLOR 4`, not `COLOR(4)`.
   <!-- src: language/procedures "Built-in statements keep their forms" -->
   <!-- test: tests\frontend\callparens_forms_check -->
@@ -175,12 +175,12 @@ END SUB
   arrays, lists and maps. What the procedure does to it changes nothing of the caller's. Of a shared record the
   parameter gets the reference, so what the procedure does to the record's members is done to the caller's record.
   <!-- src: language/procedures "Arguments are copies where PARAMS is on"; language/shared-records "Passing a shared record" -->
-  <!-- test: verification\v97_a1_copies; verification\v97_c1_collections; verification\v97_e1_arrays; verification\v98_a1_share -->
+  <!-- test: verification\v97_a1_copies; verification\v97_c1_collections; verification\v97_e1_arrays; verification\v98_a1_share; crates\driver\tests\it\numbers\features.bas -->
 - `proc.copy.2` A parameter with `BYREF` is the caller's variable under another name: a store into one shows in the other
   at once. `ERASE` of an array parameter with `BYREF` changes the caller's array. An item of a list or a
   map is the exception (`array.item.5`).
   <!-- src: language/procedures "BYREF parameters and arguments" -->
-  <!-- test: verification\v97_b1_byref; verification\v97_e1_arrays -->
+  <!-- test: verification\v97_b1_byref; verification\v97_e1_arrays; crates\driver\tests\it\numbers\features.bas -->
 - `proc.copy.3` The header and the call both say `BYREF`. One without the other is an error.
   <!-- src: language/procedures "The header and the call agree on BYREF" -->
   <!-- test: tests\frontend\params_errors -->
@@ -231,7 +231,7 @@ END FUNCTION
 - `proc.result.1` `RETURN value` in a FUNCTION converts the value to the result's type, makes it the result, and leaves the
   FUNCTION. A `RETURN` without a value is an error there.
   <!-- src: language/procedures "RETURN with a value in a FUNCTION" -->
-  <!-- test: verification\v96_a1_return_value; tests\frontend\returnvalue_errors -->
+  <!-- test: verification\v96_a1_return_value; tests\frontend\returnvalue_errors; crates\driver\tests\it\numbers\features.bas -->
 - `proc.result.2` An assignment to the FUNCTION's name sets the result and goes on. Elsewhere in an expression the name
   is a call of the FUNCTION.
   <!-- src: language/procedures "Calls" -->

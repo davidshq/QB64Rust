@@ -236,7 +236,7 @@ PRINT -7 \ 2        ' -3
 - `expr.val.10` `^` with a negative left operand and a right one that is not whole raises error 5. So does 0 to a
   negative power.
   <!-- src: language/numeric-semantics "Power" -->
-  <!-- test: none -->
+  <!-- test: crates\driver\tests\it\numbers\power.bas -->
 - `expr.val.3` `/` by 0 raises error 11. If the program goes on, the result is 0.
   <!-- src: crates\sema\src\check\numbers.rs -->
   <!-- test: crates\driver\tests\it\numbers\finite.bas -->

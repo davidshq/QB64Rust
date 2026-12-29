@@ -105,7 +105,7 @@ EraseStatement     = "ERASE" name [ Arguments ] Postfix { "," name [ Arguments ]
 - `array.make.10` A `DIM` or `REDIM` whose upper bound is below its lower bound raises error 5. The array then has no
   elements.
   <!-- src: language/arrays-and-types "Dynamic arrays" -->
-  <!-- test: tests\corpus\slice\s52_dynamic; tests\corpus\slice\s53_redim -->
+  <!-- test: tests\corpus\slice\s52_dynamic; tests\corpus\slice\s53_redim; crates\driver\tests\it\declarations\resizable.bas -->
 
 ### Not fixed
 
@@ -191,7 +191,7 @@ _ARRAYCOPY a(1 TO 2) TO b(3)    ' two elements
 - `array.whole.3` A whole array is also an argument, `name()`, of a parameter that is an array. It stands nowhere else:
   arrays are not compared, printed or given back by a FUNCTION.
   <!-- src: language/procedures "Array parameters"; language/arrays-and-types "A whole array as a value" -->
-  <!-- test: tests\frontend\whole_values_errors; tests\frontend\array_params_errors -->
+  <!-- test: tests\frontend\whole_values_errors; tests\frontend\array_params_errors; crates\driver\tests\it\editions.rs -->
 - `array.whole.4` A whole record is assigned to a place of its type, swapped with one, passed, given back by a FUNCTION,
   and added to a list or a map. Records are not compared or printed.
   <!-- src: language/arrays-and-types "Whole user-type values" -->
