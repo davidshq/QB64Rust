@@ -71,8 +71,9 @@ pub fn leave(p: &mut Proxy, thread: i64, frame: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// What `lldb` says to one of its own commands.
-fn lldb(p: &mut Proxy, command: &str) -> Result<String, String> {
+/// What `lldb` says to one of its own commands. It runs in the frame `lldb` has selected, the top one at a stop: a
+/// `frameId` in the request changes nothing (measured with a recursive SUB, 2026-12-28).
+pub(crate) fn lldb(p: &mut Proxy, command: &str) -> Result<String, String> {
     let body = p.call(
         "evaluate",
         json!({"expression": format!("`{command}"), "context": "repl"}),

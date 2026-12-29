@@ -9,7 +9,7 @@ use crate::vars::{self, Datum, Val};
 use crate::{Session, stack, step};
 use serde_json::{Value, json};
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A comparison of BASIC's.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -159,9 +159,16 @@ pub struct Conditions {
     watched: HashMap<String, Val>,
     /// A data breakpoint without a condition is set, whose stops are all reported.
     plain_data: bool,
+    /// The source files with a breakpoint that has a hit count alone, which `lldb` counts.
+    counted: HashSet<String>,
 }
 
 impl Conditions {
+    /// Whether `lldb` counts the hits of a line breakpoint.
+    pub fn lldb_counts(&self) -> bool {
+        !self.counted.is_empty()
+    }
+
     /// Whether the proxy judges any breakpoint.
     pub fn any(&self) -> bool {
         !self.kept.is_empty()
@@ -280,7 +287,14 @@ pub fn set(p: &mut Proxy, m: Value) -> Result<(), String> {
         }
         !replaced
     });
-    if source.is_none() {
+    if let Some(file) = &source {
+        let mut passed = list.iter().zip(&judged).filter(|(_, j)| matches!(j, Ok(None)));
+        if passed.any(|(b, _)| text_of(b, "hitCondition").is_some()) {
+            c.counted.insert(file.clone());
+        } else {
+            c.counted.remove(file);
+        }
+    } else {
         c.plain_data = judged.iter().any(|j| matches!(j, Ok(None)));
     }
     let mut answers = body["breakpoints"].as_array().cloned().unwrap_or_default().into_iter();

@@ -51,6 +51,43 @@ fn memory(fake: &mut Fake) {
     fake.put(0x5400, &10i32.to_le_bytes());
 }
 
+/// The main module's variables come in one command of `lldb`'s; one missing in its answer is read alone, and a
+/// procedure's own always are, since the command does not take the frame.
+#[test]
+fn the_main_modules_variables_are_read_in_one_command() {
+    let mut l = stopped_in_show();
+    let all = "target variable __LONG_TOTAL __STRING_S __ARRAY_SINGLE_A __UDT_P";
+    let said = "(int32_t *) __LONG_TOTAL = 0x1000\n(qbs *) __STRING_S = 0x2000\n\
+                error: can't find global variable '__ARRAY_SINGLE_A'\n";
+    l.fake.said = vec![(all, said.to_string())];
+    l.fake.seen.clear();
+    let scopes = request(&mut l, "scopes", json!({"frameId": 1}));
+    let mut asked = Vec::new();
+    for (scope, shown) in [(0, "10 1 10.5"), (1, "7 \"hi\" (1 TO 3) AS SINGLE PT")] {
+        let reference = &scopes["body"]["scopes"][scope]["variablesReference"];
+        let r = request(&mut l, "variables", json!({"variablesReference": reference}));
+        let rows = r["body"]["variables"].as_array().unwrap();
+        let values: Vec<&str> = rows.iter().map(|v| v["value"].as_str().unwrap()).collect();
+        assert_eq!(values.join(" "), shown);
+        let evaluated = l.fake.seen.drain(..).filter(|m| m["command"] == "evaluate");
+        asked.push(
+            evaluated
+                .map(|m| {
+                    m["arguments"]["expression"]
+                        .as_str()
+                        .unwrap()
+                        .replace("(unsigned long long)", "")
+                })
+                .collect::<Vec<_>>(),
+        );
+    }
+    assert_eq!(
+        asked[0],
+        ["_SUB_SHOW_LONG_N", "_SUB_SHOW_INTEGER_CALLS", "_SUB_SHOW_SINGLE_X"]
+    );
+    assert_eq!(asked[1], [&format!("`{all}"), "__ARRAY_SINGLE_A", "__UDT_P"]);
+}
+
 /// The session stopped at the breakpoint in `SUB show`, its stack listed once (so that the frames are known).
 fn stopped_in_show() -> Launched {
     stopped_in_show_with(support::Fake::default())

@@ -1962,11 +1962,11 @@ impl Server {
     /// not find (a name other than a procedure or a label) is taken from the index (design D4 of
     /// `m5b-language-features`).
     fn answer_parsed(&mut self, req: Request, key: &str, doc: &str) {
-        // Colors and selections of an older text are at the wrong places, and an editor asks for the colors only once
-        // after a change. So these two wait for the parse of the newest text, which starts at once.
+        // Colors, selections and folding of an older text are at the wrong places, and an editor asks for the colors
+        // and the folding only once after a change. So these wait for the parse of the newest text, which starts at once.
         if matches!(
             req.method.as_str(),
-            SemanticTokensFullRequest::METHOD | SelectionRangeRequest::METHOD
+            SemanticTokensFullRequest::METHOD | SelectionRangeRequest::METHOD | FoldingRangeRequest::METHOD
         ) && self.docs.contains_key(doc)
         {
             let under_way = self.latest_job.contains_key(key) || self.checks.contains_key(key);

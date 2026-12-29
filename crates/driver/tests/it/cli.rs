@@ -6523,6 +6523,90 @@ fn dap_stop_on_entry() {
     assert_eq!(dap.finish().code(), Some(0));
 }
 
+/// "Stop on entry with many variables": more setup than the adapter steps through.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_stop_on_entry_with_many_variables() {
+    use serde_json::json;
+    let d = scratch("dap-entry-many");
+    let arrays: String = (0..150).map(|i| format!("DIM SHARED a{i}(10) AS LONG\n")).collect();
+    let exe = debug_build(&d, "many", &format!("$CONSOLE:ONLY\n{arrays}x = 1\nPRINT x\nSYSTEM\n"));
+    let mut dap = dap_launch(&exe, &[], &[], json!({"stopOnEntry": true}));
+    let (s, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("entry", "Main module", 152));
+    dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+    dap.event("exited");
+    dap.ok("disconnect", json!({}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
+/// "Stop on entry at a breakpoint": with a breakpoint of each kind on the first statement, in straight code and in a
+/// loop, the program stops there once at its start, and later where the breakpoint says.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_stop_on_entry_at_a_breakpoint() {
+    use serde_json::json;
+    let d = scratch("dap-entry-breakpoint");
+    let straight = debug_build(&d, "straight", "$CONSOLE:ONLY\nx = x + 1\nPRINT x\nSYSTEM\n");
+    // Four passes, `x` from 0 to 3 at line 3.
+    let around = debug_build(&d, "loop", "$CONSOLE:ONLY\nDO\nx = x + 1\nLOOP UNTIL x > 3\nSYSTEM\n");
+    let (plain, never) = (json!({}), json!({"condition": "x = 99"}));
+    let (log, second) = (json!({"logMessage": "x is {x}"}), json!({"hitCondition": "2"}));
+    let cases = [
+        (&straight, 2, &plain, vec!["breakpoint"], 0),
+        (&straight, 2, &never, vec!["entry"], 0),
+        (&straight, 2, &log, vec!["entry"], 1),
+        (&straight, 2, &second, vec!["entry"], 0),
+        (&around, 3, &plain, vec!["breakpoint"; 4], 0),
+        (&around, 3, &never, vec!["entry"], 0),
+        (
+            &around,
+            3,
+            &json!({"condition": "x = 2"}),
+            vec!["entry", "breakpoint"],
+            0,
+        ),
+        (&around, 3, &log, vec!["entry"], 4),
+        (
+            &around,
+            3,
+            &second,
+            vec!["entry", "breakpoint", "breakpoint", "breakpoint"],
+            0,
+        ),
+    ];
+    for (exe, line, kind, stops, messages) in cases {
+        let mut breakpoint = kind.clone();
+        breakpoint["line"] = json!(line);
+        let mut cmd = compiler();
+        cmd.current_dir(exe.parent().unwrap()).arg("dap");
+        let mut dap = support::dap::Dap::start(cmd);
+        dap.ok("initialize", json!({"adapterID": "qb64rust"}));
+        let launch = dap.send("launch", json!({"program": exe, "noPrompt": true, "stopOnEntry": true}));
+        dap.event("initialized");
+        dap.ok(
+            "setBreakpoints",
+            json!({"source": {"path": exe.with_extension("bas")}, "breakpoints": [breakpoint]}),
+        );
+        dap.ok("configurationDone", json!({}));
+        assert_eq!(dap.response(launch)["success"], true);
+        for stop in stops {
+            let (s, reason, _, at) = dap_stop(&mut dap);
+            assert_eq!((reason.as_str(), at), (stop, line), "{breakpoint}");
+            dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+        }
+        dap.event("exited");
+        assert!(dap.drain_events("stopped").is_empty(), "one more stop: {breakpoint}");
+        let said = dap.drain_events("output");
+        let logged = said
+            .iter()
+            .filter(|o| o["body"]["output"].as_str().is_some_and(|t| t.starts_with("x is ")));
+        assert_eq!(logged.count(), messages, "{breakpoint}");
+        dap.ok("disconnect", json!({}));
+        assert_eq!(dap.finish().code(), Some(0));
+    }
+}
+
 /// Spec `editor/debug-adapter`, "A debug build can be debugged after its objects are gone" (task 5.2 of `m8-macos`):
 /// on macOS a debug build writes `<exe>.dSYM`, and with the build folder removed a breakpoint by line still stops
 /// there; a plain build removes the `.dSYM` and writes none.

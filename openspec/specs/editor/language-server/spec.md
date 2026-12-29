@@ -123,11 +123,15 @@ name.
 ### Requirement: Folding ranges
 The server SHALL answer `textDocument/foldingRange` with a range for every multi-line block (`SUB`, `FUNCTION`,
 `TYPE`, multi-line `IF`, `FOR`, `DO`, `WHILE`, `SELECT` and each `CASE`), for every `$IF` region, and for every
-run of three or more comment lines.
+run of three or more comment lines. The ranges SHALL be of the newest text.
 
 #### Scenario: DO loop folds
 - **WHEN** a document has `DO` on line 2 and `LOOP` on line 5
 - **THEN** a folding range from line 2 to line 4 is offered
+
+#### Scenario: Folding right after an edit
+- **WHEN** a line is added above that `DO`, and the client asks for the folding ranges at once
+- **THEN** a folding range from line 3 to line 5 is offered
 
 ### Requirement: Selection ranges
 The server SHALL answer `textDocument/selectionRange` with one list of ranges for each position, each range inside the

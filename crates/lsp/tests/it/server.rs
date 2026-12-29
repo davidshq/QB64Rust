@@ -1139,10 +1139,10 @@ fn workspace_symbols() {
     c.shutdown().unwrap();
 }
 
-/// "Colors of a program" and "Growing a selection": asked at once after an edit, before the parse that follows it, both
-/// are of the text as it is now.
+/// "Colors of a program", "Growing a selection" and "Folding right after an edit": asked at once after an edit, before
+/// the parse that follows it, all are of the text as it is now.
 #[test]
-fn colors_and_selections_are_of_the_newest_text() {
+fn colors_selections_and_folding_are_of_the_newest_text() {
     let dir = temp();
     let (mut c, _) = Client::start(dir.path(), Value::Null);
     let u = uri(dir.path(), "p.bas");
@@ -1163,6 +1163,14 @@ fn colors_and_selections_are_of_the_newest_text() {
     let at = json!({ "textDocument": { "uri": u }, "positions": [{ "line": 2, "character": 7 }] });
     let found = c.request("textDocument/selectionRange", at).response_result.unwrap();
     assert_eq!(found[0]["range"]["start"], json!({ "line": 2, "character": 6 }));
+    c.change(&u, 4, "\nDO\n  CLS\nLOOP\n");
+    let whole = json!({ "textDocument": { "uri": u } });
+    let found = c.request("textDocument/foldingRange", whole).response_result.unwrap();
+    assert_eq!(
+        (&found[0]["startLine"], &found[0]["endLine"]),
+        (&json!(1), &json!(2)),
+        "{found}"
+    );
     c.shutdown().unwrap();
 }
 

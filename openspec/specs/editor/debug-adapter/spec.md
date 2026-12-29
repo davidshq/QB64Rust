@@ -59,7 +59,8 @@ another build, which left the symbol file of an earlier one), or one with a symb
 read, with an error message that says to build with `--debug`. It SHALL pass `args`, `cwd` (by default the
 executable's folder), `stopOnEntry` and `console` to `lldb-dap`, and set `QB64PE_NOPROMPT` in the program's
 environment when `noPrompt` is true. With `stopOnEntry` the program SHALL stop at its first BASIC line, not inside
-libqb's start.
+libqb's start, however many variables it sets up before it. With a line breakpoint that has a hit count and neither a
+condition nor a log message, it MAY stop in that setup when it is long.
 
 #### Scenario: Not a debug build
 - **WHEN** `launch` names an executable built without `--debug`
@@ -75,6 +76,20 @@ libqb's start.
 #### Scenario: Stop on entry
 - **WHEN** `launch` has `stopOnEntry: true` for a program whose first statement is on line 3
 - **THEN** the first `stopped` event is on line 3 of the main file, in the main module's frame
+
+#### Scenario: Stop on entry with many variables
+- **WHEN** `launch` has `stopOnEntry: true` for a program with 150 `DIM SHARED` arrays above its first statement
+- **THEN** the first `stopped` event is on that statement
+
+#### Scenario: Stop on entry at a breakpoint
+- **WHEN** `launch` has `stopOnEntry: true`, the first statement has a breakpoint, and the client sends `continue` at the
+  first stop
+- **THEN** the program does not stop on that statement again
+
+#### Scenario: Stop on entry in a loop with a breakpoint that does not hold yet
+- **WHEN** `launch` has `stopOnEntry: true`, and the first statement is in a loop and has a breakpoint with the
+  condition `x = 2`, or with the hit count 2
+- **THEN** the first `stopped` event is in the loop's first pass, with the reason `entry`
 
 ### Requirement: One thread, the program's
 `threads` SHALL list one thread, the one that runs the BASIC program (the main module's C function and the

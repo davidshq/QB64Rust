@@ -9,6 +9,11 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
   and the formatter's layout.
 - **Pause shows the line and the variables while the program waits** in `_LIMIT`, `_DELAY`, `SLEEP` or `INPUT`, on Windows.
   It stopped the program and showed nothing. A step from there goes on to the next line when the wait ends.
+- **"Stop on entry" works in programs with many variables.** It gave up with "the step was cut short after 200 steps" and
+  stopped inside the program's setup, where there is no line to show.
+- **The debugger shows the main module's variables faster**: 337 of them in about 0.1 s, where it took 0.8 s or more at
+  each stop.
+- **Folding is right straight after an edit.** The ranges could be those of the text before it, a line too high or low.
 
 ## 0.11.0
 

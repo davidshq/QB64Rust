@@ -177,6 +177,68 @@ fn stop_on_entry_steps_to_the_first_statement() {
     assert_eq!(s["body"]["threadId"], THREAD);
 }
 
+/// `lldb`'s line entries of `QBMAIN`: the setup's, then those of line 1 (a metacommand), 10 (two), 11, and one past
+/// the file's end.
+fn entries(l: &Launched) -> String {
+    let b = bas(l);
+    [
+        "Lines found in module `kinds.exe".to_string(),
+        "[0x0a00-0x0a10): build\\qbx.cpp:1545".to_string(),
+        format!("[0x0a10-0x0a20): {b}:1:1"),
+        format!("[0x0a20-0x0a30): {b}:999:1"),
+        format!("[0x0a30-0x0a40): {b}:10:1"),
+        format!("[0x0a40-0x0a50): {b}:10:9"),
+        format!("[0x0a50-0x0a60): {b}:11"),
+    ]
+    .join("\n")
+}
+
+#[test]
+fn stop_on_entry_runs_past_the_setup_at_once() {
+    let mut l = launched(true);
+    l.fake.said = vec![("source info -n QBMAIN", entries(&l))];
+    for said in [
+        "`source info -n QBMAIN",
+        "`thread select -t 7",
+        "`thread until -a 0xa30 -a 0xa50",
+    ] {
+        let m = l.fake.through(&mut l.backend, "evaluate");
+        assert_eq!(m["arguments"]["expression"], said);
+    }
+    l.fake.frames = vec![frame(1, "QBMAIN(void*)", &bas(&l), 10, 1)];
+    l.backend.send(stopped("step", &[]));
+    assert_eq!(client_stop(&mut l)["body"]["reason"], "entry");
+    assert!(l.backend.try_recv().is_none(), "no step after it");
+}
+
+#[test]
+fn a_breakpoint_before_the_first_line_is_reached_ends_the_run_to_it() {
+    let mut l = launched(true);
+    l.fake.said = vec![("source info -n QBMAIN", entries(&l))];
+    for _ in 0..3 {
+        l.fake.through(&mut l.backend, "evaluate");
+    }
+    l.backend.send(stopped("breakpoint", &[99]));
+    for said in ["`thread select -t 7", "`thread plan discard 1"] {
+        let m = l.fake.through(&mut l.backend, "evaluate");
+        assert_eq!(m["arguments"]["expression"], said);
+    }
+    assert_eq!(client_stop(&mut l)["body"]["reason"], "breakpoint");
+}
+
+#[test]
+fn stop_on_entry_steps_when_lldb_cannot_run_to_the_line() {
+    let mut l = launched(true);
+    l.fake.said = vec![
+        ("source info", entries(&l)),
+        ("thread until", "error: no such address".into()),
+    ];
+    l.fake.through(&mut l.backend, "next");
+    l.fake.frames = vec![frame(1, "QBMAIN(void*)", &bas(&l), 10, 1)];
+    l.backend.send(stopped("step", &[]));
+    assert_eq!(client_stop(&mut l)["body"]["reason"], "entry");
+}
+
 #[test]
 fn the_stack_of_a_sub_under_a_sub_under_the_main_module() {
     let mut l = launched(false);
