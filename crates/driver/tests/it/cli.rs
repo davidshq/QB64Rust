@@ -1701,6 +1701,20 @@ fn generate_cpp_only() {
     assert!(!d.join(default_exe("p")).exists());
 }
 
+/// `-z` builds no program, so an earlier one stays when the source has an error; a build removes it.
+#[test]
+fn generate_cpp_only_keeps_an_earlier_program() {
+    let d = scratch("z-stale");
+    std::fs::write(d.join("p.bas"), "PRINT 1 +\n").unwrap();
+    let exe = write_stale(&d, "p");
+    for args in [&["-z", "p.bas"][..], &["-z", "-f:NoSuch=1", "p.bas"]] {
+        assert_eq!(qb64rust(&d, args).status.code(), Some(1), "{args:?}");
+        assert!(exe.is_file(), "{args:?}");
+    }
+    assert_eq!(qb64rust(&d, &["p.bas"]).status.code(), Some(1));
+    assert!(!exe.exists());
+}
+
 /// The names in a folder, in order.
 fn names_in(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(folder)

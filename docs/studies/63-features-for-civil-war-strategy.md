@@ -51,7 +51,7 @@ so row 6 of §3 is the better answer.
 | 4 | **Default and `BYVAL` parameters, with a marker for a result parameter** | 80 SUBs give results through parameters, 30 of them two or more: `battle_fight` gives `winner`, `loser` and `rounds`. A call does not show which arguments change (friction record, section 5) | Several results built: `RETURNS (winner AS …, loser AS …)` and `w, l = f(…)`, with `RETURNVALUE` (OpenSpec change `return-value`, 2026-12-14). Copied arguments and `BYREF` are built with `PARAMS` (OpenSpec change `parameter-passing`, 2026-12-15), so a call shows which arguments change: `Bump BYREF total&`. Defaults are not decided (`studies\64` §6) |
 | 5 | **String interpolation** | 276 lines join text with `+` or `;`. 18 write `LTRIM$(STR$(…))` | Built: the language extension `INTERPOLATION`, in the edition `next`; a number in braces stands as `_TOSTR$` gives it (OpenSpec change `string-interpolation`, 2026-12-14) |
 | 6 | **Fields by name, and defaults on `TYPE` fields** | 1,469 generated lines, the generators `tools\tuning\make_knobs.py` and `tools\theme\make_theme.py` (443 lines) and their tests (88 lines) | A `SOMEDAY.md` row ("A record's fields by name"), not designed; `studies\48` §7 |
-| 7 | **Modules that fit a program made of included files** | About 50 `$INCLUDE` lines, listed in `cws.bas` and again in `tests\rules_test.bas`. `tests\test_layers.py` (171 lines) checks by reading text what imports would check. 2 of the game's files are modules | Needs a design |
+| 7 | **Modules that fit a program made of included files** | About 50 `$INCLUDE` lines, listed in `cws.bas` and again in `tests\rules_test.bas`. `tests\test_layers.py` (171 lines) checks by reading text what imports would check. 2 of the game's files are modules | Left for later (`docs\todo\someday\language.md`) |
 
 Notes on the rows:
 
@@ -139,9 +139,9 @@ IF a.order.owner = side THEN …
 ## 6. Questions for the user
 
 1. Answered (user, 2026-12-27): default parameters (row 4) and row 6 are to be built, in the order of `studies\48` §5.
-   Row 7 is still open.
+   Row 7 waits in `docs\todo\someday\language.md`, group `modules` (user, 2026-12-29).
 2. Answered (user, 2026-12-16): not the typed index but references between records, `REF TYPE`
-   (`studies\65` §8), which is built. Rows 6 and 7 of §3 can now be decided: a knobs' record can be one `REF TYPE`
+   (`studies\65` §8), which is built. For row 6 of §3, a knobs' record can be one `REF TYPE`
    that modules share. Whether the game moves to `REF TYPE` is the game's decision.
 3. Does the game turn on `CALLPARENS`, and make a side an enum? Both are the game's decisions, recorded in
    its repo.

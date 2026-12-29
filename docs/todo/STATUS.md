@@ -16,28 +16,27 @@ The branch in progress is `fix-more-things`.
 
 ## Waiting on the user
 
-A question left open is put again at the next merge into `main`.
-
-- `studies\63` §3 row 7: whether to design modules that fit a program made of included files (2026-12-12).
-- `studies\71` §9: four questions on databases (2026-12-20): the order (SQLite first, the others on request),
-  PDS's ISAM left out, SQLite's own module before a shared interface, and C code in `[dependencies]`.
-- `studies\74` §9: questions 2 to 4 on an MCP server, `qb64rust mcp` (2026-12-21), which comes after the skill:
-  whether it may send the reference's pages from inside the binary (the ruling of 2026-12-01 says "there is no
-  offline help"), `run` in the first step and `screen` in the second, and whether to tell grymmjack.
+A question left open is put again at the next merge into `main`. None is open.
 
 The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
 ## Next
 
 - **Smaller programs: C++ streams and the name demangler are out of libqb** (OpenSpec change
-  `libqb-without-streams`, released in 0.11.0). `studies\78` §9 has three open questions.
-- **Conformance programs for the specification of `next`** (`studies\67` §8 step 5) wait for the user's word. No rule of
-  `docs\specification\` is open. The OpenSpec change `next-numbers` is to be archived after its commit.
+  `libqb-without-streams`, released in 0.11.0). A small web build for publishing is in
+  `someday\runtime-and-platforms.md`.
+- **Programs for the gaps in the tests of the specification of `next`** (user, 2026-12-29; `studies\67` §8 step 5).
+  First list the rules where `next` differs from the edition `qb64pe` and no named test runs in `next`. Then write
+  programs for those, and for `expr.val.10` and `error.trap.6`, which name no test. This comes before the language
+  features below. No rule of `docs\specification\` is open.
+- The OpenSpec change `next-numbers` is to be archived after its commit.
 - **No merge has used the pass cache yet** (archived OpenSpec change `merge-pass-cache`, task 5.2). The runs of
   2026-12-23 and 2026-12-26 saved their caches on GitHub under their own branches. GitHub lets a run read only the
   caches of its own branch and of `main`, so the first merge run of a new branch finds none and runs every program.
-  Whether the cache should be saved for `main` is open. At the first merge that uses it, record the times of
-  `verification-whole` and `linux-verification`, and how many programs were not run.
+  **After the next release, make the uncached run on GitHub, on `main`** (user, 2026-12-29): about an hour and a half
+  (`gh workflow run merge.yml --ref main -f force=true`). It saves the cache where every new branch can read it. At the
+  first merge that uses it, record the times of `verification-whole` and `linux-verification`, and how many programs
+  were not run. If it saves little, do not repeat it for the cache.
 - **No merge run on GitHub's runners has passed yet** (OpenSpec change `merge-on-github`, task 6.1). The run for
   0.11.0 failed 4 steps on 9 programs whose recorded output was older than a change made on purpose. The recordings
   are corrected, and the 9 programs pass by them alone; the next merge run tries them all.
@@ -59,9 +58,11 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 - **Dependencies per project are built** (`studies\50` §6.4 step 1): the `[dependencies]` table, `qb64rust.lock`
   and `qb64rust fetch`, OpenSpec change `project-dependencies` (archived 2026-12-21). The steps after it:
   the editor's part (`studies\50` §6.4 step 2: completion, hover
-  and an "add library" command), and a dependency's C or C++ part (the change's design, "Non-Goals").
+  and an "add library" command). A dependency's C or C++ part comes after the language features below.
 - **Then the language features, in the order of `studies\48` §5** (user, 2026-12-27): default parameters,
   procedure references, defaults on `TYPE` fields, fields by name, sets, methods. One OpenSpec change each.
+- **Then a dependency that brings C code**, an OpenSpec change of its own with SQLite as its test case (user,
+  2026-12-29; `studies\50` §6.3, `studies\71` §7). The SQLite package follows it.
 - Candidates for later are in `SOMEDAY.md`.
 
 ## Numbers at the last full runs

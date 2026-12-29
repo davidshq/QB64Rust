@@ -163,8 +163,9 @@ pub fn compile_exe(
     let exe = &o.exe;
     let include_root = &o.include_root;
     let platform = o.platform();
+    // Only a build removes an earlier program: `-z`, `--check` and the dumps make none in its place.
     let remove_old = || {
-        if !o.check {
+        if o.dump.is_none() && !o.cpp_only {
             remove_old(exe, platform);
         }
     };
@@ -198,11 +199,7 @@ pub fn compile_exe(
                 })
                 .map_err(|e| e.to_string())
         });
-        let places = places.inspect_err(|_| {
-            if o.dump.is_none() && !o.cpp_only {
-                remove_old();
-            }
-        })?;
+        let places = places.inspect_err(|_| remove_old())?;
         library::resolve(&mut fe, &places)
     } else {
         // No library to look for; the platform still shapes the C++ (a debug build's end of a procedure, `procs.rs`).

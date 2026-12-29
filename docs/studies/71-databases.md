@@ -1,6 +1,6 @@
 # 71. Databases: their history in BASIC, what others ship, and what QB64Rust should support
 
-**Status:** open until the user answers §9. Written by Claude on 2026-12-20, at the user's request: "we need a
+**Status:** the questions of §9 are answered, and nothing is built. Written by Claude on 2026-12-20, at the user's request: "we need a
 study on databases … which ones do we need to support? what do we currently have for db support? what do other
 major languages do? should these be dependencies?"
 
@@ -262,16 +262,14 @@ Three more points are settled by what exists:
 
 ## 9. Questions for the user
 
-1. **The order of §6**: SQLite now; PostgreSQL, MySQL and MariaDB, ODBC and `.dbf` files only when a program
-   asks; the rest not built. Accept it? *Recommended: yes.*
-2. **PDS's ISAM stays left out?** *Recommended: yes.* It then moves from "left off on purpose" to a row of
-   `NOT-DOING.md`.
-3. **One interface for all databases from the start, or SQLite's own module first?** PureBasic, Xojo and Go
-   have the one interface. *Recommended: SQLite's own module first, with function names that would fit a second
-   database (`Open`, `Prepare`, `NextRow`, `Close`). The shared interface is designed when the second driver is
-   asked for, from two real cases, not one.*
-4. **Should "a dependency can bring C code" be planned as a change of its own**, with SQLite as its test case?
-   `[dependencies]` was built without it. *Recommended: yes.* SQLite waits for it, and so do QB64_GJ_LIB's UX
+1. Answered (user, 2026-12-29): the order of §6 holds. SQLite comes first; PostgreSQL, MySQL and MariaDB, ODBC and
+   `.dbf` files only when a program asks; the rest is not built.
+2. Answered (user, 2026-12-29): PDS's ISAM stays out, a row of `NOT-DOING.md`.
+3. Answered (user, 2026-12-29): SQLite's own module first, with function names that would fit a second database
+   (`Open`, `Prepare`, `NextRow`, `Close`). The shared interface is designed when the second driver is asked for,
+   from two real cases, not one.
+4. Answered (user, 2026-12-29): "a dependency can bring C code" is a change of its own, with SQLite as its test
+   case, after the language features of `studies\48` §5. SQLite waits for it, and so do QB64_GJ_LIB's UX
    (`studies\50` §6.3) and raylib.
 
 ## 10. The panel's view
@@ -296,7 +294,7 @@ Three more points are settled by what exists:
 - **A newcomer from Python**, added because they are who expects a database: `import sqlite3` works with
   nothing installed. That is the bar. A server driver I would expect to install.
 
-**Recommendation:** answer yes to the four questions of §9. Then the next step is not database work: it is the
+**Recommendation**, which the user took: the next step is not database work. It is the
 design of a dependency's C part, with SQLite as the package that proves it.
 
 ## 11. Not checked

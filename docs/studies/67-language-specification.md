@@ -2,7 +2,7 @@
 
 **Status:** open (user, 2026-12-17: "yes, write it up as a study with the sample chapter"). Written by Claude. The
 specification itself is written, all 14 chapters (user, 2026-12-18: "finish the language specification"). The
-questions of §7 are all ruled, those on numbers in `studies\69`, and built. Step 5 of §8 waits for the user.
+questions of §7 are all ruled, those on numbers in `studies\69`, and built. Of step 5 of §8, only the gaps are to be filled.
 
 **Question:** what would it take to build a language specification for QB64Rust?
 
@@ -287,12 +287,15 @@ The others are small changes in `crates\sema` and the code generator.
 | 2 | The frame: `docs\specification\`, chapters 1, 2 and 7, the rule numbers, the check | The form is settled on three chapters |
 | 3 | The grammar of the whole core, and its test | The first full syntax of the language |
 | 4 | The other core chapters, each with its list of questions | Rulings a chapter at a time |
-| 5 | Conformance programs in the edition `next`, at least one per rule, expected output reviewed by hand | The judge that `next` lacks |
+| 5 | Conformance programs in the edition `next` for the gaps in the rules' tests, expected output reviewed by hand | The judge that `next` lacks |
 | 6 | The appendixes, and publishing on the website | |
 
 Steps 2 and 3 are an OpenSpec change (`AGENTS.md` working rule 11): they add a tool and a kind of test.
 
-Steps 2, 3, 4 and 6 are done, but for publishing on the website. Step 5 and the rulings of step 1 are not.
+All steps but step 5 are done, but for publishing on the website. **Step 5 fills only the gaps** (user, 2026-12-29),
+not one program per rule: on that day 392 of the 403 rules named a test, and 9 of the other 11 leave the behavior
+open on purpose. The gaps are `expr.val.10`, `error.trap.6`, and the rules where `next` differs and no test runs in
+`next`, which are still to be counted.
 
 **Claude's time:** a rough guess is a few hours for all six steps. Writing is the small part. Most of it is reading the
 sources, about 80,000 words for the core, and running programs to check rules.

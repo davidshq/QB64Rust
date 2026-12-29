@@ -44,6 +44,6 @@ Before one is built, measure what QB64pe does with the form, and measure what PD
 | P3 | pds-switch | `BYVAL` parameters of a BASIC SUB or FUNCTION | Removes `BYVAL` and copies the parameter by hand | QB64pe allows `BYVAL` only in `DECLARE LIBRARY`. The edition `next` copies every argument (`PARAMS`), so this row is about porting PDS programs only |
 | P4 |  | The add-on libraries: `FORMAT$`, the date serial functions (`DateSerial`, `Now` and the others), the financial functions | Writes its own | These are libraries, not statements; they could ship as `.bi`/`.bm` files instead of built-ins. Written in plain BASIC, they would build with QB64pe too, so they need no PDS switch. `FORMAT$` first: it is the one a game is likely to use. Each function's results to be measured with `qb45.py --compiler pds71` |
 
-Left off on purpose: ISAM (large and rare), far strings (`SSEG`, `SSEGADD`, `StringAddress`; they only mean
+Left off on purpose: ISAM (`NOT-DOING.md`), far strings (`SSEG`, `SSEGADD`, `StringAddress`; they only mean
 something in DOS memory) and the toolbox sources (`MOUSE.BAS`, `MENU.BAS`, `WINDOW.BAS`), which are BASIC code
 that compiles once `CALL INTERRUPT` does ("Deferred QB64pe features").

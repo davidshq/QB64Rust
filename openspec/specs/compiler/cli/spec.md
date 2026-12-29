@@ -27,7 +27,7 @@ does (true, the default, strips; any other value is an error as for the other bo
 executable as `qb64pe` does, naming the licences of the parts of libqb the program links; the layout settings of
 spec `compiler/format` SHALL be checked as `-y` checks them and SHALL NOT change the build, as with `qb64pe`; any
 other setting SHALL be an error "setting not supported yet". Exit status SHALL be 0 when the executable was built
-and 1 otherwise; on failure no executable SHALL be left at the output path.
+and 1 otherwise; on failure of a build no executable SHALL be left at the output path.
 
 #### Scenario: Runner's compile line
 - **WHEN** the corpus runner runs `qb64rust -q -m -x <prog>.bas -o <prog>.exe` on a slice program
@@ -140,11 +140,16 @@ and SHALL NOT change the exit status or stop the executable from being built.
 - **THEN** no warning is printed and the executable exists
 
 ### Requirement: Generate C++ only
-`-z` SHALL stop after writing the C++ fragments to the build folder and print the folder's path.
+`-z` SHALL stop after writing the C++ fragments to the build folder and print the folder's path. An executable that
+is there already SHALL stay as it is, also when the program has errors.
 
 #### Scenario: -z on a slice program
 - **WHEN** `qb64rust -z p.bas` is run
 - **THEN** the build folder holds `main0.txt` and the other fragments, and no executable is produced
+
+#### Scenario: -z on a program with an error, beside an earlier build
+- **WHEN** `p.exe` is beside `p.bas`, line 1 of `p.bas` is `PRINT 1 +`, and `qb64rust -z p.bas` is run
+- **THEN** the exit status is 1, and `p.exe` is still there
 
 ### Requirement: Check only
 `--check` SHALL report every error `-z` reports, and with `-w` every warning, and SHALL write no file: no executable,

@@ -65,6 +65,7 @@ are released together under one version number.
   `=` and `<>` on a computed fraction, such as `x + y = .3`.
 - **`qb64rust --check game.bas` checks a program and writes no file.** `-z` still writes the program's C++, in a folder
   `game.exe.qb64rust` beside it.
+- **`-z` no longer deletes the built program when the source has an error.** Only a build removes an earlier one.
 - **An `IF` without its `THEN` says so.** `IF x PRINT 3` was reported as "not supported yet: word `PRINT`".
 - **A skill for AI coding agents**, `skills/qb64rust`, teaches them this compiler's language. The manual's "Using an AI
   assistant" says where to put it.
