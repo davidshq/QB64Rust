@@ -2059,10 +2059,15 @@ pub const LIBQB_COVERAGE_FLAGS: &str = "-fprofile-instr-generate -fcoverage-mapp
 /// same bytes, and a test's cache of passes, which keys on them, holds across a rebuild. On Linux neither flag
 /// exists (they are PE's), and `g++` writes no time into an ELF object or executable.
 ///
+/// A debug build for macOS also takes `-fno-global-isel`: the instruction selector `clang` uses there without
+/// optimization gives some instructions line 0, and a pause at one showed no BASIC line (measured, 2026-12-29).
+///
 /// `host` is where `make` runs: on macOS it is Apple's GNU make 3.81, which has no `private` and reads it as a
 /// prerequisite, for a native build and for the wasm target alike ([`private_word`]).
 fn program_makefile(platform: Platform, host: Platform, libqb: &Path, optimize: bool, debug: bool) -> String {
-    let level = if debug {
+    let level = if debug && platform == Platform::MacOs {
+        "-g -fno-global-isel "
+    } else if debug {
         "-g "
     } else if optimize {
         "-O2 "
@@ -3568,6 +3573,10 @@ mod tests {
             assert!(mk.contains("private CXXFLAGS += -g -fwrapv "), "{mk}");
             assert!(!mk.contains("-O2"), "{mk}");
         }
+        let mk = |platform, debug| program_makefile(platform, platform, Path::new("x/libqb"), false, debug);
+        assert!(mk(Platform::MacOs, true).contains("CXXFLAGS += -g -fno-global-isel -fwrapv "));
+        assert!(!mk(Platform::MacOs, false).contains("isel"));
+        assert!(!mk(Platform::Linux, true).contains("isel"));
     }
 
     /// A cache entry that is used again gets a new modification time, so the runner's limit keeps it.

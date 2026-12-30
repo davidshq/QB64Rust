@@ -316,9 +316,11 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
     }
     // `lldb-dap` sends an event for each thread with a reason to stop. On Linux a pause is a signal to one thread,
     // and the program's thread may be at a breakpoint in the same halt (measured, 2026-12-29). When the client has
-    // been told of the halt, another event of it neither resumes the program nor takes the pause back.
+    // been told of the halt, another event of it neither resumes the program nor takes the pause back. On macOS the
+    // other event is a `step` when `lldb` was taking the program past a breakpoint (measured, 2026-12-29).
     let told = s.told;
-    if told && was_paused && reason == "exception" && s.program_thread.is_some_and(|t| t != thread) {
+    let other_thread = s.program_thread.is_some_and(|t| t != thread);
+    if told && was_paused && (reason == "step" || reason == "exception" && other_thread) {
         s.paused = true;
         return Ok(());
     }

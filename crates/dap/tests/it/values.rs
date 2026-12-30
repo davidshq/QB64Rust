@@ -712,6 +712,31 @@ fn a_pause_and_a_breakpoint_in_one_halt() {
     }
 }
 
+/// A pause while `lldb` takes the program past a breakpoint: the halt has an event for the pause and a `step` of the
+/// program's thread (`lldb-dap` on macOS), in either order. The client is told once, of a pause.
+#[test]
+fn a_pause_and_a_step_past_a_breakpoint_in_one_halt() {
+    for pause_first in [true, false] {
+        let mut l = stopped_in_show();
+        request(&mut l, "continue", json!({"threadId": THREAD}));
+        request(&mut l, "pause", json!({"threadId": THREAD}));
+        let signal = json!({"seq": 52, "type": "event", "event": "stopped",
+                            "body": {"reason": "exception", "description": "signal SIGSTOP", "threadId": 3}});
+        let step = json!({"seq": 53, "type": "event", "event": "stopped",
+                          "body": {"reason": "step", "description": "trace", "threadId": THREAD}});
+        let events = if pause_first { [signal, step] } else { [step, signal] };
+        for event in events {
+            l.backend.send(event);
+        }
+        assert_eq!(l.stop()["body"]["reason"], "pause", "pause first: {pause_first}");
+        // An answer that comes after both events, with no other stop before it.
+        l.client
+            .send(json!({"seq": 91, "type": "request", "command": "threads", "arguments": {}}));
+        let next = l.wait(|m| m["event"] == "stopped" || m["request_seq"] == 91);
+        assert_eq!(next["type"], "response", "pause first: {pause_first}: {next}");
+    }
+}
+
 /// A watched value that libqb changes, compared with a parameter: that of the nearest BASIC frame.
 #[test]
 fn a_watch_compared_with_a_parameter_inside_libqb() {

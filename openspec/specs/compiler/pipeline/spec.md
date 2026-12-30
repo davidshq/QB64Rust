@@ -202,7 +202,8 @@ The C++ emitter SHALL write every fragment that `qbx.cpp` includes into a build 
 the executable, or in the git-ignored `build` folder of this repo's copy of libqb (requirement "Where the
 build folder is"), and never in the QB64pe reference clone. The driver SHALL build the executable with the copy's
 `Makefile`, `qbx.cpp` and libqb sources and the clone's toolchain, compiling generated code with `-fwrapv`. The
-driver's flags (`-fwrapv`, `-O2` for `OptimizeCppProgram`, `-g` for a debug build) SHALL reach the program's own
+driver's flags (`-fwrapv`, `-O2` for `OptimizeCppProgram`, `-g` for a debug build, and with it
+`-fno-global-isel` on macOS, so that each instruction has its line) SHALL reach the program's own
 objects only; libqb's objects SHALL be built with none of them, whatever build makes them. The executable SHALL be
 stripped of its symbols unless the build is a debug build or `StripDebugSymbols=false` was given, as `qb64pe`
 strips. The libqb objects and archives a build needs SHALL be written into a folder of the copy's git-ignored
@@ -236,7 +237,8 @@ of the reference clone or of the copy.
 
 #### Scenario: A debug build first
 - **WHEN** the copy has no libqb objects and a program is built with `--debug` first
-- **THEN** `qbx.cpp` is compiled with `-g -fwrapv` and libqb's sources without either, and a later plain build
+- **THEN** `qbx.cpp` is compiled with `-g -fwrapv` (on macOS `-g -fno-global-isel -fwrapv`) and libqb's sources
+  with none of these flags, and a later plain build
   reuses those objects
 
 #### Scenario: Other flags and back

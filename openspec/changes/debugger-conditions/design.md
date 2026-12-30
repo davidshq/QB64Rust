@@ -62,6 +62,11 @@ On Linux a pause is a signal to one thread, while the program's thread may be at
 an event for each. Once the client has been told of a halt, another event of the same halt does not resume the
 program.
 
+On macOS the second event is a `step`, when the pause comes while `lldb` takes the program past the breakpoint. The
+program then stands one instruction after it, to which `clang` gave line 0, so the pause showed no BASIC line. A debug
+build for macOS therefore has `-fno-global-isel`, with which such an instruction has its line (measured on
+2026-12-29).
+
 ### D6. Function breakpoints are left as they are
 
 Their names and conditions go to `lldb` unchanged, so a SUB is `SUB_SHOW` there and its condition is C++.

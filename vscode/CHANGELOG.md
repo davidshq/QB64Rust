@@ -14,6 +14,8 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
   stop where only another one's condition holds.
 - **On Linux, a pause stops the program also at a breakpoint whose condition does not hold.** At times the editor showed the
   program as paused while it ran on.
+- **On macOS, a pause shows the line also just after a breakpoint whose condition does not hold.** At times it showed no
+  line, and the editor was told of a second stop.
 - **"Stop on entry" works in programs with many variables.** It gave up with "the step was cut short after 200 steps" and
   stopped inside the program's setup, where there is no line to show.
 - **The debugger shows the main module's variables faster**: 337 of them in about 0.1 s, where it took 0.8 s or more at

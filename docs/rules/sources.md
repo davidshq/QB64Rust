@@ -28,6 +28,8 @@ Part of the project rules. `AGENTS.md` imports this file; the numbers are its wo
     - Not every passing remark needs a source. A well-known basic fact that no recommendation depends on
       may stand. When in doubt, check.
     - A claim that could not be checked is marked as unchecked, and the reply says why.
+    - A manual, standard or paper downloaded for this is kept in `docs\excluded\`, which git ignores (user,
+      2026-12-30). Look there before downloading one.
 
     *Why:* on 2026-11-16 a comparison of Rust's and Go's reflection and macros named crates, attributes and
     a C++26 vote from memory, with only a note that they were unchecked (user: "I don't like when you rely
