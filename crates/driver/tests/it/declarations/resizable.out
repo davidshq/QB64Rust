@@ -1,0 +1,38 @@
+A resizable array
+no elements yet: 9 
+ 9  5 
+-1  12  5 
+ 4  0 
+ERASE
+erased: 9 
+An upper bound below the lower
+DIM: 5 
+REDIM: 5 
+no elements left: 9 
+ERASE of fixed arrays
+ 5  0  5 [] 3  0 
+Shared
+ 4  8 
+ 4  8 
+In procedures
+ 3  7 
+ 12 
+ 1  1 
+ 2  1 
+ 4  0 
+ 4  0 
+ 4  8 
+In a block
+ 1 p
+ 2 p
+BYREF REDIM
+ 6 twon
+ 2 []
+ 6 []
+released: 9 
+ToArray
+ 1  8 
+Never resized
+ 9 z 9 z
+ 9 z 9 z
+ 2 

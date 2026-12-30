@@ -99,7 +99,8 @@ any value other than 0 as true. So `IF CanWalk(row + rowStep, col + colStep) THE
 
 `DrawCircle` draws a filled circle in a tile, for both the gems and the player. Its last parameter is a color, of
 the type [`_UNSIGNED LONG`](../../reference/entries/_unsigned.md). That is the type `_RGB32` gives: a whole number
-big enough for every color.
+big enough for every color. The middle of a tile is worked out with `\`, the
+[division of whole numbers](../../reference/chapters/numeric-semantics.md), since `x` and `y` hold whole numbers.
 
 ## The whole program
 
@@ -206,8 +207,8 @@ END SUB
 SUB DrawCircle (r AS INTEGER, c AS INTEGER, radius AS INTEGER, shade AS _UNSIGNED LONG)
     DIM x AS INTEGER
     DIM y AS INTEGER
-    x = (c - 1) * TILE + TILE / 2
-    y = (r - 1) * TILE + TILE / 2
+    x = (c - 1) * TILE + TILE \ 2
+    y = (r - 1) * TILE + TILE \ 2
     CIRCLE (x, y), radius, shade
     PAINT (x, y), shade
 END SUB

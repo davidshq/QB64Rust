@@ -366,12 +366,19 @@ impl<'a> Emitter<'a> {
             let standard = self.standard_files.contains(&s.span.file);
             let args = self.evnt_args(Some(s.span.file), s.line, s.include_line);
             self.try_test = self.try_test_at(s.catch, &args);
-            // What the lowering makes of `TRY`, `CATCH` and `END TRY`: no statement of the source, and an error that
-            // is pending there waits for the next one, but for the tests of `TryStart` and `TryEnd`.
+            self.try_to = s.catch;
+            // What the lowering makes of `TRY`, `CATCH`, `FINALLY` and `END TRY`: no statement of the source, and an
+            // error that is pending there waits for the next one, but for the tests of `TryStart`, `TryEnd` and
+            // `FinallyEnd`.
             if s.own
                 && matches!(
                     s.ops[0],
-                    Op::TryStart | Op::TryState { .. } | Op::TryEnd | Op::Catch { .. }
+                    Op::TryStart
+                        | Op::TryState { .. }
+                        | Op::TryEnd
+                        | Op::Catch { .. }
+                        | Op::Finally { .. }
+                        | Op::FinallyEnd { .. }
                 )
             {
                 for op in &s.ops {

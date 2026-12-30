@@ -44,6 +44,10 @@ floating-point operand and `/` are computed in `_FLOAT` and rounded half to even
 unsigned unless an `_OFFSET` operand is signed.
 <!-- src: language/numeric-semantics "_OFFSET operands" -->
 
+In the edition `next`, an `_OFFSET` is a whole number like any other: `o + 1` is an `_INTEGER64`, and `o / 4` a DOUBLE
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\generated_operators.bas; crates\sema\src\check\numbers.rs -->
+
 ## Errors
 
 These are compile errors:

@@ -893,6 +893,37 @@ fn stmt_slot_type(b: &Builtin, k: usize, table: &str) -> Slot {
     }
 }
 
+/// Whether C argument `k` of a built-in takes a color: in the edition `next` such a slot holds the values of `LONG` and of
+/// `_UNSIGNED LONG` (OpenSpec change `next-numbers`, design D6), where any other holds its own type's only.
+pub fn takes_color(id: BuiltinId, k: usize) -> bool {
+    matches!(
+        (id.get().callname, k),
+        ("qbg_sub_color", 0..=2)
+            | ("sub_pset" | "sub_preset" | "sub_paint", 2)
+            | ("sub_paint" | "sub_circle" | "sub_graphics_put", 3)
+            | ("sub_line" | "qbg_sub_view", 4)
+            | ("qbg_sub_view" | "sub_graphics_get", 5)
+            | ("sub_clsDest" | "qbg_palette" | "sub__palettecolor" | "sub__setalpha", 1)
+            | ("sub__setalpha", 2)
+            | ("sub__clearcolor", 0)
+            | ("func__guiColorChooserDialog", 1)
+            | (
+                "func__red"
+                    | "func__green"
+                    | "func__blue"
+                    | "func__alpha"
+                    | "func__red32"
+                    | "func__green32"
+                    | "func__blue32"
+                    | "func__alpha32"
+                    | "func__hue32"
+                    | "func__sat32"
+                    | "func__bri32",
+                0
+            )
+    )
+}
+
 /// A supported built-in: its table entry and rule.
 #[derive(Clone, Copy, Debug)]
 pub struct Supported {

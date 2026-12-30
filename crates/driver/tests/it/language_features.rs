@@ -3,7 +3,7 @@
 //! in-process.
 
 use crate::support::lsp::{Client, WAIT};
-use crate::support::repo;
+use crate::support::{self, repo};
 use qb64rust_base::{SourceMap, Span};
 use qb64rust_driver::{check_program, frontend, hover, index_for_server};
 use qb64rust_lsp::analysis::{Analysis, OpenFile, analyze};
@@ -586,10 +586,8 @@ fn references_of_a_function() {
     c.shutdown();
 }
 
-/// The programs `tests/corpus/slice.list` names, each once (as `inputs.rs` reads the list).
+/// The programs of the slice list that this platform runs.
 fn slice_programs() -> Vec<String> {
-    #[expect(clippy::disallowed_methods, reason = "a list of file names, not BASIC source")]
-    let list = std::fs::read_to_string(repo().join("tests/corpus/slice.list")).unwrap();
     // Off Windows, the programs the corpus's Linux list marks as needing Windows (`m7-linux`, design D6).
     #[expect(clippy::disallowed_methods, reason = "a list of file names, not BASIC source")]
     let linux = std::fs::read_to_string(repo().join("tests/corpus/known.linux.list")).unwrap_or_default();
@@ -599,23 +597,8 @@ fn slice_programs() -> Vec<String> {
         .filter(|(_, reason)| reason.starts_with("windows"))
         .map(|(name, _)| name.trim())
         .collect();
-    let mut out: Vec<String> = Vec::new();
-    for line in list.lines() {
-        let line = line.split('#').next().unwrap().trim();
-        if line.is_empty() {
-            continue;
-        }
-        let (folder, file) = line.rsplit_once('/').unwrap_or(("", line));
-        let program = match file.split_once('.') {
-            Some((name, _script)) if folder.is_empty() => name.to_string(),
-            Some((name, _script)) => format!("{folder}/{name}"),
-            None => line.to_string(),
-        };
-        let skipped = !cfg!(windows) && windows_only.contains(&program.as_str());
-        if !skipped && !out.contains(&program) {
-            out.push(program);
-        }
-    }
+    let mut out = support::slice_programs();
+    out.retain(|p| cfg!(windows) || !windows_only.contains(&p.as_str()));
     out
 }
 
@@ -907,6 +890,39 @@ fn completion_scenarios() {
     c.shutdown();
 }
 
+/// "A block's variables in completion" (OpenSpec change `next-declarations`), and definition, references and rename of
+/// two variables of one name in two blocks.
+#[test]
+fn block_variables() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("qb64rust.toml"), "[project]\nedition = \"next\"\n").unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "FOR i AS LONG = 1 TO 3\n    DIM first AS LONG\n    DIM both AS LONG\n    both = first\nNEXT\nDO\n    \
+                DIM second AS LONG\n    DIM both AS STRING\n    both = \"b\": second = 1\nLOOP\nPRINT 5\n";
+    c.open(&f, text);
+    // The hover waits for the index that the first request starts.
+    c.complete(&f, text, "second = 1", 0, 0);
+    assert!(c.hover(&f, text, "both", 0).unwrap().contains("LONG"));
+    assert!(c.hover(&f, text, "both", 3).unwrap().contains("STRING"));
+    let mut seen = |needle: &str| {
+        let items = c.complete(&f, text, needle, 0, 0);
+        ["i", "first", "second", "both"].map(|n| items.iter().any(|(l, _)| l == n))
+    };
+    assert_eq!(seen("both = first"), [true, true, false, true]);
+    assert_eq!(seen("second = 1"), [false, false, true, true]);
+    assert_eq!(seen("PRINT 5"), [false, false, false, false]);
+
+    assert_eq!(c.definition(&f, text, "both", 3), Some(p("p.bas", 7, 8)));
+    let ours = [p("p.bas", 2, 8), p("p.bas", 3, 4)];
+    assert_eq!(c.references(&f, text, "both", 1, true), ours);
+    // To a name that only the other block has, and to one of its own block.
+    let edits = c.rename(&f, text, "both", 0, "second").unwrap();
+    assert_eq!(edits[0].1.len(), 2, "{edits:?}");
+    assert!(c.rename(&f, text, "both", 0, "first").is_err());
+    c.shutdown();
+}
+
 /// Spec `editor/language-server`, the enums (OpenSpec change `extensions-switch-enum`, task 4.2): the outline and
 /// folding, hover on a member, references and definition of a member named in another member's value and of an
 /// enum from every place its name is written, the renames, and completion.
@@ -1045,14 +1061,16 @@ fn a_try_block_in_the_editor() {
     let dir = tempfile::tempdir().unwrap();
     let mut c = Client::start(dir.path());
     let f = dir.path().join("p.bas");
-    let text = "$EXTENSIONS:TRYCATCH\nTRY\n    x = 1\nCATCH\n    PRINT ERR\nEND TRY\n";
+    let text = "$EXTENSIONS:TRYCATCH\nTRY\n    x = 1\nCATCH\n    PRINT ERR\nFINALLY\n    CLOSE\nEND TRY\n";
     c.open(&f, text);
     let hover = c.hover(&f, text, "TRY\n    x", 0).expect("a hover of TRY");
     assert!(hover.contains("runs statements that may fail"), "{hover}");
     let hover = c.hover(&f, text, "CATCH\n    P", 0).expect("a hover of CATCH");
     assert!(hover.contains("starts the second part"), "{hover}");
+    let hover = c.hover(&f, text, "FINALLY\n    C", 0).expect("a hover of FINALLY");
+    assert!(hover.contains("starts the last part"), "{hover}");
     let items = c.complete(&f, text, "x = 1", 0, 0);
-    for word in ["TRY", "CATCH"] {
+    for word in ["TRY", "CATCH", "FINALLY"] {
         assert!(
             items.iter().any(|(l, k)| l == word && *k == KEYWORD),
             "{word}: {items:?}"
@@ -1063,8 +1081,10 @@ fn a_try_block_in_the_editor() {
     c.open(&g, text);
     assert!(c.hover(&g, text, "y", 0).is_some());
     let items = c.complete(&g, text, "y", 0, 0);
-    assert!(items.iter().any(|(l, _)| l == "_TRY") && items.iter().any(|(l, _)| l == "_CATCH"));
-    assert!(!items.iter().any(|(l, _)| l == "TRY" || l == "CATCH"), "{items:?}");
+    for word in ["_TRY", "_CATCH", "_FINALLY"] {
+        assert!(items.iter().any(|(l, _)| l == word), "{word}: {items:?}");
+        assert!(!items.iter().any(|(l, _)| l == &word[1..]), "{word}: {items:?}");
+    }
     c.shutdown();
 }
 
@@ -1755,6 +1775,31 @@ fn byref_in_hover_signature_help_and_completion() {
     assert!(c.hover(&g, text, "Bump n", 0).is_some());
     let items = c.complete(&g, text, "n\nSUB", 0, 0);
     assert!(!items.iter().any(|(l, _)| l == "BYREF"), "{items:?}");
+    c.shutdown();
+}
+
+/// `BYREF REDIM` in the editor (OpenSpec change `next-declarations`): the hover and signature help of a SUB show it.
+#[test]
+fn byref_redim_in_hover_and_signature_help() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("qb64rust.toml"), "[project]\nedition = \"next\"\n").unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "DIM a() AS LONG\nGrow(BYREF a(), 5)\nSUB Grow (BYREF REDIM x() AS LONG, last AS LONG)\n    \
+                REDIM x(last)\nEND SUB\n";
+    c.open(&f, text);
+    let header = "SUB Grow (BYREF REDIM x() AS LONG, last AS LONG)";
+    let h = c.hover(&f, text, "Grow(", 0).expect("a hover on the call");
+    assert_eq!(h, format!("```qb64\n{header}\n```"));
+    let (line, character) = position(text, "BYREF a()", 0, 0);
+    let params =
+        json!({ "textDocument": { "uri": from_path(&f) }, "position": { "line": line, "character": character } });
+    c.request(
+        "textDocument/documentSymbol",
+        json!({ "textDocument": { "uri": from_path(&f) } }),
+    );
+    let help = c.request("textDocument/signatureHelp", params).response_result.unwrap();
+    assert_eq!(help["signatures"][0]["label"].as_str(), Some(header), "{help}");
     c.shutdown();
 }
 

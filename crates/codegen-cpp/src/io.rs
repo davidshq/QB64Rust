@@ -439,7 +439,7 @@ impl Emitter<'_> {
                 out.push(format!("{f}(tmp_fileno,{target});{}", guarded(&records)));
             } else {
                 let read = self.file_read(ty, place);
-                self.store(place, false, &mut |_| read.clone(), out);
+                self.store(place, (false, false), &mut |_| read.clone(), out);
             }
             out.push(test.clone());
         }
@@ -501,7 +501,8 @@ impl Emitter<'_> {
     }
 
     /// `READ`: one read per target, stored by the rule of its place, with no check for a pending error between them
-    /// (libqb's readers return at once while one is pending).
+    /// (libqb's readers return at once while one is pending). In the edition `next` a read that raises an error stores
+    /// nothing.
     pub(crate) fn read(&mut self, targets: &[Place], out: &mut Vec<String>) {
         const ARGS: &str = "data,&data_offset,data_size";
         for (k, place) in targets.iter().enumerate() {
@@ -531,7 +532,11 @@ impl Emitter<'_> {
                     unreachable!("a `READ` target of a list or a map (`check::io`)")
                 }
             };
-            self.store(place, false, &mut |_| read.clone(), out);
+            // Not the last store of the statement: another target may follow.
+            let last = std::mem::replace(&mut self.last, false);
+            self.guard = self.p.settings.source_order;
+            self.store(place, (false, false), &mut |_| read.clone(), out);
+            (self.guard, self.last) = (false, last);
         }
         out.push("qbs_cleanup(qbs_tmp_base,0);".into());
     }

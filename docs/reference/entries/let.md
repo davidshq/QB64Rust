@@ -38,6 +38,10 @@ is stored from its result, left to right, as an assignment stores it
 `LET q, r = …` is the error "expected `<name> = <expression>`".
 <!-- src: tests\frontend\returnvalue_check.bas; tests\frontend\returnvalue_errors.bas; language/procedures "Taking several results" -->
 
+In the edition `next`, a whole number that the variable's type does not hold raises error 6, and the variable keeps its value
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\whole.bas -->
+
 ## Errors
 
 - A whole-array assignment raises error 9 and copies nothing when either array is not allocated, or when a dimension

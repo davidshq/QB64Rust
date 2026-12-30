@@ -50,28 +50,33 @@ DIM a%, b AS LONG
   `DIM a, b AS LONG` the name `a` is. This holds for `DIM`, `REDIM`, `STATIC`, `SHARED`, `COMMON` and a parameter.
   Exception: `REDIM` and `COMMON` of a name that a declaration above gave a type with `AS` need none.
   <!-- src: compiler/editions "Forms the next edition leaves out" -->
-  <!-- test: crates\driver\tests\it\editions.rs -->
+  <!-- test: crates\driver\tests\it\editions.rs; tests\frontend\next_left_out_errors -->
 - `decl.var.5` A variable with a value, `DIM name AS type = value`, is declared and then assigned the value, as chapter 9
   assigns it. The items of one `DIM` are declared and assigned from left to right, so a value may use the items
   before it.
   <!-- src: language/arrays-and-types "A DIM item with a value"; language/arrays-and-types "When and in which order DIM values are assigned" -->
-  <!-- test: verification\v93_a1_dim_values; tests\frontend\diminit_values_check -->
+  <!-- test: verification\v93_a1_dim_values; tests\frontend\diminit_values_check; crates\driver\tests\it\numbers\features.bas -->
 - `decl.var.6` An array takes no value in its `DIM` or `STATIC`, and neither does an item of `REDIM`, `SHARED` or
   `COMMON`. A `STATIC` value is in 5.3.
   <!-- src: language/arrays-and-types "Where a DIM value is refused" -->
   <!-- test: tests\frontend\diminit_value_errors -->
-- `decl.var.7` (open: Q13) A `DIM` without a value declares when compiling, and does nothing when it runs: in a loop, the variable
-  keeps its value from one pass to the next. A value is assigned each time the `DIM` runs.
-  <!-- open: Q13 -->
-  <!-- src: language/arrays-and-types "When and in which order DIM values are assigned" -->
-  <!-- test: verification\v93_a1_dim_values -->
+- `decl.var.7` Each time a `DIM` runs, it gives each variable without a value its type's first value, and each array new
+  elements. So in a loop every pass starts with them. A value is assigned each time the `DIM` runs. In a procedure whose
+  header ends in `STATIC`, a `DIM` without a value does nothing when it runs. There a `DIM` of an array with a bound
+  that is neither a number nor a constant's name makes the array once, and raises error 10 when it runs again.
+  <!-- src: crates\sema\src\check\scopes.rs; crates\sema\src\check\places.rs -->
+  <!-- test: crates\driver\tests\it\declarations.rs; verification\v93_a1_dim_values -->
 - `decl.var.8` A second declaration of a variable in one body is an error, with the same type too.
   <!-- src: crates\sema\src\check\mod.rs -->
   <!-- test: tests\frontend\dim_plain_again; tests\frontend\dim_in_use -->
+- `decl.var.9` A second declaration of an array in one body or block is an error. `DIM name()` declares an array
+  (chapter 12), and no variable of the name.
+  <!-- src: crates\sema\src\check\places.rs -->
+  <!-- test: tests\frontend\next_arrays_errors -->
 
 ### Remarks
 
-When an array's elements are made, and what a second run of its `DIM` does, is in chapter 12.
+When an array's elements are made is in chapter 12.
 
 ## 5.2 Names that do not clash
 
@@ -128,12 +133,12 @@ END SUB
 
 ### Semantics
 
-- `decl.scope.1` (open: Q15) A variable belongs to the body that declares it. It is known from its declaration to the end of the
-  body, also when the declaration stands in a block, and also when the declaration is never run.
-  <!-- open: Q15 -->
-  <!-- src: language/procedures "Procedure scopes"; crates\sema\src\check\mod.rs -->
-  <!-- test: tests\corpus\slice\s10_scopes; tests\frontend\proc_scopes -->
-- `decl.scope.2` Exception: a counter declared in a `FOR` line is known only in its loop (chapter 10).
+- `decl.scope.1` A variable or an array belongs to the block that holds its declaration, or else to the body. It is known
+  from its declaration to the end of that block, and in the blocks inside it. A use below the block is an error, and so is
+  a declaration of the name there in a block around it. Two blocks of which neither holds the other may declare one name.
+  <!-- src: crates\sema\src\check\scopes.rs -->
+  <!-- test: tests\frontend\next_blocks_ok; tests\frontend\next_blocks_errors; crates\driver\tests\it\declarations.rs -->
+- `decl.scope.2` A variable declared in a `FOR` line is known only in its loop (chapter 10).
   <!-- src: language/control-flow "The scope of a declared FOR counter" -->
   <!-- test: verification\v93_b1_for_counters -->
 - `decl.scope.3` A variable that a procedure declares with `DIM` is new at each call, with its type's first value.
@@ -156,12 +161,20 @@ END SUB
 - `decl.scope.7` A procedure may declare a variable with the name of a shared one. The name is then its own variable.
   <!-- src: language/procedures "Procedure scopes" -->
   <!-- test: tests\frontend\proc_dim_shadow -->
+- `decl.scope.9` Each of these is a block: each part of an `IF`, also of a single-line `IF`; the body of a `FOR`, a
+  `FOR EACH`, a `DO` and a `WHILE`; each `CASE`; and the `TRY`, `CATCH` and `FINALLY` part. The line that starts a block
+  stands outside it, and so does the condition after `LOOP`. The branches of a `$IF` are no blocks.
+  <!-- src: crates\sema\src\check\blocks.rs -->
+  <!-- test: tests\frontend\next_blocks_ok; tests\frontend\next_blocks_errors -->
+- `decl.scope.10` `DIM SHARED` and `COMMON` in a block are errors.
+  <!-- src: crates\sema\src\check\decl.rs -->
+  <!-- test: tests\frontend\next_blocks_errors -->
 - `decl.scope.8` `STATIC name AS type = value` gives the variable a first value in place of its type's. The value is a
   constant expression (chapter 8), stored once when the program starts, and again by `CLEAR`; running the `STATIC`
   line stores nothing. The variable is a number, a string or an enum; an enum takes one of its members. A whole
   number that does not fit the type is an error.
   <!-- src: language/arrays-and-types "A STATIC item with a value" -->
-  <!-- test: verification\v93_c1_static_values; verification\v95_d1_interp_enum; crates\driver\tests\it\editions.rs -->
+  <!-- test: verification\v93_c1_static_values; verification\v95_d1_interp_enum; crates\driver\tests\it\editions.rs; crates\driver\tests\it\numbers\features.bas -->
 
 ### Remarks
 

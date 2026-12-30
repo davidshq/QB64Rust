@@ -31,10 +31,12 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parent))
 sys.path.append(str(Path(__file__).resolve().parents[1] / "coverage"))
 sys.path.append(str(Path(__file__).resolve().parents[1] / "legacy_tests"))
 import libqb_lcov  # pylint: disable=wrong-import-position,import-error
 from mesa_dlls import link_opengl  # pylint: disable=wrong-import-position,import-error
+from same import Failed, toolchain_folder  # pylint: disable=wrong-import-position,import-error
 
 REPO = Path(__file__).resolve().parents[2]
 TESTS = Path("tests/libqb")
@@ -127,10 +129,6 @@ EXIT_STATUS = {"x86_emulator_exit": 37, "libqb_end_window": 37, "sound_exit": 37
 PRESS_ANY_KEY = Path("tools/legacy_tests/press_any_key.py")
 
 
-class Failed(Exception):
-    """An error that ends the run with status 2."""
-
-
 @dataclass
 class Coverage:
     """What --libqb-coverage needs, found once."""
@@ -156,20 +154,6 @@ def tested_files() -> dict[str, list[str]]:
     for name, rel in WHOLE_PROGRAMS.items():
         out.setdefault(rel, []).append(name)
     return out
-
-
-def toolchain_of(qb64: Path) -> Path:
-    """The folder of the compiler's own toolchain (`qb64rust toolchain path`)."""
-    try:
-        out = subprocess.run(
-            [str(qb64), "toolchain", "path"], capture_output=True, text=True, timeout=60
-        )
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise Failed(f"cannot run {qb64}: {e}") from e
-    lines = out.stdout.splitlines()
-    if out.returncode != 0 or not lines:
-        raise Failed(f"{qb64} toolchain path: {out.stdout}{out.stderr}".strip())
-    return Path(lines[0].strip())
 
 
 def coverage_setup(toolchain: Path, records: Path) -> Coverage:
@@ -216,7 +200,7 @@ def compiler(qb64: Path, toolchain: Path | None) -> list[str]:
             raise Failed("no g++ on PATH")
         return ["g++", "-std=gnu++20", "-pthread"]
     if toolchain is None:
-        toolchain = toolchain_of(qb64)
+        toolchain = toolchain_folder(qb64)
     cxx = toolchain / "bin" / "clang++.exe"
     if not cxx.is_file():
         raise Failed(f"no toolchain in {toolchain}")
@@ -378,7 +362,7 @@ def main() -> int:
     try:
         cxx = compiler(Path(args.qb64), args.toolchain)
         if args.libqb_coverage:
-            toolchain = args.toolchain or toolchain_of(Path(args.qb64))
+            toolchain = args.toolchain or toolchain_folder(Path(args.qb64))
             coverage = coverage_setup(toolchain, args.libqb_coverage)
             cxx += COVERAGE_FLAGS
     except Failed as e:

@@ -319,6 +319,7 @@ mod tests {
             shape: qb64rust_ir::Shape::Scalar,
             conventional: false,
             instance: 0,
+            sizing: qb64rust_ir::Sizing::Old,
         };
         let mut p = Program::default();
         for (name, kind) in [("BUMP", ProcKind::Sub), ("TWICE", ProcKind::Function(Ty::I32))] {
@@ -326,6 +327,7 @@ mod tests {
                 name: name.into(),
                 kind,
                 params: Vec::new(),
+                copied: Vec::new(),
                 result: None,
                 body: Body::default(),
                 file: FileId(0),

@@ -97,8 +97,8 @@ END SUB
 SUB DrawCircle (r AS INTEGER, c AS INTEGER, radius AS INTEGER, shade AS _UNSIGNED LONG)
     DIM x AS INTEGER
     DIM y AS INTEGER
-    x = (c - 1) * TILE + TILE / 2
-    y = (r - 1) * TILE + TILE / 2
+    x = (c - 1) * TILE + TILE \ 2
+    y = (r - 1) * TILE + TILE \ 2
     CIRCLE (x, y), radius, shade
     PAINT (x, y), shade
 END SUB

@@ -30,6 +30,29 @@ newest first:
 | `996668229` | `_SNDCLOSE` frees the `_MEMSOUND` lock on the program's thread (pull request 812) | Taken 2026-11-29: D-084 |
 | `50c371e13`, one line of its audio part | The audio thread takes the raw stream's lock (pull request 800) | Taken 2026-11-08: D-062 |
 
+## 2026-12-30: `a5007adca` to `4f65c0f32` (17 commits)
+
+Read for the merge of branch `fix-more-things`, from `..\QB64pe-latest` pulled that day.
+
+### The runtime (libqb) and the language
+
+| Commit | What it does | Result |
+|---|---|---|
+| `8771ac1f8` | On Linux and macOS, `OPEN` `FOR BINARY` or `FOR RANDOM` without `ACCESS` opens a file its user may only read. A failed `OPEN` creates the file only when it is missing, gives error 70 (no permission), 76 (path not found) or 53 (file not found) by its cause, and gives back its slot in the file table (pull request 855, issue 231) | The read-only file, and creating without emptying: same here, D-122 (read in `gfs.cpp`, not run). The error numbers and the slot: wanted, `SOMEDAY.md`, "Deferred QB64pe features", the row of a failed `OPEN` |
+| `6976921d0`, `6c47ce45c` | `_UPTIME` counts with `std::chrono::steady_clock` from the program's start, in place of GLFW's clock, to fix it in console-only programs on Linux; its test (pull request 857) | Same here: our console programs count so already (`qb64rust-glut-console.cpp`). The commit's test passes on Windows (run 2026-12-30); it was not run on Linux, where `verification\v92_a4_uptime` covers `_UPTIME` |
+
+### QB64pe's compiler, IDE, build and tests
+
+| Commit | What it does | Result |
+|---|---|---|
+| `44dab34ae`, `4dd4ddc3a` | QB64pe's Makefile and compiler mark which generated files changed, so that a second build within the same second does not reuse an old object (pull request 851) | Not relevant: QB64pe's own build |
+| `1293d2d78` | The Makefile leaves out `-m64` on ARM64 Linux, whose GCC refuses it (pull request 856) | Not relevant: a platform this project does not build for |
+| `05411deb4`, `4f65c0f32` | Updates of `internal/source`, QB64pe's compiler translated to C++ | Not relevant: QB64pe's own build |
+
+9 merge commits change nothing of their own: `b3d3f0d76` (pull request 851), `cc97a3c89` (855), `185937f7a` (857),
+`0c6390c74` (856), and `f6800e65c`, `f7b2fba60`, `c06d10fac`, `bb825333e` and `ae85d4762` (QB64pe's `main` into its
+branches).
+
 ## 2026-12-26: no new commits after `a5007adca`
 
 Pulled for the merge of branch `fixing-things`. QB64pe's `main` still ends at `a5007adca`. Its new branch

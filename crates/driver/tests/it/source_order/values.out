@@ -1,0 +1,86 @@
+operators
+old
+old
+oldnew
+old
+old
+old
+old
+old
+old
+old
+old
+oldold
+old
+old
+old
+OLD
+old
+old
+ 1  70 
+ 1  70 
+ 1  1 
+ 1  70 
+comparisons
+-1  0 
+-1 
+ 0 
+-1 
+built-ins
+old
+ol
+ 2 
+ 0 
+ 1 
+aa
+ 111 
+arguments
+s old 0 
+new
+s old 0 
+s old 0 
+s old 0 
+s old 0 
+s old 0 
+s old 0 
+s old 0 
+s old 0 
+s old 0 
+n 1  0 
+p 1  1  4  0 
+ 70 
+q 1 old old 0 
+new
+q 1 old old 0 
+q 1 old old 0 
+q 1 old old 0 
+o old 1  2  0 
+o old 1  2  0 
+l 2  1  0 
+ 70 
+m 1  1  0 
+c 70 new 0 
+arrays
+a 1  2  1  2  0 
+ 70 
+a 1  3  1  3  0 
+ 70 
+a 0  3  1  4  0 
+a 0  1  0  2  0 
+aerror 9 
+a oldold 0 
+a oldold 0 
+a 1 old old 0 
+a old 1  2  0 
+a 2  3  1  2  0 
+functions
+[old 1  1 old 0 ] 7 [new 70  70 new 0 ] 213 
+[old 1  1 old 0 ][old 1  1 old 7 ] 7 
+BYREF
+s new 0 
+q 70 new 0 
+a 70  0 
+keys
+ 70 
+ 5  0 
+ 6  0 

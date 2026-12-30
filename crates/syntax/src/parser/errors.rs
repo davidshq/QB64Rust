@@ -23,6 +23,7 @@ impl Parser<'_, '_> {
             && !self.at_word("SYSTEM")
             && !self.at_try_word("TRY")
             && !self.at_try_word("CATCH")
+            && !self.at_try_word("FINALLY")
     }
 }
 

@@ -26,6 +26,7 @@ of a `_BIT` array SHALL hold what a `_BIT` variable of that width holds; `SWAP` 
 one and console `INPUT` into one SHALL be compile errors, such an element SHALL be passed to a procedure by
 value, and `READ` and `INPUT #` SHALL store into one. `DIM name()` with
 nothing between the parentheses SHALL declare the scalar variable `name` and no array, as the old compiler does.
+In the edition `next` the requirement "Fixed and resizable arrays in the edition next" SHALL hold where it says otherwise.
 
 #### Scenario: Bounds
 - **WHEN** `DIM b(-2 TO 3, 5) AS LONG` is declared and `b(-2, 0)` and `b(3, 5)` are assigned and printed
@@ -316,6 +317,8 @@ order, SHALL be compile errors. A `DIM` or `REDIM` with another number of dimens
 a compile error. A `DIM` or `REDIM` of several arrays SHALL be one statement: an error in the allocation of one
 SHALL NOT keep the arrays after it in the list from being allocated, a second allocation that would raise error
 10 SHALL raise nothing while that error is pending, and `RESUME NEXT` SHALL go on after the whole list.
+In the edition `next` the requirements "Fixed and resizable arrays in the edition next" and "A DIM that runs
+again in the edition next" SHALL hold where they say otherwise.
 
 #### Scenario: A constant dimension beside a variable one
 - **WHEN** `DIM half(n TO 2, -1)` or `DIM part(n, 3 TO 1)` is compiled for a variable `n`
@@ -405,6 +408,7 @@ _RETAIN` SHALL be compile errors. `SHARED` SHALL
 share the array only in the statement that declares it: on a later `REDIM` of the array it SHALL change nothing,
 as in the old compiler. `PRESERVE` and `RETAIN` without their underscore SHALL be names like any other (`REDIM
 preserve(3)` declares an array of that name).
+In the edition `next` the requirement "REDIM in the edition next" SHALL hold where it says otherwise.
 
 #### Scenario: SHARED on a later REDIM
 - **WHEN** `REDIM ns(3) AS LONG`, then `REDIM SHARED ns(4) AS LONG: PRINT UBOUND(ns)` run
@@ -536,6 +540,7 @@ bounds. Of a dynamic array it SHALL release the elements, after which the array 
 allocated again with `DIM` or `REDIM`; of a dynamic array that is not allocated it SHALL do nothing. Anything that
 is no declared array SHALL be a compile error: a scalar, a name never used (no array is made for it), `name()`,
 an element, a suffix of another type than the array's. A scalar of the array's name SHALL NOT change.
+In the edition `next` the requirement "ERASE in the edition next" SHALL hold where it says otherwise.
 
 #### Scenario: Static array
 - **WHEN** `DIM a(5) AS LONG: a(2) = 9: ERASE a: PRINT UBOUND(a); a(2)` runs
@@ -751,6 +756,8 @@ allocates until a `REDIM` runs. The shared array SHALL be left as it was and oth
 `REDIM` in the procedure, the `REDIM` SHALL give the shared array its bounds (`v60_b7`). In a procedure with
 `STATIC` after its header, an array used without `DIM` that a bound of `REDIM` names first SHALL be a dynamic
 array that nothing allocates, as below `$DYNAMIC` (`v60_b5`).
+In the edition `next` the requirements "Fixed and resizable arrays in the edition next", "REDIM in the edition next" and
+"A DIM that runs again in the edition next" SHALL hold where they say otherwise.
 
 #### Scenario: New on each call
 - **WHEN** a SUB with `DIM t(5) AS LONG: PRINT t(1): t(1) = 7` is called twice
@@ -888,7 +895,14 @@ first index, `DIM` or `REDIM` that names it; `LBOUND` and `UBOUND` of it SHALL N
 or `DIM SHARED` without `AS` of an array that `COMMON name() AS type` lists SHALL be a compile error ("AS clause required" in
 QuickBASIC 4.5 and PDS 7.1; `DIVERGENCES-QB64PE.md` D-063). A block name
 (`COMMON /name/ …`) SHALL be a compile error, as in the old compiler. `COMMON` inside a SUB or FUNCTION, and a second declaration of a `COMMON`
-scalar, SHALL be compile errors. `CHAIN` SHALL be reported "not supported yet".
+scalar, SHALL be compile errors; `COMMON x` below `COMMON x AS LONG` SHALL be accepted, as in QB64pe. In `COMMON`, a
+`_BIT` and a value of a `TYPE` with a `STRING` member SHALL be compile errors, as a variable or as an array that
+something gives a number of dimensions (`verification\v106_x01` to `x05`). A value or an array of a `TYPE` with a
+dynamic member array SHALL be one too, also when it is declared above the `COMMON` (`verification\v35_x39`, `x63`). An
+array of fixed-length strings SHALL be accepted (`DIVERGENCES-QB64PE.md` D-133). What `CHAIN` does with the values is in
+`language/builtin-statements`, "CHAIN".
+In the edition `next` a `DIM` of the array below its `COMMON` SHALL be a compile error
+("Fixed and resizable arrays in the edition next").
 
 #### Scenario: COMMON SHARED scalar
 - **WHEN** `COMMON SHARED total AS LONG` stands in the main module, `total = 5` runs, and a SUB prints `total`
@@ -1182,7 +1196,7 @@ included. An index outside its bounds on either side SHALL raise error 9, and el
 stand in for the element named, as in the old compiler (`a(9) = p` overwrites `a(0)`; decided 2026-10-11, listed
 for review in `SOMEDAY.md`). The indexes of the target SHALL be evaluated before those of the source. For a type
 with a `STRING` member, in itself or in a member of a user type, both SHALL be evaluated again for every part of
-the value, as in the old compiler: a `STRING` member is a part, a member of a user type that holds a `STRING`
+the value, as in the old compiler (but once in the edition `next`, and where `TRYCATCH` is on): a `STRING` member is a part, a member of a user type that holds a `STRING`
 gives its own parts, any other member is one part (measured, `verification\v24_x306`, `x307`; listed for review
 in `SOMEDAY.md`). Each element of a `STRING` member array SHALL be a part, each element of a member array of a
 user type that holds a `STRING` SHALL give its own parts, and any other member array SHALL be one part, all its
@@ -1231,6 +1245,11 @@ compiler's copy evaluates them (measured, `verification\v35_x56`; listed for rev
 #### Scenario: SWAP of owner values
 - **WHEN** `REDIM x.v(3 TO 4) AS LONG: x.v(4) = 4: SWAP x, y` runs for two owner values
 - **THEN** `x.v` has bounds 0 to 1, `y.v` has bounds 3 to 4 and `y.v(4)` is 4
+
+#### Scenario: Indexes evaluated once in next
+- **WHEN** `a(one(1)) = b(one(2))` runs in `next`, also in a file with `TRYCATCH` off, for a type of a LONG, a `STRING` and
+  a `STRING * 2`
+- **THEN** ` 1  2 ` is printed
 
 ### Requirement: Dynamic member arrays
 A member array marked `_DYNAMIC` SHALL be an array of its own in each value of its type: each variable, each
@@ -2059,3 +2078,126 @@ parentheses SHALL keep the errors and marks they have.
 - **WHEN** a program has `DIM b(2 TO 5, 3) AS INTEGER` and prints `UBOUND((b))`, `UBOUND((b), 1)` and
   `UBOUND((b), 2)`
 - **THEN** it prints ` 5 `, ` 5 ` and ` 3 ` (`verification\v57_p09`)
+
+### Requirement: Fixed and resizable arrays in the edition next
+In the edition `next`, `DIM name(bounds)` SHALL declare a fixed array: its bounds SHALL NOT change. `DIM name()` SHALL
+declare a resizable array without elements, and no scalar. `STATIC` SHALL declare both in the same way, and
+`COMMON name()` a resizable one. An array used without `DIM` SHALL be fixed. A second declaration of an array in its
+scope SHALL be a compile error. In a procedure a `DIM` SHALL hide a `DIM SHARED` array of the name.
+
+#### Scenario: A resizable array
+- **WHEN** a program of `next` holds `DIM b() AS LONG`, `REDIM b(3)`, `b(2) = 5`, `REDIM _PRESERVE b(9)` and
+  `PRINT UBOUND(b); b(2)`
+- **THEN** it prints ` 9  5 `
+
+#### Scenario: No elements yet
+- **WHEN** `PRINT b(0)` runs after `DIM b() AS LONG` in a `TRY` part
+- **THEN** `ERR` is 9 in the `CATCH` part
+
+#### Scenario: Bounds from a variable
+- **WHEN** `n` is 5 and `DIM a(n) AS LONG` is followed by `REDIM a(9)`
+- **THEN** the compile fails at the `REDIM`, and the error says `a` is fixed and how to declare it resizable
+
+#### Scenario: Empty parentheses are no scalar
+- **WHEN** `DIM c() AS LONG` is followed by `c = 4`
+- **THEN** the compile fails at `c = 4`
+
+#### Scenario: Beside a shared array
+- **WHEN** `DIM SHARED b() AS LONG` has bounds 0 to 3, and a SUB of `next` holds `DIM b(9) AS LONG` and stores into it
+- **THEN** the shared `b` keeps its bounds and values
+
+#### Scenario: Two dimensions
+- **WHEN** a SUB holds `DIM g() AS LONG`, `REDIM g(2, 3)`, `g(2, 3) = 7` and `PRINT UBOUND(g, 2); g(2, 3)`
+- **THEN** it prints ` 3  7 `
+
+#### Scenario: The edition qb64pe
+- **WHEN** a program of the edition `qb64pe` holds `DIM c() AS LONG: c = 4: PRINT c`
+- **THEN** it prints ` 4 `
+
+### Requirement: REDIM in the edition next
+In the edition `next`, `REDIM` SHALL only resize an array that is resizable and known where it stands. Of a fixed
+array, a name that is no array, and a parameter without `BYREF REDIM` it SHALL be a compile error that shows the
+declaration to write. It SHALL need no type; a type written there SHALL be the array's. The array's number of dimensions
+SHALL be that of its first `REDIM` or index in the file.
+
+#### Scenario: A misspelled name
+- **WHEN** `DIM items() AS LONG` is followed by `REDIM itmes(5)`
+- **THEN** the compile fails at `itmes`, and the error says to declare it with `DIM itmes() AS` and a type
+
+#### Scenario: A shared array in a SUB
+- **WHEN** `DIM SHARED b() AS LONG` stands above a SUB that holds `REDIM b(4)`, and the main module calls it and prints
+  `UBOUND(b)`
+- **THEN** it prints ` 4 `
+
+#### Scenario: Another type
+- **WHEN** `DIM b() AS LONG` is followed by `REDIM b(5) AS INTEGER`
+- **THEN** the compile fails at the `REDIM`
+
+### Requirement: ERASE in the edition next
+In the edition `next`, `ERASE` of a fixed array SHALL set each element to its type's first value and keep the bounds,
+also where the bounds were found when its `DIM` ran. `ERASE` of a resizable array SHALL take its elements away. Of a
+parameter without `REDIM` in its header it SHALL set the elements to their first value, whatever array was passed.
+
+#### Scenario: Bounds from a variable
+- **WHEN** `n` is 5 and `DIM a(n) AS LONG: a(1) = 4: ERASE a: PRINT UBOUND(a); a(1)` runs in `next`
+- **THEN** it prints ` 5  0 `
+
+#### Scenario: A resizable array lent to a SUB
+- **WHEN** a SUB with `BYREF x() AS LONG` runs `ERASE x`, and is called with a resizable array of bounds 0 to 3
+- **THEN** the array keeps its bounds, and each element is 0
+
+### Requirement: A DIM that runs again in the edition next
+In the edition `next`, a `DIM` without a value that runs again SHALL give each variable its type's first value: 0, an
+empty string, list or map, a record of such values, `NOTHING`, an array of new elements with the bounds that hold now,
+or a resizable array without elements. In a procedure whose header ends in `STATIC` it SHALL leave the variables as they
+are, and SHALL raise error 10 for an array with a bound that is neither a number nor the name of a constant.
+
+#### Scenario: A number, a string and a list in a loop
+- **WHEN** a loop of two passes in `next` holds `DIM n AS LONG, s AS STRING, l AS LIST OF LONG`, then `n = n + 1`,
+  `s = s + "x"`, `l.Add(1)` and `PRINT n; s; l.Count`
+- **THEN** both passes print ` 1 x 1 `
+
+#### Scenario: Arrays in a loop
+- **WHEN** a loop over `k` from 1 to 2 in `next` holds `DIM a(3) AS LONG, b(k + 1) AS LONG`, adds 1 to `a(1)` and to
+  `b(1)`, and prints `a(1); b(1); UBOUND(b)`
+- **THEN** it prints ` 1  1  2 ` and ` 1  1  3 `
+
+#### Scenario: A jump back
+- **WHEN** a `GOTO` of `next` jumps back over `DIM n AS LONG`, below which `n = n + 1` stands
+- **THEN** `n` is 1 after each run of that line
+
+#### Scenario: A procedure with STATIC in its header
+- **WHEN** `SUB Work STATIC` holds `DIM t AS LONG`, `t = t + 1` and `PRINT t`, and is called twice
+- **THEN** it prints 1 and 2
+
+#### Scenario: A computed bound in a procedure with STATIC in its header
+- **WHEN** `SUB Sized (n AS LONG) STATIC` holds `DIM b(n) AS LONG`, and is called twice
+- **THEN** the second call raises error 10 at the `DIM`
+
+### Requirement: Resizing an array whose element is passed BYREF
+In the edition `next`, while an element of a resizable array, or a member of one, is a `BYREF` argument of a call that
+has not ended, a `REDIM`, an `ERASE` and a `ToArray` of that array SHALL raise error 10 and leave the array as it was.
+This SHALL NOT hold for a resize of a member array marked `_DYNAMIC`, which is made.
+
+#### Scenario: A string
+- **WHEN** `Change(BYREF a(1))` runs, where `a` is a shared resizable array of strings, and `Change` runs `REDIM a(10)` in
+  a `TRY` part and then stores `"seven"` in its parameter
+- **THEN** `ERR` is 10 in the `CATCH` part, `a(1)` is `seven`, and the bounds of `a` are as before
+
+#### Scenario: Both the element and the array
+- **WHEN** `Both(BYREF a(1), BYREF a())` runs for `SUB Both (BYREF x AS LONG, BYREF REDIM y() AS LONG)`, which runs
+  `REDIM y(9)`
+- **THEN** error 10 is raised
+
+#### Scenario: Through an array parameter
+- **WHEN** a SUB with the parameter `BYREF x() AS STRING` is passed a shared resizable array `a` and runs
+  `Change(BYREF x(1))`, and `Change` runs `REDIM a(10)` in a `TRY` part and then stores `"seven"` in its parameter
+- **THEN** `ERR` is 10 in the `CATCH` part, `a(1)` is `seven`, and the bounds of `a` are as before
+
+#### Scenario: After the call
+- **WHEN** the call has ended, also by an error that a `TRY` further out takes, and `REDIM a(10)` runs
+- **THEN** `a` has its new bounds
+
+#### Scenario: Another array
+- **WHEN** a SUB that was passed `BYREF a(1)` runs `REDIM b(10)` of another resizable array
+- **THEN** `b` has its new bounds

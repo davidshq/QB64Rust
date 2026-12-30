@@ -10,6 +10,7 @@ are marked `BYREF`.
 $EXTENSIONS:PARAMS
 SUB name (BYREF parameter AS type, ...)
 FUNCTION name (BYREF parameter AS type, ...)
+SUB name (BYREF REDIM parameter() AS type, ...)
 name BYREF variable, ...
 CALL name(BYREF variable, ...)
 result = name(BYREF variable, ...)
@@ -33,6 +34,22 @@ A whole array is copied with the caller's bounds, so a `REDIM` inside changes on
 `BYREF a() AS LONG`, with `BYREF a()` at the call, the procedure shares the caller's array, and its `REDIM`
 reaches the caller.
 <!-- src: tests\frontend\params_ir.bas; verification\v97_e1_arrays.bas -->
+
+In the edition `next`, a procedure may resize the caller's array only when its header says so:
+`SUB Grow (BYREF REDIM a() AS LONG)`. The call stays `Grow(BYREF b())`, and `b` must be an array that `DIM b()` declares, a
+`BYREF REDIM` parameter, or a member array marked `_DYNAMIC`. A parameter `BYREF a()` takes any array and keeps its bounds:
+`ERASE` there clears the elements. No other parameter can be resized, a copy neither.
+<!-- src: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors.bas -->
+
+An array argument has elements of the parameter's type. In the edition `next` this is the exact type: an
+`_UNSIGNED LONG` array does not go to a `LONG` parameter.
+<!-- src: tests\frontend\next_arrays_errors.bas -->
+
+In the edition `next`, while an element of a resizable array is passed `BYREF`, or a member of an element, a `REDIM`, an
+`ERASE` and a [`ToArray`](list.md) of that array raise error 10 until the call has ended. This does not cover a member
+array marked `_DYNAMIC`: do not resize or erase one while an element of it is passed `BYREF`, since the procedure's
+parameter then names memory that is freed.
+<!-- src: crates\driver\tests\it\declarations.rs -->
 
 The file that defines the procedure decides how its arguments are taken. A file with `PARAMS` off calls a
 procedure that has `BYREF` parameters with a plain variable in their place, and a file with it on calls a
@@ -65,6 +82,13 @@ These are compile errors, in a file with `PARAMS` on:
 - `BYREF (q)`, which reads as an element of an array named `byref`: the message says to write `BYREF` before a
   variable, without parentheses.
   <!-- src: tests\frontend\params_errors.bas -->
+- `REDIM` without `BYREF` before it: "`REDIM` in a header stands after `BYREF`: `BYREF REDIM name()`". Before a parameter
+  that is no array: "`REDIM` in a header is for an array: `BYREF REDIM x()`". In the edition `qb64pe`: "`BYREF REDIM` in a
+  header needs the edition `next`".
+  <!-- src: tests\frontend\next_arrays_errors.bas; tests\frontend\params_redim_errors.bas -->
+- A fixed array for a `BYREF REDIM` parameter: "this argument may be resized, and `a` is a fixed array: declare it with
+  `DIM a() AS LONG` to resize it".
+  <!-- src: tests\frontend\next_arrays_errors.bas -->
 - `BYVAL` in a SUB's or FUNCTION's header: "expected `,` or `)`".
   <!-- src: tests\frontend\params_errors.bas -->
 

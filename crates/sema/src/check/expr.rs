@@ -8,7 +8,7 @@ use crate::{AddressWord, BinOp, ConvKind, Expr, ExprKind, Place, ProcId, ProcKin
 use qb64rust_base::fixes::Fix;
 use qb64rust_base::{Span, show_bytes};
 use qb64rust_builtins::Written;
-use qb64rust_syntax::SyntaxKind::{self, Minus, Number};
+use qb64rust_syntax::SyntaxKind::{self, Minus, Number, Plus};
 use qb64rust_syntax::ast;
 use qb64rust_syntax::tree::Tok;
 
@@ -43,7 +43,10 @@ impl Checker<'_> {
     /// as a [`Use::Value`] (spec `language/enums`, "A value of another type is refused"), and a reference as any
     /// but a [`Use::Any`].
     pub(super) fn expr_as(&mut self, node: ast::Expr, use_: Use) -> R<Expr> {
-        let e = self.expr_of(node, use_)?;
+        let mut e = self.expr_of(node, use_)?;
+        if self.next_numbers(e.span) {
+            e = self.one_type(e);
+        }
         if use_ != Use::Any && matches!(e.ty, crate::ref_types!()) {
             return Err(self.ref_refused(&e));
         }
@@ -138,6 +141,7 @@ impl Checker<'_> {
                     Use::Value | Use::Place | Use::Stored => Use::Value,
                 };
                 let mut e = self.expr_as(inner, inner_use)?;
+                self.mark_parens(e.span, span);
                 e.span = span;
                 Ok(e)
             }
@@ -206,6 +210,9 @@ impl Checker<'_> {
 
     pub(super) fn number(&mut self, t: Tok, negative: bool) -> R<Expr> {
         let span = t.span;
+        if self.next_numbers(span) {
+            return self.next_number(span, negative);
+        }
         match literal::number(self.text(span), negative) {
             // Held as C++ types its text, believed the suffix's type (design D7).
             Ok(NumLit::Int { value, ty, qb }) => Ok(Expr {
@@ -224,9 +231,17 @@ impl Checker<'_> {
                     kind: ExprKind::Float(text),
                 })
             }
-            Err(LitError::Overflow) => Err(self.error(span, "overflow")),
-            Err(LitError::Error(msg)) => Err(self.error(span, msg)),
-            Err(LitError::Unsupported(what)) => Err(self.unsupported(span, what)),
+            Err(e) => Err(self.literal_error(e, span)),
+        }
+    }
+
+    /// The diagnostic of a number that is no value.
+    pub(super) fn literal_error(&mut self, e: LitError, span: Span) -> Failed {
+        match e {
+            LitError::Overflow => self.error(span, "overflow"),
+            LitError::Error(msg) => self.error(span, msg),
+            LitError::Unsupported(what) => self.unsupported(span, what),
+            LitError::TooLarge(v, ty) => self.does_not_fit(span, v, ty),
         }
     }
 
@@ -234,6 +249,16 @@ impl Checker<'_> {
         let span = node.node().span();
         let op_tok = self.need(node.op(), span)?;
         let operand = self.need(node.operand(), span)?;
+        if op_tok.kind == Plus {
+            // Only the edition `next` parses it. It has no effect.
+            let mut e = self.expr(operand)?;
+            if !e.ty.is_numeric() {
+                return Err(self.error(op_tok.span, "unary `+` needs a number"));
+            }
+            self.mark_parens(e.span, span);
+            e.span = span;
+            return Ok(e);
+        }
         let op = if op_tok.kind == Minus {
             UnOp::Neg
         } else {
@@ -244,15 +269,15 @@ impl Checker<'_> {
             }
         };
         // A minus directly before a decimal literal is part of the literal (step C).
-        if let (UnOp::Neg, ast::Expr::Literal(lit)) = (op, operand) {
-            let t = self.need(lit.token(), span)?;
-            if t.kind == Number && self.text(t.span)[0] != b'&' {
-                let mut e = self.number(t, true)?;
-                e.span = span;
-                return Ok(e);
-            }
+        if op == UnOp::Neg
+            && let Some(e) = self.negated_literal(operand, span)?
+        {
+            return Ok(e);
         }
         let e = self.expr(operand)?;
+        if self.next_numbers(span) && e.ty.is_numeric() {
+            return Ok(self.next_prefix(op, span, e));
+        }
         let Ok(Typed::Num(typing)) = op_typing(Op::Un(op), (e.ty, e.qb), None) else {
             let shown = if op == UnOp::Neg {
                 "unary `-`".to_string()
@@ -279,6 +304,44 @@ impl Checker<'_> {
                 operand: Box::new(e),
             },
         })
+    }
+
+    /// `operand` with the minus before it, as the one value at `span`, when it is a decimal literal that takes the minus
+    /// into it.
+    pub(super) fn negated_literal(&mut self, operand: ast::Expr, span: Span) -> R<Option<Expr>> {
+        let ast::Expr::Literal(lit) = operand else {
+            return Ok(None);
+        };
+        let t = self.need(lit.token(), span)?;
+        // In the edition `next` a number of an unsigned type is no part of its minus: `-5~&` is -5.
+        let unsigned = self.next_numbers(span) && self.text(t.span).contains(&b'~');
+        if t.kind != Number || self.text(t.span)[0] == b'&' || unsigned {
+            return Ok(None);
+        }
+        let mut e = self.number(t, true)?;
+        self.mark_parens(e.span, span);
+        e.span = span;
+        Ok(Some(e))
+    }
+
+    /// In the edition `next`, the error of the signs between an operator and the string `rhs` of `node`, which the
+    /// parser drops before a number (spec `language/numeric-semantics`, "Signs before a value in the edition next").
+    pub(super) fn signs_before_string(&mut self, node: ast::BinExpr, rhs: &Expr) -> R<()> {
+        let sign = node
+            .node()
+            .child_tokens()
+            .skip(1)
+            .find(|t| matches!(t.kind, Plus | Minus));
+        match sign {
+            Some(t) if rhs.ty == Ty::Str && self.next_numbers(t.span) => {
+                let shown = show_bytes(self.text(t.span));
+                Err(self.error(
+                    t.span,
+                    format!("`{shown}` before a value needs a number, not a string (the edition `next`)"),
+                ))
+            }
+            _ => Ok(()),
+        }
     }
 
     fn binary(&mut self, node: ast::BinExpr) -> R<Expr> {
@@ -313,6 +376,7 @@ impl Checker<'_> {
         } else {
             (self.expr(l)?, self.expr(r)?)
         };
+        self.signs_before_string(node, &rhs)?;
         self.binary_of(op, (span, op_tok.span), lhs, rhs)
     }
 
@@ -320,6 +384,9 @@ impl Checker<'_> {
     /// part of [`Self::binary`] after its operands, which a compound assignment shares (design 2 of
     /// `compound-assign`).
     pub(super) fn binary_of(&mut self, op: BinOp, (span, op_at): (Span, Span), lhs: Expr, rhs: Expr) -> R<Expr> {
+        if self.next_numbers(span) && lhs.ty.is_numeric() && rhs.ty.is_numeric() {
+            return self.next_binary(op, span, lhs, rhs);
+        }
         let typing = match op_typing(Op::Bin(op), (lhs.ty, lhs.qb), Some((rhs.ty, rhs.qb))) {
             Ok(Typed::Num(t)) => t,
             Ok(Typed::Concat) => {
@@ -368,6 +435,7 @@ impl Checker<'_> {
             qb: typing.qb,
             kind: ExprKind::Binary {
                 op,
+                checked: false,
                 lhs: Box::new(lhs),
                 rhs: Box::new(rhs),
             },
@@ -417,7 +485,7 @@ impl Checker<'_> {
 
     /// Prepares an operand as `typing` says: a float rounded half to even to `_INTEGER64` first where the operator
     /// takes integers, then converted exactly to the computation type.
-    fn operand(&self, e: Expr, typing: &Typing, to: Ty) -> Expr {
+    pub(super) fn operand(&self, e: Expr, typing: &Typing, to: Ty) -> Expr {
         let e = if typing.round && e.ty.is_float() {
             conv(e, Ty::I64, ConvKind::RoundEven)
         } else {
@@ -532,11 +600,19 @@ impl Checker<'_> {
     /// `_BIT * n` target takes the value in its storage type; the emitter masks or sign-extends the store (design D5).
     /// A `STRING * n` target takes any string: libqb's `qbs_set` cuts or pads it (design D6).
     pub(super) fn store(&mut self, e: Expr, to: Ty) -> R<Expr> {
+        self.store_at(e, to, None)
+    }
+
+    /// [`Self::store`] into the place written at `target`.
+    pub(super) fn store_at(&mut self, e: Expr, to: Ty, target: Option<Span>) -> R<Expr> {
         match (e.ty == Ty::Str, to.is_string()) {
             (true, true) => return Ok(e),
             (false, false) => {}
             (true, false) => return Err(self.error(e.span, "cannot store a string in a number variable")),
             (false, true) => return Err(self.error(e.span, "cannot store a number in a string variable")),
+        }
+        if self.next_numbers(e.span) && e.ty.is_numeric() && to.is_numeric() {
+            return Ok(self.next_store(e, to, target));
         }
         let to = to.held_value();
         if e.ty.is_float() && to.is_int() {

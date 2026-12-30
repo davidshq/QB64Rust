@@ -152,7 +152,7 @@ Output:
 count is 6, but there are 5 games
 
 Runtime error: Line: 21 (in main module)
-_ASSERT failed (check console for description)
+_ASSERT failed (check console for description) (error 315)
 ```
 <!-- end generated -->
 
@@ -205,7 +205,7 @@ bug-stack.exe
 Game 1 took 88 moves
 Game 6 took
 Runtime error: Line: 18 (in main module)
-Subscript out of range
+Subscript out of range (error 9)
 Call stack:
   SUB ShowGame (bug-stack.bas:18)
   Main module (bug-stack.bas:13)
@@ -277,12 +277,12 @@ the wall at row 5, column 4 stops the player: expected 6, got 5
 its folder is kept: <temp>\qb64rust-test\…\tests\TestAWallAboveStopsThePlayer\temp
 
 --- ERROR maze_test.bas:TestTheDoorIsShutWhileGemsAreLeft
-Subscript out of range
+Subscript out of range (error 9)
   at maze.bas:87
 output:
   
   Runtime error: Line: 87 (in maze.bas)
-  Subscript out of range
+  Subscript out of range (error 9)
 its folder is kept: <temp>\qb64rust-test\…\tests\TestTheDoorIsShutWhileGemsAreLeft\temp
 
 --- FAIL maze_test.bas:TestAGemIsPickedUp
@@ -496,8 +496,8 @@ END SUB
 SUB DrawCircle (r AS INTEGER, c AS INTEGER, radius AS INTEGER, shade AS _UNSIGNED LONG)
     DIM x AS INTEGER
     DIM y AS INTEGER
-    x = (c - 1) * TILE + TILE / 2
-    y = (r - 1) * TILE + TILE / 2
+    x = (c - 1) * TILE + TILE \ 2
+    y = (r - 1) * TILE + TILE \ 2
     CIRCLE (x, y), radius, shade
     PAINT (x, y), shade
 END SUB

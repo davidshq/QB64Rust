@@ -1,7 +1,7 @@
 //! Modules (OpenSpec change `modules`; spec `language/modules`): finding a module's file, import cycles, and a
 //! module file built as a program. Each test writes its files into a temporary folder.
 
-use crate::support::{self, COMPILER_LIMIT, run};
+use crate::support::{self, COMPILER_LIMIT, run, write};
 use qb64rust_base::extensions::Extensions;
 use qb64rust_base::fixes::Fixes;
 use qb64rust_driver::{FileLoader, Frontend, frontend_at};
@@ -9,11 +9,6 @@ use std::path::Path;
 use std::process::Command;
 
 const ON: &str = "$EXTENSIONS:MODULES\n";
-
-fn write(path: &Path, text: &str) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, text).unwrap();
-}
 
 /// The front end of `main` (a path under `dir`, as written), with `project` as the project's folder when given.
 fn front(dir: &Path, main: &str, project: Option<&Path>) -> Frontend {
@@ -453,8 +448,7 @@ fn no_import_cycle() {
 fn a_module_file_is_not_a_program() {
     let d = tempfile::tempdir().unwrap();
     write(&d.path().join("words.bas"), &module("Words"));
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
+    let mut cmd = support::compiler();
     let o = run(
         cmd.current_dir(d.path()).arg("words.bas"),
         None,

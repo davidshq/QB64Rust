@@ -1,6 +1,6 @@
 # 78. Native code generation and program size, on the desktop, the web and phones
 
-**Status:** open until the user answers §9. Written by Claude on 2026-12-26. Steps 1 and 2 of §8 are built
+**Status:** the questions of §9 are answered (user, 2026-12-29). Written by Claude on 2026-12-26. Steps 1 and 2 of §8 are built
 (OpenSpec change `libqb-without-streams`). "Today" in this study means before them.
 
 **Question:** should QB64Rust generate machine code itself instead of C++? Would its programs then be tens of
@@ -284,10 +284,11 @@ covers both targets.
 
 ## 9. Questions for the user
 
-1. **A small web build for publishing (step 3)?** Claude recommends yes, after a speed measurement. It would be an
-   option, not the default for each run.
-2. **Is working with no C++ toolchain a goal in itself?** `studies\61` §7 asks the same. If yes, the next step is to
-   try the smaller toolchain of §4. If no, a native back end stays in
+All answered (user, 2026-12-29):
+
+1. **A small web build for publishing (step 3): yes**, as an option and not the default. A game's speed is measured
+   first, and the option is dropped if the game gets slower. It is a row of
    `docs\todo\someday\runtime-and-platforms.md`.
-3. **Are tens of kilobytes a goal in itself?** That means a new small runtime for console programs, beside libqb.
-   Claude recommends no: about 300 KB is within reach without one.
+2. **Working with no C++ toolchain is not a goal in itself.** Look again if people give up at installing the
+   toolchain. A second engine stays in the same file.
+3. **Tens of kilobytes is not a goal.** There is no second, small runtime.

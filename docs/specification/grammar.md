@@ -31,7 +31,7 @@ type_suffix = "~%%" | "~&&" | "~%&" | "~`" { digit } | "%%" | "%&" | "~%" | "~&"
 A name is a word that the extensions of `next` do not reserve. `value_name` is a name that can stand as a value.
 
 ```ebnf
-name       = <a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT, IMPORT, REF, NEW, NOTHING, TRY and CATCH as a part between dots> .
+name       = <a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT, IMPORT, REF, NEW, NOTHING, TRY, CATCH and FINALLY as a part between dots> .
 value_name = <a name other than AND, ELSE, EQV, IMP, MOD, NOT, OR, THEN, TO, XOR, _ANDALSO, _NEGATE and _ORELSE> .
 ```
 
@@ -213,10 +213,10 @@ Expression     = Operand Tail .
 Tail           = { Operation } .
 Operation      = BinaryOperator Operand | "^" PowerOperand .
 Operand        = { PrefixOperator } Primary .
-PowerOperand   = [ ( "-" { "+" } | "NOT" ) { PrefixOperator } ] Primary .
-PrefixOperator = "-" { "+" } | "NOT" | "_NEGATE" .
+PowerOperand   = [ ( "+" | "-" | "NOT" ) { PrefixOperator } ] Primary .
+PrefixOperator = "+" | "-" | "NOT" | "_NEGATE" .
 BinaryOperator = "=" | OtherOperator .
-OtherOperator  = ( "+" | "-" ) { "+" } | "*" | "/" | "\" | "MOD" | "<>" | "<" | ">" | "<=" | ">="
+OtherOperator  = "+" | "-" | "*" | "/" | "\" | "MOD" | "<>" | "<" | ">" | "<=" | ">="
                | "AND" | "OR" | "XOR" | "EQV" | "IMP" | "_ANDALSO" | "_ORELSE" .
 ```
 
@@ -244,7 +244,7 @@ InterpolatedString = interp_start { interp_text | "{" Expression "}" } interp_en
 An expression with no comparison and no logical operator outside parentheses:
 
 ```ebnf
-Sum = Operand { ( ( "+" | "-" ) { "+" } | "*" | "/" | "\" | "MOD" ) Operand | "^" PowerOperand } .
+Sum = Operand { ( "+" | "-" | "*" | "/" | "\" | "MOD" ) Operand | "^" PowerOperand } .
 ```
 
 In some statements a word at the start of an expression has another meaning: `USING` in a `PRINT`; `ERROR`,
@@ -262,7 +262,7 @@ end_name        = <a value_name other than IF, SELECT, SUB, FUNCTION, DEF, TYPE 
 
 ## 8. Constant expressions
 
-A constant's expression may have a `+` before an operand, and the operator `ROOT`.
+A constant's expression may have the operator `ROOT`.
 
 ```ebnf
 ConstExpression = ConstOperand { ( BinaryOperator | "^" | "ROOT" ) ConstOperand } .
@@ -314,7 +314,7 @@ ForBlock  = ForHeader Separator Body "NEXT" [ name ]
 ForChain  = ForHeader Separator Body "NEXT" name
           | ForHeader Separator Body ForChain "," name .
 ForHeader = "FOR" name [ Arguments ] [ "AS" Type ] "=" Expression "TO" Expression [ "STEP" Expression ]
-          | "FOR" "EACH" name "IN" Expression .
+          | "FOR" "EACH" name [ "AS" Type ] "IN" Expression .
 DoBlock   = "DO" LoopTest Separator Body "LOOP"
           | "DO" Separator Body "LOOP" [ LoopTest ] .
 LoopTest  = ( "WHILE" | "UNTIL" ) Expression .
@@ -331,7 +331,7 @@ case_name = <a value_name other than IS> .
 ```ebnf
 Procedure          = ( "SUB" | "FUNCTION" ) ProcedureHeader Separator Body "END" ( "SUB" | "FUNCTION" ) .
 ProcedureHeader    = DeclaredName [ "(" [ Parameter { "," Parameter } ] ")" ] [ "STATIC" | Results ] .
-Parameter          = [ "BYREF" ] ParameterName | "BYVAL" ParameterRest | "BYREF" ModeAsName .
+Parameter          = [ "BYREF" [ "REDIM" ] ] ParameterName | "BYVAL" ParameterRest | "BYREF" ModeAsName .
 ParameterName      = parameter_name ParameterRest .
 ParameterRest      = [ "(" { array_mark } ")" ] [ "AS" Type ] .
 ModeAsName         = [ "(" { array_mark } ")" [ "AS" Type ] ] .
@@ -405,7 +405,9 @@ ErrorStatement = TryBlock
                | "ON" "KEY" Arguments EventAction
                | "RESUME" [ JumpTarget ]
                | "ERROR" Expression [ "," Expression ] .
-TryBlock       = "TRY" Separator Body "CATCH" Separator Body "END" "TRY" .
+TryBlock       = "TRY" Separator Body TryParts "END" "TRY" .
+TryParts       = "CATCH" Separator Body [ "FINALLY" Separator Body ]
+               | "FINALLY" Separator Body .
 EventWord      = "TIMER" | "STRIG" | "PEN" | "COM" | "UEVENT" .
 EventAction    = "GOSUB" JumpTarget | ( event_name | number ) [ Expression ] .
 event_name     = <a name other than GOSUB> .

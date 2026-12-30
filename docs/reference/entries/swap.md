@@ -34,6 +34,10 @@ An element whose index is out of range raises error 9. After it, the exchange is
 element, as in QB64pe.
 <!-- src: language/builtin-statements "SWAP" -->
 
+In the edition `next` the indexes of the first place are computed before those of the second. In the edition `qb64pe` it is
+the other way round for two records.
+<!-- src: crates\driver\tests\it\source_order.rs -->
+
 With the language extension `COLLECTIONS`, two lists of the same type may be swapped: each then holds the other's
 items ([`LIST`](list.md)). A list's item cannot be swapped; assign it through a variable instead.
 <!-- src: language/collections "What a list or a map is refused for"; language/collections "An item is not every statement's target"; verification\v85_d8_list_values -->

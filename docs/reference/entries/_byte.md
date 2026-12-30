@@ -24,6 +24,10 @@ A floating-point value stored into a `_BYTE` is first narrowed to SINGLE, then r
 In arithmetic, a `_BYTE` is widened to a 32-bit integer: with `b~%% = 255`, `b~%% + 1` is 256.
 <!-- src: language/numeric-semantics "Arithmetic with unsigned, narrow and bit operands" -->
 
+In the edition `next`, a value outside the range raises error 6 and is not stored, and `b = 200` is a compile error that names
+`_UNSIGNED _BYTE` ([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\generated_stores.bas; tests\frontend\next_numbers_errors.bas -->
+
 ## Errors
 
 - `BYTE` without its underscore is no type: "no type is named `BYTE`".

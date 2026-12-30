@@ -108,6 +108,17 @@ fn items_in_statements_and_for_each() {
     );
 }
 
+/// A `FOR EACH` line that declares its variable (OpenSpec change `next-declarations`).
+#[test]
+fn a_for_each_line_with_a_type() {
+    assert_eq!(
+        format(
+            "$extensions:diminit\ndim names as list of string\nfor each n as string in names : print N : next N\nfor each v  as list of long in [ [1] ]\nnext\n"
+        ),
+        "$extensions:diminit\nDim names As List Of String\nFor Each n As String In names: Print n: Next n\nFor Each v As List Of Long In [[1]]\nNext\n"
+    );
+}
+
 /// An operation after an item, a member and a map, and a map's `Keys`.
 #[test]
 fn operations_after_an_item_a_member_and_a_map() {

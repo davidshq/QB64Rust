@@ -118,6 +118,8 @@ pub struct Fake {
     pub seen: Vec<Value>,
     /// Offers no `writeMemory`, as `lldb-dap` 20 and older (it is offered by default, as the newer one does).
     pub no_write_memory: bool,
+    /// What `lldb` says to a command of its own that starts so.
+    pub said: Vec<(&'static str, String)>,
 }
 
 /// A frame as `lldb-dap` gives it.
@@ -180,6 +182,11 @@ impl Fake {
                     let data: Vec<u8> = words.map(|b| u8::try_from(b).unwrap()).collect();
                     self.write(at, &data);
                     Ok(json!({"result": ""}))
+                } else if let Some((_, said)) = e
+                    .strip_prefix('`')
+                    .and_then(|c| self.said.iter().find(|(start, _)| c.starts_with(start)))
+                {
+                    Ok(json!({"result": said}))
                 } else if let Some(name) = e.strip_prefix("(unsigned long long)") {
                     self.pointers
                         .get(name)

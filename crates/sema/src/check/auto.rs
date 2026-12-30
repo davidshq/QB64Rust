@@ -217,7 +217,7 @@ fn auto_text(name: &str) -> &'static str {
 /// Why the evaluator did not compute a value.
 fn reason(p: Problem) -> String {
     match p {
-        Problem::Error(msg) => msg,
+        Problem::Error(msg) | Problem::OldRunTime(msg) => msg,
         Problem::Unsupported(what) => what,
     }
 }

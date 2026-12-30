@@ -7,6 +7,7 @@
 //! procedure's constant is visible in that procedure from its line on, and may reuse the name of a main constant
 //! or variable. A parameter with a main constant's name hides the constant.
 
+use super::numbers::Mark;
 use super::{Checker, R, decl};
 use crate::consteval::{self, FloatTy, Problem, Value};
 use crate::f80::Integral;
@@ -131,6 +132,11 @@ impl Checker<'_> {
                 return Err(self.error(at, "a constant of an enum takes no `AS`: `CONST name = Hue.Red`"));
             }
             Some(member) => member,
+            None if self.next_numbers(value_node.node().span()) => {
+                let value = self.next_constant(value_node)?;
+                let to = suffix.or(declared.map(|(ty, _)| ty));
+                self.next_settle(value, to, name_tok.span)?
+            }
             None => {
                 let value = self.const_value(value_node)?;
                 let value = self.problem(consteval::reread(value, true), value_node.node().span())?;
@@ -194,6 +200,9 @@ impl Checker<'_> {
         if in_colors {
             self.color_consts.insert(id);
         }
+        if suffix.is_none() && declared.is_none() {
+            self.plain_consts.insert(id);
+        }
         if fell_back {
             self.fell_back.insert(id);
         }
@@ -207,7 +216,7 @@ impl Checker<'_> {
     /// is, of the variable's kind, stored when the program starts ([`crate::Program::start_values`]). A whole number
     /// that does not fit the variable's type is an error, as the edition `next` makes a written number that does not
     /// fit where it is stored.
-    pub(super) fn static_value(&mut self, id: crate::VarId, v: ast::DimValue) -> R<()> {
+    pub(super) fn static_value(&mut self, id: crate::VarId, name: Span, v: ast::DimValue) -> R<()> {
         let e = self.need(v.expr(), v.node().span())?;
         let span = e.node().span();
         let ty = self.prog.var(id).ty;
@@ -237,15 +246,23 @@ impl Checker<'_> {
             let msg = format!("a `STATIC` variable of the type `{shown}` takes no value: assign it in the procedure");
             return Err(self.error(span, msg));
         }
+        let mismatch = |c: &mut Self, string: bool| match (to == Ty::Str, string) {
+            (false, true) => Err(c.error(span, "cannot store a string in a number variable")),
+            (true, false) => Err(c.error(span, "cannot store a number in a string variable")),
+            _ => Ok(()),
+        };
+        if self.next_numbers(span) {
+            let value = self.next_constant(e)?;
+            mismatch(self, matches!(value.value, super::constants_next::Known::Text(_)))?;
+            let (held, value) = self.next_settle(value, Some(to), name)?;
+            self.prog.start_values.push((id, literal_expr(span, held, value)));
+            return Ok(());
+        }
         consteval::take_fallback();
         let value = self.const_value(e)?;
         let value = self.problem(consteval::reread(value, true), span)?;
         consteval::take_fallback();
-        match (to == Ty::Str, matches!(value, Value::Str(_))) {
-            (false, true) => return Err(self.error(span, "cannot store a string in a number variable")),
-            (true, false) => return Err(self.error(span, "cannot store a number in a string variable")),
-            _ => {}
-        }
+        mismatch(self, matches!(value, Value::Str(_)))?;
         if to.is_int() && !int_fits(to, &value) {
             let msg = format!("the value does not fit the `{}` variable", self.prog.type_name(ty));
             return Err(self.error(span, msg));
@@ -363,6 +380,16 @@ impl Checker<'_> {
             let shown = show_bytes(self.text(t.span));
             return Err(self.unsupported(t.span, format!("a string constant with a number suffix: `{shown}`")));
         }
+        if self.next_numbers(span) {
+            if let Some(to) = suffix.filter(|&s| s.is_int() && s != c.ty) {
+                self.constant_as(&c, to, span)?;
+            }
+            if suffix.is_none() && self.plain_consts.contains(&id) {
+                self.marks.insert(span, Mark::Written);
+            } else if c.ty == Ty::U32 && self.color_consts.contains(&id) {
+                self.marks.insert(span, Mark::Color);
+            }
+        }
         let to = suffix.unwrap_or(c.ty);
         let bit = |t: Ty| matches!(t, Ty::Bit { .. });
         if to != c.ty && (bit(to) || bit(c.ty)) {
@@ -450,9 +477,9 @@ impl Checker<'_> {
         self.error(span, msg)
     }
 
-    fn problem<T>(&mut self, r: Result<T, Problem>, span: Span) -> R<T> {
+    pub(super) fn problem<T>(&mut self, r: Result<T, Problem>, span: Span) -> R<T> {
         r.map_err(|p| match p {
-            Problem::Error(msg) => self.error(span, msg),
+            Problem::Error(msg) | Problem::OldRunTime(msg) => self.error(span, msg),
             Problem::Unsupported(what) => self.unsupported(span, what),
         })
     }
@@ -463,6 +490,9 @@ impl Checker<'_> {
     /// `v56_x14`, `x29`). A string is an error.
     pub(super) fn const_integer(&mut self, node: ast::Expr) -> R<i64> {
         let span = node.node().span();
+        if self.next_numbers(span) {
+            return self.next_const_integer(node);
+        }
         consteval::take_fallback();
         let value = self.const_value(node)?;
         let value = self.problem(consteval::reread(value, true), span)?;
@@ -489,117 +519,22 @@ impl Checker<'_> {
             }
             ast::Expr::NameRef(n) => {
                 let t = self.need(n.name(), span)?;
-                let (name, suffix) = self.split_name(t)?;
-                let shown = show_bytes(self.text(t.span));
-                if self.is_gl_constant(&name) {
-                    let msg = format!("`{shown}` is an OpenGL constant, which a `CONST` cannot name");
-                    return Err(self.error(t.span, msg));
+                let Some(id) = self.const_name(t)? else {
+                    return Ok(Value::float(consteval::pi(), FloatTy::Float));
+                };
+                let c = self.prog.constant(id);
+                let v = consteval::lookup(c.ty, &c.value);
+                // A constant that took the correctly rounded value passes it on (D-026).
+                if self.fell_back.contains(&id) {
+                    consteval::fell_back();
                 }
-                // An enum's member, `Hue.Red`, is no number here (spec `language/enums`, "A value of another type
-                // is refused"); alone it is the value of a `CONST`, which `enum_const` takes.
-                if let Some(member) = self.enum_member_use(t)
-                    && let Ty::Enum(id) = member?.qb
-                {
-                    return Err(self.enum_in_constant(id, &shown, t.span));
-                }
-                self.auto_const(&name, t.span)?;
-                match (self.visible_const(&name), suffix) {
-                    // With a suffix or without, the constant itself, with its own value and type (the old
-                    // evaluator drops the suffix, design D6; measured, `verification\v45_b_asc_suffix`), but a
-                    // string suffix on a number or a number suffix on a string is an error (`v45_x21`–`x23`).
-                    (Some(id), suffix) => {
-                        let c = self.prog.constant(id);
-                        // A constant of an enum, as a member above.
-                        if let Ty::Enum(e) = c.ty {
-                            return Err(self.enum_in_constant(e, &shown, t.span));
-                        }
-                        let string = c.ty == Ty::Str;
-                        if suffix.is_some_and(|s| (s == Ty::Str) != string) {
-                            return Err(self.error(t.span, format!("type mismatch: `{shown}`")));
-                        }
-                        // The old compiler's first pass includes the colour file at the `$COLOR` line, so a `CONST`
-                        // above it does not know the colours (measured, `verification\v45_x59`).
-                        if self.color_consts.contains(&id)
-                            && self
-                                .first_color
-                                .zip(self.stmt.const_at)
-                                .is_some_and(|(color, at)| at < color)
-                        {
-                            let msg = format!(
-                                "`{shown}` is a `$COLOR` constant, which a `CONST` above the `$COLOR` line cannot name"
-                            );
-                            return Err(self.error(t.span, msg));
-                        }
-                        let v = consteval::lookup(c.ty, &c.value);
-                        // A constant that took the correctly rounded value passes it on (D-026).
-                        if self.fell_back.contains(&id) {
-                            consteval::fell_back();
-                        }
-                        self.stmt.names.push((SymbolKind::Const(id), t.span));
-                        Ok(v)
-                    }
-                    // Measured, `verification\v43_x06`: `CHR$ 65` is an error.
-                    (None, _) if self.word(t) == "CHR$" => {
-                        Err(self.error(t.span, format!("`{shown}` needs its code in parentheses")))
-                    }
-                    // `_PI` alone is pi (`const_eval.bas` `Numeric&`); another function's name alone is an error.
-                    (None, None) if self.word(t) == "_PI" => Ok(Value::float(consteval::pi(), FloatTy::Float)),
-                    (None, _) if consteval::function_arity(&self.word(t)).is_some() => {
-                        Err(self.error(t.span, format!("`{shown}` needs its arguments in parentheses")))
-                    }
-                    // A `CONST` of this name above was refused, which explains this use, also where a use of the
-                    // name since made it an implicit variable. A variable declared since keeps its error below.
-                    (None, _) if self.refused_const(&name) && !self.is_declared_variable(&name) => {
-                        Err(self.quiet_failure())
-                    }
-                    // Measured: a variable is an error (`v17_e_err_const_var`). Another name may be a constant
-                    // of an auto-included file (`$COLOR`), or one whose `CONST` was not supported.
-                    (None, _) if self.is_variable_name(&name) => {
-                        // Spec `language/collections`, "What a list or a map is refused for": the error names the type.
-                        let ty = self.lookup_var(name.clone(), None).map(|v| self.prog.var(v).ty);
-                        if let Some(ty @ (Ty::List(_) | Ty::Map(_))) = ty {
-                            let ty_name = self.prog.type_name(ty);
-                            let msg = format!("`{shown}` is a `{ty_name}` variable, and a `CONST` takes no variable");
-                            return Err(self.error(t.span, msg));
-                        }
-                        Err(self.error(t.span, format!("`{shown}` is a variable, not a constant")))
-                    }
-                    // A built-in function's name is no constant's (measured, `verification\v43_x40`: `CONST c =
-                    // _ERRORLINE` is an error).
-                    (None, suffix) if find_function_form(name.as_bytes(), suffix == Some(Ty::Str)).is_some() => {
-                        Err(self.error(t.span, format!("`{shown}` cannot be used in a `CONST`")))
-                    }
-                    // A `CONST` of this name above may be one this compiler did not take (an error, a mark, a body
-                    // not reached); any other name is an error (measured: "Unexpected element 'B'" for an
-                    // undefined name, a constant defined below, a SUB's, a label's, a FUNCTION's or an array's name,
-                    // upstream `const/undefined_argument*`, `verification` `v51_x44`-`x49`, `x52`, `x53`).
-                    (None, _) if self.const_above(&name) => {
-                        Err(self.unsupported(t.span, format!("`{shown}`, not a constant defined so far")))
-                    }
-                    (None, _) => Err(self.error(t.span, format!("`{shown}` is no constant defined above"))),
-                }
+                self.stmt.names.push((SymbolKind::Const(id), t.span));
+                Ok(v)
             }
             ast::Expr::Call(call) => {
-                let t = self.need(call.name(), span)?;
-                let shown = show_bytes(self.text(t.span));
-                let word = self.word(t);
-                if consteval::function_arity(&word).is_none() {
-                    return Err(self.error(t.span, format!("`{shown}` cannot be used in a `CONST`")));
-                }
-                let args = call.arg_list().map(ast::ArgList::args).unwrap_or_default();
-                if word == "CHR$" && !matches!(args[..], [Some(_)]) {
-                    // Measured: `CHR$()` and `CHR$(1, 2)` are errors (`verification\v43_x04`, `x05`).
-                    return Err(self.error(t.span, format!("`{shown}` in a `CONST` takes one code")));
-                }
+                let (word, args) = self.const_call(call, span)?;
                 let mut values = Vec::new();
                 for arg in args {
-                    // Measured, `verification\v45_x11`, `x14`: `SIN()` is an error.
-                    let Some(arg) = arg else {
-                        return Err(self.error(
-                            t.span,
-                            format!("`{shown}` in a `CONST` needs a value for each argument"),
-                        ));
-                    };
                     // Each argument is computed and read back as a parenthesised group is.
                     let v = self.const_value(arg)?;
                     values.push(self.problem(consteval::reread(v, false), arg.node().span())?);
@@ -635,27 +570,156 @@ impl Checker<'_> {
                 self.problem(consteval::unary(op, &v), span)
             }
             ast::Expr::Bin(bin) => self.const_binary(bin),
-            ast::Expr::Field(f) => Err(self.field(f)),
-            ast::Expr::Item(_) => Err(self.error(span, "a `CONST`'s value is known when compiling: no list's item")),
-            ast::Expr::List(_) => Err(self.error(span, "a `CONST` cannot be a list")),
+            ast::Expr::Field(_)
+            | ast::Expr::Item(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_) => Err(self.not_constant(node)),
+        }
+    }
+
+    /// The constant that the name `t` means in a constant expression, or `None` for `_PI` alone.
+    pub(super) fn const_name(&mut self, t: Tok) -> R<Option<ConstId>> {
+        let (name, suffix) = self.split_name(t)?;
+        let shown = show_bytes(self.text(t.span));
+        if self.is_gl_constant(&name) {
+            let msg = format!("`{shown}` is an OpenGL constant, which a `CONST` cannot name");
+            return Err(self.error(t.span, msg));
+        }
+        // An enum's member, `Hue.Red`, is no number here (spec `language/enums`, "A value of another type
+        // is refused"); alone it is the value of a `CONST`, which `enum_const` takes.
+        if let Some(member) = self.enum_member_use(t)
+            && let Ty::Enum(id) = member?.qb
+        {
+            return Err(self.enum_in_constant(id, &shown, t.span));
+        }
+        self.auto_const(&name, t.span)?;
+        match (self.visible_const(&name), suffix) {
+            // With a suffix or without, the constant itself, with its own value and type (the old
+            // evaluator drops the suffix, design D6; measured, `verification\v45_b_asc_suffix`), but a
+            // string suffix on a number or a number suffix on a string is an error (`v45_x21`–`x23`).
+            (Some(id), suffix) => {
+                let c = self.prog.constant(id);
+                // A constant of an enum, as a member above.
+                if let Ty::Enum(e) = c.ty {
+                    return Err(self.enum_in_constant(e, &shown, t.span));
+                }
+                let string = c.ty == Ty::Str;
+                if suffix.is_some_and(|s| (s == Ty::Str) != string) {
+                    return Err(self.error(t.span, format!("type mismatch: `{shown}`")));
+                }
+                // The old compiler's first pass includes the colour file at the `$COLOR` line, so a `CONST`
+                // above it does not know the colours (measured, `verification\v45_x59`).
+                if self.color_consts.contains(&id)
+                    && self
+                        .first_color
+                        .zip(self.stmt.const_at)
+                        .is_some_and(|(color, at)| at < color)
+                {
+                    let msg = format!(
+                        "`{shown}` is a `$COLOR` constant, which a `CONST` above the `$COLOR` line cannot name"
+                    );
+                    return Err(self.error(t.span, msg));
+                }
+                Ok(Some(id))
+            }
+            // Measured, `verification\v43_x06`: `CHR$ 65` is an error.
+            (None, _) if self.word(t) == "CHR$" => {
+                Err(self.error(t.span, format!("`{shown}` needs its code in parentheses")))
+            }
+            // `_PI` alone is pi (`const_eval.bas` `Numeric&`); another function's name alone is an error.
+            (None, None) if self.word(t) == "_PI" => Ok(None),
+            (None, _) if consteval::function_arity(&self.word(t)).is_some() => {
+                Err(self.error(t.span, format!("`{shown}` needs its arguments in parentheses")))
+            }
+            // A `CONST` of this name above was refused, which explains this use, also where a use of the
+            // name since made it an implicit variable. A variable declared since keeps its error below.
+            (None, _) if self.refused_const(&name) && !self.is_declared_variable(&name) => Err(self.quiet_failure()),
+            // Measured: a variable is an error (`v17_e_err_const_var`). Another name may be a constant
+            // of an auto-included file (`$COLOR`), or one whose `CONST` was not supported.
+            (None, _) if self.is_variable_name(&name) => {
+                // Spec `language/collections`, "What a list or a map is refused for": the error names the type.
+                let ty = self.lookup_var(name.clone(), None).map(|v| self.prog.var(v).ty);
+                if let Some(ty @ (Ty::List(_) | Ty::Map(_))) = ty {
+                    let ty_name = self.prog.type_name(ty);
+                    let msg = format!("`{shown}` is a `{ty_name}` variable, and a `CONST` takes no variable");
+                    return Err(self.error(t.span, msg));
+                }
+                Err(self.error(t.span, format!("`{shown}` is a variable, not a constant")))
+            }
+            // A built-in function's name is no constant's (measured, `verification\v43_x40`: `CONST c =
+            // _ERRORLINE` is an error).
+            (None, suffix) if find_function_form(name.as_bytes(), suffix == Some(Ty::Str)).is_some() => {
+                Err(self.error(t.span, format!("`{shown}` cannot be used in a `CONST`")))
+            }
+            // A `CONST` of this name above may be one this compiler did not take (an error, a mark, a body
+            // not reached); any other name is an error (measured: "Unexpected element 'B'" for an
+            // undefined name, a constant defined below, a SUB's, a label's, a FUNCTION's or an array's name,
+            // upstream `const/undefined_argument*`, `verification` `v51_x44`-`x49`, `x52`, `x53`).
+            (None, _) if self.const_above(&name) => {
+                Err(self.unsupported(t.span, format!("`{shown}`, not a constant defined so far")))
+            }
+            (None, _) => Err(self.error(t.span, format!("`{shown}` is no constant defined above"))),
+        }
+    }
+
+    /// The function that `call` names in a constant expression, in capitals, and its arguments.
+    pub(super) fn const_call<'t>(&mut self, call: ast::CallExpr<'t>, span: Span) -> R<(String, Vec<ast::Expr<'t>>)> {
+        let t = self.need(call.name(), span)?;
+        let shown = show_bytes(self.text(t.span));
+        let word = self.word(t);
+        if consteval::function_arity(&word).is_none() {
+            return Err(self.error(t.span, format!("`{shown}` cannot be used in a `CONST`")));
+        }
+        let args = call.arg_list().map(ast::ArgList::args).unwrap_or_default();
+        if word == "CHR$" && !matches!(args[..], [Some(_)]) {
+            // Measured: `CHR$()` and `CHR$(1, 2)` are errors (`verification\v43_x04`, `x05`).
+            return Err(self.error(t.span, format!("`{shown}` in a `CONST` takes one code")));
+        }
+        let mut given = Vec::with_capacity(args.len());
+        for arg in args {
+            // Measured, `verification\v45_x11`, `x14`: `SIN()` is an error.
+            let Some(arg) = arg else {
+                return Err(self.error(
+                    t.span,
+                    format!("`{shown}` in a `CONST` needs a value for each argument"),
+                ));
+            };
+            given.push(arg);
+        }
+        Ok((word, given))
+    }
+
+    /// The error of an expression that no `CONST` takes.
+    pub(super) fn not_constant(&mut self, node: ast::Expr) -> super::Failed {
+        let span = node.node().span();
+        match node {
+            ast::Expr::Field(f) => self.field(f),
+            ast::Expr::Item(_) => self.error(span, "a `CONST`'s value is known when compiling: no list's item"),
+            ast::Expr::List(_) => self.error(span, "a `CONST` cannot be a list"),
             // Spec `language/string-interpolation`; design 8 of `string-interpolation`.
-            ast::Expr::Interp(_) => Err(self.error(
+            ast::Expr::Interp(_) => self.error(
                 span,
                 "a `CONST` cannot be an interpolated string: join plain strings with `+`, or use a variable",
-            )),
+            ),
             // Spec `language/shared-records`.
             ast::Expr::New(_) | ast::Expr::Nothing(_) => {
-                Err(self.error(span, "a `CONST` cannot be a shared record: use a variable"))
+                self.error(span, "a `CONST` cannot be a shared record: use a variable")
             }
+            ast::Expr::Literal(_)
+            | ast::Expr::NameRef(_)
+            | ast::Expr::Call(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_) => unreachable!("a `CONST` takes it"),
         }
     }
 
     /// A prefix operator that is no sign.
-    fn const_unary_op(&mut self, t: Tok) -> R<UnOp> {
+    pub(super) fn const_unary_op(&mut self, t: Tok) -> R<UnOp> {
         match self.word(t).as_str() {
             "NOT" => Ok(UnOp::Not),
-            // Only the edition `next` allows it (Q20 of the specification).
-            "_NEGATE" if self.settings.next_forms => Ok(UnOp::Negate),
             other => Err(self.unsupported(t.span, format!("operator `{other}` in a `CONST`"))),
         }
     }
@@ -674,12 +738,13 @@ impl Checker<'_> {
             return Err(self.unsupported(op_tok.span, format!("operator `{shown}`")));
         };
         let short = matches!(op, BinOp::AndAlso | BinOp::OrElse);
-        if short && !self.settings.next_forms {
-            // Measured: "Unexpected element '_ANDALSO'". Only the edition `next` allows them (Q20).
+        if short {
+            // Measured: "Unexpected element '_ANDALSO'". Only the edition `next` allows them (Q20), which does not
+            // come here (`constants_next.rs`).
             return Err(self.unsupported(op_tok.span, "`_ANDALSO` and `_ORELSE` in a `CONST`"));
         }
         let (l, r) = (self.need(bin.lhs(), span)?, self.need(bin.rhs(), span)?);
-        let logical = short || matches!(op, BinOp::And | BinOp::Or | BinOp::Xor | BinOp::Eqv | BinOp::Imp);
+        let logical = matches!(op, BinOp::And | BinOp::Or | BinOp::Xor | BinOp::Eqv | BinOp::Imp);
         if !logical && (prefix_op(self, l) == Some(UnOp::Not) || prefix_op(self, r) == Some(UnOp::Not)) {
             return Err(self.unsupported(span, "`NOT` as an operand in a `CONST`"));
         }

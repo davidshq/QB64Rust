@@ -576,6 +576,10 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                     expr(p, start, d + 2, out);
                 }
             }
+            StmtKind::Reset(v) => {
+                let t = ty(p, p.var(*v).ty);
+                line(out, &format!("Reset {}:{t}", var_name(p, *v)));
+            }
             StmtKind::EraseParam { array } => {
                 let t = ty(p, p.var(*array).ty);
                 line(out, &format!("EraseParam {}:{t}", var_name(p, *array)));
@@ -715,6 +719,7 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                 start,
                 end,
                 step,
+                exact,
                 body,
                 end_line,
                 ..
@@ -722,9 +727,10 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                 line(
                     out,
                     &format!(
-                        "For {}:{} counting in {} (NEXT line {end_line})",
+                        "For {}:{} counting{} in {} (NEXT line {end_line})",
                         place_text(p, var),
                         ty(p, p.place_ty(var)),
+                        if *exact { " exactly" } else { "" },
                         ty(p, *temp)
                     ),
                 );
@@ -851,14 +857,18 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
             StmtKind::Try {
                 body,
                 catch,
-                catch_line,
+                finally,
                 end_line,
             } => {
                 line(out, &format!("Try (END TRY line {end_line})"));
                 heading(out, "Body");
                 stmts(p, body, d + 2, out);
-                heading(out, &format!("Catch line {catch_line}"));
-                stmts(p, catch, d + 2, out);
+                for (name, part) in [("Catch", catch), ("Finally", finally)] {
+                    if let Some(part) = part {
+                        heading(out, &format!("{name} line {}", part.line));
+                        stmts(p, &part.stmts, d + 2, out);
+                    }
+                }
             }
         }
     }
@@ -975,8 +985,9 @@ fn expr(p: &Program, e: &Expr, depth: usize, out: &mut String) {
             writeln!(out, "{pad}Convert {how:?} : {types}").unwrap();
             expr(p, from, depth + 1, out);
         }
-        ExprKind::Binary { op, lhs, rhs } => {
-            writeln!(out, "{pad}Binary {op:?} : {types}").unwrap();
+        ExprKind::Binary { op, checked, lhs, rhs } => {
+            let how = if *checked { " checked" } else { "" };
+            writeln!(out, "{pad}Binary {op:?}{how} : {types}").unwrap();
             expr(p, lhs, depth + 1, out);
             expr(p, rhs, depth + 1, out);
         }

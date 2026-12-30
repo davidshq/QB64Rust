@@ -146,6 +146,7 @@ A program behaves as QB64pe's build of it on an Apple silicon Mac does. QB64pe t
 | `-p` | Remove libqb's built objects first, so that the next build makes them again; alone, it does only that |
 | `-w` | Print warnings too, the warnings about likely mistakes among them; see [Warnings about likely mistakes](#warnings-about-likely-mistakes) |
 | `-q` | Print less while building |
+| `--check` | Check the program and print its errors, with `-w` its warnings too; writes no file |
 | `-z` | Check the program and write its C++ without building an executable |
 | `-y` | Lay the file out as QB64pe's IDE does; give the result with `-o <out.bas>`. Only a syntax error stops it: a program with another error, such as a SUB that is not defined, is still laid out and the errors are printed. An include file can be laid out alone (`qb64rust -y lib.bm -o out.bm`); a variable it does not declare keeps the letter case it has |
 | `--program <main.bas>` | With `-y` only: lay the input file out as a file of this program, as the editor does (`qb64rust -y lib/turn.bm --program game.bas -o out.bm`). Its names take the program's spelling, the settings file is the one found from the program, and the rewrites apply when the program has no error. Only the input file is laid out. It is an error when the program does not include the file |
@@ -256,9 +257,10 @@ auto-layout = true       # space each statement and spell its keywords; false ch
 one-statement-per-line = false   # true: x = 0: y = 0 becomes two lines
 block-if = false                 # true: IF a THEN x = 1 becomes a block IF with END IF
 call-parens = false              # true: Show 3, 4 becomes Show(3, 4)
+call-keyword = false             # true, with call-parens: Show 3, 4 becomes CALL Show(3, 4)
 ```
 
-  The last three are not QB64pe's, and all are off by default. With `one-statement-per-line`, each statement of a
+  The last four are not QB64pe's, and all are off by default. With `one-statement-per-line`, each statement of a
   line packed with colons goes on a line of its own. A statement after `CASE 1:`, after a block's `ELSE` or after
   `ELSEIF … THEN` moves to its own line too. A single-line `IF` stays whole. With `block-if`, a single-line `IF`
   becomes a block: `IF a THEN`, its statements one level in, `ELSE` if it has one, and `END IF`. `IF a THEN 100`
@@ -273,12 +275,18 @@ call-parens = false              # true: Show 3, 4 becomes Show(3, 4)
 
   With `call-parens` (`-f:CallParens=true`), each call of a SUB, and each operation of a list or a map written as
   a statement, is written with its arguments in parentheses and no `CALL`: `Show 3, 4` and `CALL Show(3, 4)`
-  become `Show(3, 4)`, and `Bump n` becomes `Bump(n)`. This is the form the language extension `CALLPARENS` asks
-  for, and the program does the same once it is on. `Bump (n)` passes a copy of `n`, so it becomes `Bump((n))`,
-  and `-y` writes a note that names each such line. Built-in statements and calls with no arguments stay as they
-  are. The rewrite does not turn the extension on: add `$EXTENSIONS:CALLPARENS`, `callparens = true` under
-  `[extensions]`, or the edition `next`. A project already in `next` turns the extension off with
-  `callparens = false` under `[extensions]` while it runs the rewrite, since its old calls do not compile.
+  become `Show(3, 4)`, and `Bump n` becomes `Bump(n)`. A call with no arguments gets empty parentheses, `Refresh()`,
+  so that it reads as a call. This is the form the language extension `CALLPARENS` asks for, and the program does the
+  same once it is on. `Bump (n)` passes a copy of `n`, so it becomes `Bump((n))`, and `-y` writes a note that names
+  each such line. Built-in statements stay as they are, and so does a call on lines joined with `_`. The rewrite does
+  not turn the extension on, and without it `Show(3, 4)` and `Refresh()` do not compile: add
+  `$EXTENSIONS:CALLPARENS`, `callparens = true` under `[extensions]`, or the edition `next`. A project already in
+  `next` turns the extension off with `callparens = false` under `[extensions]` while it runs the rewrite, since its
+  old calls do not compile.
+
+  With `call-keyword` as well (`-f:CallKeyword=true`), the calls are written with `CALL`: `CALL Show(3, 4)` and
+  `CALL Refresh()`. They mean the same with and without `CALLPARENS`. An operation of a list or a map takes no
+  `CALL`, so it stays `names.Add("Ann")`. `call-keyword` alone does nothing, and `-y` warns of it.
 
   A key that is not there keeps its default, or the VS Code setting. A `-f:` layout setting on the command line wins
   over the file, and the file wins over `--format-default` and over the VS Code settings. So
@@ -594,6 +602,8 @@ stop a build and never change the program.
 | `chr-above-127` | `CHR$` of a number from 128 to 255 in a program whose strings are UTF-8. Such a byte is no character by itself there; `Text.Char$` gives the character code page 437 has at that byte. Given in included files too | ``` `CHR$(196)` is one byte, which is no character by itself in a UTF-8 string: … ``` |
 | `hides-standard-module` | An `IMPORT Text` that finds a file `text.bas` of your own, so the standard module `Text` is not used. Write `IMPORT Text FROM "text.bas"` to say the file is meant | ``` `Text` is the file `text.bas`, so the standard module `Text` is not used: … ``` |
 | `gosub-no-return` | A `GOSUB` routine in a SUB or FUNCTION that can leave the procedure without `RETURN`: by `EXIT SUB`, by `END SUB`, or by a `GOTO` that leads to one. The program has one stack of `GOSUB`s, so the caller's next `RETURN` can then stop the program. QuickBASIC 4.5 and PDS 7.1 dropped the entry, so old programs have this. Let the routine set a flag and `RETURN`, and make the jump after the `GOSUB`. Given in included files too | ``the GOSUB routine `crsr` can reach the END SUB on line 27, by the GOTO on line 23, without a RETURN: …`` |
+| `power-chain` | Two or more `^` in a row without parentheses, in the edition `next`. BASIC computes them from the left, Python and mathematics from the right. Given in included files too | ``BASIC computes a chain of `^` from the left, unlike Python and mathematics: write `(2 ^ 3) ^ 2` to say so, or `2 ^ (3 ^ 2)` `` |
+| `computed-equality` | `=` or `<>` on a fraction that the program computes, in the edition `next`: with .1 and .2 in two `DOUBLE`s, `x + y = .3` is false. Given in included files too | ``a computed fraction is seldom exactly equal to another number: … write `ABS((x + y) - .3) < .000001` `` |
 
 Some cases are left out on purpose:
 - `used-once`: a `FOR` counter, and a variable that `INPUT`, `LINE INPUT` or `READ` reads into, such as
@@ -616,6 +626,8 @@ Some cases are left out on purpose:
 - `gosub-no-return`: a routine of the main module, and a path that ends the program. The compiler does not know
   which way a condition goes. So lines that run both in line and by `GOSUB`, and end in `IF called THEN RETURN`,
   are still reported.
+- `computed-equality`: a comparison with a whole number written out, such as `x - y = 0`, and one of a variable with a number,
+  such as `s = 2.1`.
 
 `used-once`, `unused-procedure`, `unused-label`, `hides-shared` and `unreachable` are given only for the file you
 compile, not for the files it includes with `$INCLUDE` or the modules it imports. A library file usually has
@@ -778,6 +790,8 @@ Call stack:
 Continue?
 ```
 
+A program of the edition `next` shows `Illegal function call (error 5)`, and ends without the question `Continue?`.
+
 - The first row is where the error happened. Each row below it is the procedure that made the call above it, at
   the line of that call. Files are named by their path from the main file's folder.
 - A `GOSUB` that has not returned yet has a row of its own, under the row of its procedure or the main module.
@@ -787,6 +801,7 @@ Continue?
 - An error inside an `ON ERROR` handler shows `Error handler` first. The procedure whose error it was handling has
   no line on its row.
 - A long call stack shows its 16 innermost rows, a row of how many were left out, and its 7 outermost rows.
+- Where `FINALLY` parts ran before the message, the rows are those of the moment the error was raised.
 - The same block is in the dialog, in the text on stderr under `QB64PE_NOPROMPT`, and in the message of a
   critical error such as out of stack space.
 
@@ -802,6 +817,22 @@ A whole game shows no difference: Civil War Strategy's ten test scripts (`g12_ga
 in a Windows VM (2026-11-22). Its `endings` script, timed three times with each build, took about 5 s to run
 either way, and its build about 6 s either way.
 
+## Using an AI assistant
+
+A model has read much QBasic and little QB64Rust, so it writes old forms, or forms that do not exist. The skill
+`qb64rust` corrects that: a short text that tells a coding agent which forms differ, how to check a program with
+`qb64rust --check`, and where the language reference is. It follows the Agent Skills format, so it is not tied to one
+company's agent.
+
+Copy the folder [`skills/qb64rust`](https://github.com/davidshq/QB64Rust/tree/main/skills/qb64rust) into your project:
+
+| Agent | Folder in your project |
+|---|---|
+| Codex | `.agents/skills/qb64rust/` |
+| Claude Code | `.claude/skills/qb64rust/` |
+
+The agent runs `qb64rust` itself, so the command must be on your `PATH`.
+
 ## Where it differs from QB64pe
 
 The compiler takes the QB64pe 4.7.0 dialect and its programs behave as QB64pe's do, with a short list of
@@ -811,9 +842,10 @@ They are listed in
 are not supported yet. A program that uses one gets the error "not supported yet", which names the feature.
 
 The one a script is most likely to notice: **a program that ends because of a runtime error exits with code 1**,
-where QB64pe's exits with 0. That is an error no `ON ERROR` handler takes, when the program ends at it (with
-`QB64PE_NOPROMPT=y`, or "no" at the "Continue?" dialog), or a critical error such as a failed `_ASSERT`. A program
-that goes on after the error, and a program's own `END n` or `SYSTEM n`, keep their code.
+where QB64pe's exits with 0. That is an error that no `TRY` block or `ON ERROR` handler takes, when the program ends at
+it (always in the edition `next`; in `qb64pe` with `QB64PE_NOPROMPT=y`, or "no" at the "Continue?" dialog), or a
+critical error such as a failed `_ASSERT`. A program that goes on after the error, and a program's own `END n` or
+`SYSTEM n`, keep their code.
 
 ## Reporting a problem
 

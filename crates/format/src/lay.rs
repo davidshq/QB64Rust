@@ -95,8 +95,10 @@ const EXTENSION_WORDS: &[(&str, &str)] = &[
     ("BYREF", "ByRef"),
     // OpenSpec change `try-catch`, design D9.
     ("CATCH", "Catch"),
+    ("FINALLY", "Finally"),
     ("TRY", "Try"),
     ("_CATCH", "_Catch"),
+    ("_FINALLY", "_Finally"),
     ("_TRY", "_Try"),
 ];
 

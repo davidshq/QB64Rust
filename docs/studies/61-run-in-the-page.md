@@ -415,9 +415,8 @@ The usual five roles, and two more: a **web platform engineer**, because the pro
 
 Questions 3 to 5 matter only if option A is among those chosen.
 
-1. **Which options?** Any of A to F of §4, alone or together. The question under it: is running with no C++
-   toolchain a goal in itself (a beginner's install, instant runs on the desktop, an Immediate window), or is
-   the goal a playground?
+1. **Which options?** Any of A to F of §4, alone or together. Running with no C++ toolchain is not a goal in itself
+   (user, 2026-12-29), so the question is about a playground alone.
    *Panel:* for a playground alone, E, then F. For the wider goal, A, and then F is not needed. See §6, "On the
    whole list".
 2. **The addition now?** Build the front end for the page (§4.7) as a direct change, whatever else is chosen?

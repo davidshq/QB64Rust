@@ -169,6 +169,17 @@ impl Emitter<'_> {
         }
     }
 
+    /// [`Self::value_kept`]. `after`: a procedure runs before the value is used. In the edition `next` a string is then
+    /// copied, since the procedure may change the variable it lies in (OpenSpec change `next-evaluation-order`, design
+    /// D2).
+    pub(crate) fn value_read(&mut self, e: &Expr, after: bool) -> String {
+        let copy = after && self.p.settings.source_order && crate::decl::is_qbs(e.ty) && !in_item(e) && in_place(e);
+        if !copy || self.held_expr(e).is_some() {
+            return self.value_kept(e);
+        }
+        format!("qbs_set(qbs_new(0,1),{})", self.value_kept(e))
+    }
+
     /// `write` with the records of the places it finds kept ([`Emitter::keep`]).
     pub(crate) fn keeping<T>(&mut self, keep: bool, write: impl FnOnce(&mut Self) -> T) -> T {
         let outer = std::mem::replace(&mut self.keep, keep);
@@ -406,13 +417,27 @@ impl Emitter<'_> {
 /// operand or an argument back as it is when there is nothing to change (`a + ""`, `LEFT$` of the whole string), so
 /// any string in a concatenation or a built-in's arguments counts.
 pub(crate) fn in_item(e: &Expr) -> bool {
+    gives_string(e, |place| place.has_item())
+}
+
+/// Whether the value of string expression `e` may be the string of a variable, an element, a member, a field or an
+/// item itself, not one of its own ([`in_item`]): a procedure that changes the place then changes the value.
+pub(crate) fn in_place(e: &Expr) -> bool {
+    gives_string(e, |_| true)
+}
+
+/// Whether the value of string expression `e` may be the string that lies in a place of which `is` holds.
+fn gives_string(e: &Expr, is: fn(&Place) -> bool) -> bool {
     if let ExprKind::Choice { then: a, else_: b, .. } | ExprKind::Concat(a, b) = &e.kind {
-        return in_item(a) || in_item(b);
+        return gives_string(a, is) || gives_string(b, is);
     }
     if let ExprKind::Call { args, .. } = &e.kind {
-        return args.iter().flatten().any(|a| crate::decl::is_qbs(a.ty) && in_item(a));
+        return args
+            .iter()
+            .flatten()
+            .any(|a| crate::decl::is_qbs(a.ty) && gives_string(a, is));
     }
-    matches!(&e.kind, ExprKind::Load(place) if place.has_item())
+    matches!(&e.kind, ExprKind::Load(place) if is(place))
 }
 
 /// The store of `v` into the C++ lvalue `target` of type `ty`: a reference counts the record.
@@ -467,6 +492,7 @@ mod tests {
                 shape: Shape::Scalar,
                 conventional: false,
                 instance: 0,
+                sizing: qb64rust_ir::Sizing::Old,
             }],
             refs: vec![
                 ref_type("Side", &[("sname", Ty::Str), ("cash", Ty::I32)]),

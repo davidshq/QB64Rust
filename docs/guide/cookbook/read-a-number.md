@@ -4,14 +4,14 @@ The program asks for an age, and asks again until the answer is a whole number f
 
 <!-- begin generated: recipe:read-a-number -->
 ```qb64
-DIM answer AS STRING, age AS INTEGER
+DIM answer AS STRING, age AS LONG
 
 ' Ask until the answer is a whole number from 1 to 120.
 DO
     LINE INPUT "How old are you? "; answer
     PRINT
     IF IsWholeNumber(answer) THEN
-        age = VAL(answer)
+        age = VAL(answer, LONG)
         IF age >= 1 AND age <= 120 THEN EXIT DO
     END IF
     PRINT "Please type a whole number from 1 to 120."
@@ -59,8 +59,8 @@ The function `IsWholeNumber` first removes the spaces around the text with
 [`EXIT FUNCTION`](../../reference/entries/exit.md). More than nine digits are refused too, so the number always
 fits.
 
-Only then does [`VAL`](../../reference/entries/val.md) turn the text into a number, and the program checks its
-range. [`EXIT DO`](../../reference/entries/exit.md) leaves the loop once the answer is good.
+Only then does [`VAL`](../../reference/entries/val.md) turn the text into a number, a whole one because of the
+`LONG`, and the program checks its range. [`EXIT DO`](../../reference/entries/exit.md) leaves the loop once the answer is good.
 
 ## Tips
 

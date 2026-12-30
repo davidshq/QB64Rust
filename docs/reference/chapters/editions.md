@@ -37,6 +37,9 @@ edition = "next"
 | Declared variables | no | yes |
 | A label that nothing uses | a [warning](lints.md) | an error |
 | An assignment that fails | stores 0 or `""` for the part that failed | stores nothing |
+| An error that nothing takes | the program asks "Continue?" | [the program ends](error-handling.md#a-program-ended-by-an-error), after its open `FINALLY` parts |
+| A whole number that does not fit its type | keeps its low bits | [error 6](numeric-semantics.md#numbers-in-the-edition-next) |
+| Whole numbers compute in | 32 bits, or 64 with an `_INTEGER64` | 64 bits |
 | The older forms [below](#forms-that-next-leaves-out) | yes | errors |
 | The forms [only `next` allows](#forms-only-next-allows) | errors | yes |
 <!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition"; compiler/editions "Forms the next edition leaves out"; compiler/editions "Forms only the next edition allows" -->
@@ -70,10 +73,22 @@ Each of these is a compile error in `next`, in every file of the program, and no
 | [`ON ERROR`](../entries/on-error.md) and [`RESUME`](../entries/resume.md) | A [`TRY`](../entries/try.md) block |
 | A SUB and a FUNCTION of one name | Two names |
 | `ON TIMER(1) Tick 3` | `ON TIMER(1) Tick(3)` |
+| A variable used below the [block that declares it](../entries/dim.md); `DIM SHARED` and `COMMON` in a block | The `DIM` above the block |
+| [`REDIM`](../entries/redim.md) that declares an array, or resizes one of `DIM a(9)`; `REDIM SHARED` | `DIM a() AS LONG`, and `REDIM a(9)` for its bounds |
+| `REDIM` of a parameter `BYREF a()`, or of one that is a copy | [`BYREF REDIM a()`](../entries/byref.md) in the header |
+| [`'$DYNAMIC`](../entries/meta-dynamic.md) and `'$STATIC` | `DIM a()` for an array that is resized |
+| A second `DIM` of an array | One `DIM a()`, and a `REDIM` for each size |
+| An `_UNSIGNED LONG` array for a `LONG` parameter | An array of the parameter's type |
+| A written number that does not fit, as `i = 70000` with an INTEGER | A wider or an unsigned type |
+| A 32-bit color in a LONG, `c = _RGB32(255, 0, 0)` | `DIM c AS _UNSIGNED LONG` |
+| A value that may be a fraction for a whole number, `n = a / b` with `n` a LONG | `n = a \ b`, `n = CLNG(a / b)`, or a DOUBLE |
+| A value that may be a fraction for `AND`, `OR`, `XOR`, `EQV`, `IMP` or `NOT`: `IF d OR ready` | `IF d <> 0 OR ready` |
+| A sign before a string, `"a" + - -"b"` | `"a" + "b"` |
+| A constant or a first value of `STATIC` that its type does not hold, `CONST n% = 2.5` | `CONST n% = _ROUND(2.5)`, or another type |
 | [`$IF`](../entries/meta-if.md) with parentheses, or with a name that no `$LET` sets above it | `$IF DEBUG = DEFINED THEN`, or `$LET DEBUG = 0` above it |
 <!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
 
-A `REDIM` of an array whose type was given with `AS` above needs no type. QB64pe's color file, which `$COLOR` adds, is
+A `REDIM` needs no type, since the `DIM` gives it. QB64pe's color file, which `$COLOR` adds, is
 not held to these rules.
 <!-- src: compiler/editions "Forms the next edition leaves out" -->
 
@@ -85,13 +100,15 @@ QB64pe refuses each of these, and `next` accepts it:
 |---|---|
 | A parameter whose `TYPE` stands below its SUB or FUNCTION | `next` itself |
 | `_ANDALSO`, `_ORELSE` and `_NEGATE` in a [`CONST`](../entries/const.md) | `next` itself |
+| `PRINT +5`, a `+` before any number | `next` itself |
+| [`BYREF REDIM a() AS LONG`](../entries/byref.md), a parameter that may resize the caller's array | `next` itself |
 | `CONST total AS LONG = 3`, a constant with a type | `DIMINIT` |
 | [`STATIC`](../entries/static.md) `calls AS LONG = 10`, a first value stored when the program starts | `DIMINIT` |
 | An enum's value in an [interpolated string](string-interpolation.md), written as its member's name | `INTERPOLATION` and `ENUM` |
 | `a(1), r = DivMod(17, 5)`, an element or an item as the first of several [targets](../entries/let.md) | `RETURNVALUE` and `CALLPARENS` |
 <!-- src: compiler/editions "Forms only the next edition allows"; crates\driver\tests\it\editions.rs -->
 
-The first two belong to `next` and no setting turns them on in the edition `qb64pe`. The others come with
+The first three belong to `next` and no setting turns them on in the edition `qb64pe`. The others come with
 [language extensions](extensions.md) that `next` turns on, and a file of the edition `qb64pe` may turn those on.
 <!-- src: compiler/editions "Forms only the next edition allows" -->
 
@@ -186,6 +203,11 @@ longer name a variable or a procedure, and a statement that fails stores nothing
 name sets `trycatch = "underscore"` in its `[extensions]` table.
 <!-- src: compiler/extensions "The plain spelling and the underscore spelling"; crates\driver\tests\it\tries.rs; verification\v105_a1_failing_stores; verification\v105_a2_failing_stores_off -->
 
+`FINALLY` joined `TRYCATCH` in release 0.12.0, and it is a reserved word too, with the same setting for a project that uses
+it as a name. Since then a program of `next` no longer asks "Continue?" at an error that nothing takes: it ends, with the exit
+code 1.
+<!-- src: crates\driver\tests\it\tries.rs -->
+
 The forms that `next` [leaves out](#forms-that-next-leaves-out) became errors after release 0.8.0, and `ON ERROR` and
 `RESUME` in release 0.11.0. A program that has one no longer compiles until it is written the other way.
 <!-- src: compiler/editions "Forms the next edition leaves out" -->
@@ -193,6 +215,40 @@ The forms that `next` [leaves out](#forms-that-next-leaves-out) became errors af
 The forms [only `next` allows](#forms-only-next-allows) joined it in release 0.10.0. Each was an error before, so
 no project changes.
 <!-- src: compiler/editions "Forms only the next edition allows" -->
+
+The [order of evaluation](evaluation-order.md) of `next` came in release 0.12.0: from left to right, each part once,
+the store last. It changes only a program in which a FUNCTION called in a statement changes a variable of that statement, or
+in which two FUNCTIONs called in one statement depend on each other. No setting turns it off.
+<!-- src: crates\driver\tests\it\source_order.rs -->
+
+[`SELECT CASE`](../entries/select-case.md) changed with it, in two ways. It reads its selector once, also when that is a
+variable, so in `SELECT EVERYCASE` a body that changes the variable no longer leads to a later `CASE`. And a `CASE` compares
+as an `IF` does: with an `INTEGER` of 2, `CASE 1.6` no longer matches, and `CASE IS > 1.6` does.
+<!-- src: crates\driver\tests\it\source_order.rs -->
+
+A variable that a [`DIM`](../entries/dim.md) declares in a block became known only in that block in release 0.12.0,
+and this breaks programs that use one below it. The message names the block and its line. Move the `DIM` above the block.
+<!-- src: tests\frontend\next_blocks_errors.bas -->
+
+Two more changes in release 0.12.0 break programs. A `DIM` that runs again, as in a loop, now gives its variables their
+first values again: declare a variable that keeps its value above the loop. And the `DIM` now says whether an array can be
+resized: declare one that a `REDIM` resizes with `DIM a() AS LONG`
+([Arrays in the edition next](arrays-and-types.md#arrays-in-the-edition-next)). `DIM a() AS LONG` declared a number `a`
+before.
+<!-- src: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors.bas -->
+
+After the last pass of a [`FOR EACH`](../entries/enum.md) over an enum, the variable holds what the body left in it. Before,
+it held the last member again.
+<!-- src: crates\driver\tests\it\declarations.rs -->
+
+[Numbers](numeric-semantics.md#numbers-in-the-edition-next) changed in release 0.12.0, and this breaks programs. A whole
+number that does not fit raises error 6 where it lost its high bits before: use a wider type, or `_CAST` where the low bits
+are wanted. A 32-bit color needs an `_UNSIGNED LONG`. `&HFFFF` is 65535. `s = 2.1` stays true for a SINGLE set to 2.1, but a
+SINGLE beside a DOUBLE now compares and computes in DOUBLE. A value that may be a fraction needs `\`, `CLNG`, `INT` or `FIX`
+to become a whole number. `/` by 0 raises error 11, an infinite result error 6, and a `FOR` no longer rounds its limit.
+`AND`, `OR` and `NOT` need `d <> 0` for a fraction, and `_SHL(1, k)` for `2 ^ k`. A `CONST` groups `^` from the left:
+`CONST c = 2 ^ 3 ^ 2` was 512 and is 64.
+<!-- src: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\written.bas; tests\frontend\next_numbers_errors.bas -->
 
 An unused label became an error in `next` after release 0.8.0, and it breaks programs that have one. Take the
 label out. `qb64rust -w` names them all in a program of the edition `qb64pe` (the lint `unused-label`).

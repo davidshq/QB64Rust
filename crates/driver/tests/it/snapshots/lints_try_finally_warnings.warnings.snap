@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+lints_try_finally_warnings.bas:13:9: warning: this code is never run: no label follows the EXIT SUB on line 12
+lints_try_finally_warnings.bas:15:22: warning: `missing` is never set, so it is always 0

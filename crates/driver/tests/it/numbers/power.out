@@ -1,0 +1,7 @@
+LONG 5  3 
+SINGLE 5  3 
+DOUBLE 5  3 
+written 5  3 
+0 to -1 5  3 
+0 to -.5 5  3 
+ 64 -512  .5 -.5  1  0 -64 

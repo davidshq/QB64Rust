@@ -1159,6 +1159,7 @@ fn untraced_what(p: &Program, op: &Op) -> String {
             mode: AllocMode::Dim, ..
         }
         | Op::Print { .. }
+        | Op::Reset { .. }
         | Op::PrintUsing { .. }
         | Op::Write { .. }
         | Op::Input { .. }
@@ -1206,9 +1207,13 @@ fn untraced_what(p: &Program, op: &Op) -> String {
         | Op::TryState { .. }
         | Op::TryEnd
         | Op::Catch { .. }
+        | Op::Leave { .. }
+        | Op::Finally { .. }
+        | Op::FinallyEnd { .. }
         | Op::Jump(_)
         | Op::Branch { .. }
         | Op::AssignAll(_)
+        | Op::NextCount { .. }
         | Op::Gosub(_)
         | Op::Return(_)
         | Op::OnEvent { .. }
@@ -1255,6 +1260,7 @@ mod tests {
             shape,
             conventional: false,
             instance: 0,
+            sizing: qb64rust_ir::Sizing::Old,
         }
     }
 
@@ -1263,6 +1269,7 @@ mod tests {
             name: name.into(),
             kind: ProcKind::Sub,
             params: Vec::new(),
+            copied: Vec::new(),
             result: None,
             body: Body::default(),
             file: FileId(0),

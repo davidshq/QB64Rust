@@ -60,6 +60,12 @@ pub fn from_path(path: &Path) -> Uri {
 /// names are case-insensitive). Not canonical: links are not followed, so a file reached through a link and
 /// directly gives two keys (and is parsed as two files, which only `$INCLUDEONCE` could tell).
 pub fn path_key(path: &Path) -> String {
+    let key = normal(path).to_string_lossy().replace('\\', "/");
+    if cfg!(windows) { key.to_lowercase() } else { key }
+}
+
+/// The absolute path with `.` and `..` resolved by their text, in the letter case given.
+pub fn normal(path: &Path) -> PathBuf {
     let abs = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let mut parts: Vec<Component> = Vec::new();
     for c in abs.components() {
@@ -73,9 +79,7 @@ pub fn path_key(path: &Path) -> String {
             Component::Prefix(_) | Component::RootDir | Component::Normal(_) => parts.push(c),
         }
     }
-    let norm: PathBuf = parts.iter().collect();
-    let key = norm.to_string_lossy().replace('\\', "/");
-    if cfg!(windows) { key.to_lowercase() } else { key }
+    parts.iter().collect()
 }
 
 /// The key of a document: its path's for a `file:` URI, the URI itself otherwise.

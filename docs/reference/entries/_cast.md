@@ -43,6 +43,10 @@ LONG and the narrower types, -2147483648 or its low bits. `_CAST(LONG, 3E9)` is 
 a variable.
 <!-- src: language/builtin-functions "_CAST from a float out of range"; D-047; verification\v62_h1_cast_variables -->
 
+In the edition `next`, a store of a whole number that does not fit raises error 6, and `_CAST` is how a program asks for the low
+bits: `c = _CAST(LONG, u)` ([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\whole.bas -->
+
 ## Errors
 
 These are compile errors:

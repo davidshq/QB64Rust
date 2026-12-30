@@ -1,8 +1,8 @@
 # TRY
 
-`TRY … CATCH … END TRY` runs statements that may fail, such as opening a file, and gives the program a place to go on
-when one does. It is a language extension of QB64Rust: a file uses it after the line `$EXTENSIONS:TRYCATCH`, and the
-edition `next` has it on.
+`TRY … CATCH … FINALLY … END TRY` runs statements that may fail, such as opening a file, gives the program a place to go on
+when one does, and cleans up either way. It is a language extension of QB64Rust: a file uses it after the line
+`$EXTENSIONS:TRYCATCH`, and the edition `next` has it on.
 
 ## Syntax
 
@@ -11,8 +11,13 @@ TRY
     statements
 CATCH
     statements
+FINALLY
+    statements
 END TRY
 ```
+
+A block has a `CATCH` part, a `FINALLY` part or both.
+<!-- src: crates\syntax\tests\it\parser.rs -->
 
 ## Behavior
 
@@ -39,11 +44,12 @@ When the condition of an `IF`, a `CASE`, the limit of a `FOR` or any other heade
 block runs.
 <!-- src: crates\driver\tests\it\tries.rs -->
 
-`RETURN`, `EXIT SUB`, `EXIT FUNCTION`, `EXIT` of a loop around the block, and `GOTO` may leave it from either part. A jump
-may not enter it. The `RETURN` meant here leaves a SUB or FUNCTION (language extension `RETURNVALUE`), not a `GOSUB`.
+`RETURN`, `EXIT SUB`, `EXIT FUNCTION`, `EXIT` of a loop around the block, and `GOTO` may leave it from the `TRY` and the
+`CATCH` part, and a `FINALLY` part runs on the way. A jump may not enter a part. The `RETURN` meant here leaves a SUB or
+FUNCTION (language extension `RETURNVALUE`), not a `GOSUB`.
 <!-- src: crates\driver\tests\it\tries.rs; tests\frontend\try_catch_jumps_errors.bas -->
 
-A block may stand in another, in a loop, in a SUB or FUNCTION and in a module. Either part may be empty. A
+A block may stand in another, in a loop, in a SUB or FUNCTION and in a module. Each part may be empty. A
 `TRY` part does not take the errors of a SUB that `ON TIMER`, `ON KEY` or `ON STRIG` runs meanwhile; such a SUB may hold a
 block of its own.
 <!-- src: crates\driver\tests\it\tries.rs -->
@@ -52,11 +58,13 @@ Below `$CHECKING:OFF` an error is taken at the next statement with checking on, 
 An error from before the block is handled where the block starts, and the block does not take it.
 <!-- src: crates\driver\tests\it\tries.rs -->
 
-With `$EXTENSIONS:_TRYCATCH` the words are `_TRY`, `_CATCH` and `END _TRY`, and `try` and `catch` stay free as names.
+With `$EXTENSIONS:_TRYCATCH` the words are `_TRY`, `_CATCH`, `_FINALLY` and `END _TRY`, and `try`, `catch` and `finally` stay
+free as names.
 <!-- src: crates\driver\tests\it\tries.rs -->
 
-There is no `FINALLY`: a statement that must run either way, such as `CLOSE`, stands after `END TRY`.
-<!-- src: crates\syntax\tests\it\parser.rs -->
+The statements after [`FINALLY`](finally.md) run last, whether or not something went wrong. A block with no `CATCH` takes no
+error: the error goes on after the `FINALLY` part.
+<!-- src: crates\driver\tests\it\tries.rs -->
 
 ## Errors
 
@@ -65,12 +73,10 @@ These are compile errors:
 - `TRY` in a file with the extension off: "`TRY` is a language extension of QB64Rust, which this file does not turn on:
   add the line `$EXTENSIONS:TRYCATCH` before its first statement".
   <!-- src: tests\frontend\try_catch_off_errors.bas -->
-- A block with no `CATCH`: "this `TRY` block needs a `CATCH` before its `END TRY`". One with no end: "`TRY` without `END
-  TRY`".
+- A block with neither part: "this `TRY` block needs a `CATCH` or a `FINALLY` before its `END TRY`". One with no end:
+  "`TRY` without `END TRY`".
   <!-- src: crates\syntax\tests\it\parser.rs -->
-- `FINALLY` in a block: "a `TRY` block has no `FINALLY`: write the statements after `END TRY`, where both parts go on".
-  <!-- src: crates\syntax\tests\it\parser.rs -->
-- A jump into a part, also from the other part, and also by `ON ERROR GOTO` or `RESUME`: "the label `inside` stands in the
+- A jump into a part, also from another part, and also by `ON ERROR GOTO` or `RESUME`: "the label `inside` stands in the
   `TRY` block on line 9, which no jump may enter: start before its `TRY`".
   <!-- src: tests\frontend\try_catch_jumps_errors.bas -->
 - `GOSUB` or `ON … GOSUB` in a part: "`GOSUB` cannot stand in a `TRY` block, which would not take the errors of its lines:
@@ -123,5 +129,5 @@ Not run: QB64pe rejects a file with a `$EXTENSIONS` line (DIVERGENCES-QB64PE.md 
 
 ## See also
 
-[`CATCH`](catch.md), [`ERROR`](error.md), [`ERR`](err.md), [`_ERRORMESSAGE$`](_errormessage-str.md),
-[`ON ERROR`](on-error.md), [`$EXTENSIONS`](meta-extensions.md)
+[`CATCH`](catch.md), [`FINALLY`](finally.md), [`ERROR`](error.md), [`ERR`](err.md),
+[`_ERRORMESSAGE$`](_errormessage-str.md), [`ON ERROR`](on-error.md), [`$EXTENSIONS`](meta-extensions.md)

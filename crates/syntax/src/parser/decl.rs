@@ -66,6 +66,17 @@ pub(crate) fn common_stmt(p: &mut Parser) {
 
 /// `[AS type] item, ...`: with the type first, items take no `AS` of their own.
 fn leading_as_and_items(p: &mut Parser) {
+    // `DIM SHARED SHARED`: the first item is not named by a word that may stand before it. `REDIM` takes its words
+    // itself.
+    if !p.redim_items && ["SHARED", "_PRESERVE", "_RETAIN"].iter().any(|w| p.at_word(w)) {
+        let word = qb64rust_base::show_bytes(p.nth_text(0));
+        p.error(if word.starts_with('_') {
+            format!("names starting with `_` are reserved: `{word}`")
+        } else {
+            format!("name already in use: `{word}`")
+        });
+        return;
+    }
     if p.at_word("AS") && !as_clause_with(p, true) {
         return;
     }
@@ -386,11 +397,11 @@ fn coll_part(p: &mut Parser, key: bool, after: &str) -> bool {
     let mut ok = true;
     if at_coll_type(p) {
         ok = coll_type_in(p, key);
-    } else if !p.at(Ident) || (key && p.at_word("TO")) {
+    } else if !at_type_word(p) || (key && p.at_word("TO")) {
         p.syntax_error(format!("expected a type after `{after}`"));
         ok = false;
     } else {
-        while p.at(Ident) && !(key && p.at_word("TO")) && !p.at_stmt_end() {
+        while at_type_word(p) && !(key && p.at_word("TO")) && !p.at_stmt_end() {
             p.bump();
         }
         if p.at(Star) {
@@ -411,6 +422,11 @@ fn coll_part(p: &mut Parser, key: bool, after: &str) -> bool {
 /// after an error.
 pub(super) fn as_clause(p: &mut Parser) -> bool {
     as_clause_with(p, false)
+}
+
+/// Whether a word of a type may stand here: a name, but not the `IN` of a `FOR EACH` line.
+fn at_type_word(p: &Parser) -> bool {
+    p.at(Ident) && !(p.type_ends_at_in && p.at_word("IN"))
 }
 
 /// Takes one word of a type after `AS`, at an `Ident`; returns whether it was `OR`. Where `REFTYPES` is on,
@@ -441,7 +457,7 @@ fn as_clause_with(p: &mut Parser, leading: bool) -> bool {
         return ok;
     }
     let mut ok = true;
-    if !p.at(Ident) {
+    if !at_type_word(p) {
         p.syntax_error("expected a type name after `AS`");
         ok = false;
     } else if leading {
@@ -452,7 +468,7 @@ fn as_clause_with(p: &mut Parser, leading: bool) -> bool {
     }
     // The words stop at the `ELSE` of a single-line `IF` (`IF x THEN REDIM a(0) AS LONG ELSE y = 2`).
     let mut after_or = false;
-    while !leading && p.at(Ident) && !p.at_stmt_end() {
+    while !leading && at_type_word(p) && !p.at_stmt_end() {
         after_or = bump_type_word(p, after_or);
     }
     if ok && p.at(Star) {

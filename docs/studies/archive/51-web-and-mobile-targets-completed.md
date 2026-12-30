@@ -284,6 +284,32 @@ W0 is an OpenSpec change (`CLAUDE.md` working rule 11): it adds a toolchain and 
 changes of their own. Together they would be a new milestone in `ROADMAP.md`. `STATUS.md` says there is no
 open milestone now.
 
+## 9. The panel
+
+Moved 2026-12-27: the views of 2026-11-15 on W0 to W2, which are built. The views on phones and hosts stay in the
+study.
+
+- **Pragmatic engineer:** W0 first, then look at its numbers. It reuses everything, costs little and tells us
+  whether libqb under Emscripten is close.
+- **QB64 engineer:** Option A is the only one that keeps old programs honest. QBJS's by-value parameters would
+  silently break many SUBs in older games. The per-target rejection list matters: a QB64 user must learn at
+  compile time that `SHELL` is gone, not when the game reaches it.
+- **Compiler/languages engineer:** The front end needs one real change: pointer width as a target property.
+  Carry it as a proper target value from the driver to `sema`, not as a flag, because ARM Linux and macOS will
+  want the same value.
+- **Rust engineer:** The Rust side is small: a target value, a toolchain module for `emcc`, the runner option,
+  `qb64rust serve`. A playground that compiles in the browser is a different project and stays out of scope.
+  The build needs `emcc`, which does not run in a browser.
+- **Test engineer:** The 4158 console programs under Node are the strongest early signal available, and they
+  come almost free. Per-target known lists follow `m7-linux`'s pattern. Screen programs need a browser harness:
+  new infrastructure, its own task in W1. Expect `_FLOAT` and number formatting to fill most of the first known
+  list.
+- **Web platform engineer:** Threads with the two headers are the right call for libqb. Keep `wasm32`, or iPhones
+  are lost.
+
+The panel recommends: approve W0 as the next OpenSpec change. If W0's numbers are good, plan W0.5 to W2 as a
+web milestone, with P1 after it.
+
 ## 10. Questions for the user
 
 Moved 2026-11-29: questions 1 to 4, all answered. Questions 1 to 3 were answered on 2026-11-19 (Emscripten with

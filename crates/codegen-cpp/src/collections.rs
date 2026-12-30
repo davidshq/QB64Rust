@@ -166,6 +166,14 @@ impl Emitter<'_> {
         format!("qbr_{}_temp(&{n},{from})", word(v.ty))
     }
 
+    /// [`Self::coll_temp`] of the list or map in `place`.
+    pub(crate) fn coll_copied(&mut self, place: &Place) -> String {
+        let ty = self.p.place_ty(place);
+        let n = self.coll_pass(ty);
+        let from = self.keeping(place.in_record(), |e| e.coll_ptr(place));
+        format!("qbr_{}_temp(&{n},{from})", word(ty))
+    }
+
     /// An item passed by reference to `param` (design D8 of `lists-and-maps`; spec `language/collections`, "An item
     /// as an argument"): its keys held in temporaries, a copy of it in a `passN` block, and that block as the
     /// parameter's pointer. What stores the copy back through the same keys after the call, and frees the block, goes
@@ -176,7 +184,7 @@ impl Emitter<'_> {
         let ty = self.p.place_ty(place);
         let kind = kind_name(ty);
         let mut own = Vec::new();
-        let mut parts = self.hold_each(place.indexes(), &mut own);
+        let mut parts = self.hold_each(place.indexes(), back, &mut own);
         self.pass += 1;
         let slot = format!("pass{}", self.pass);
         self.pass_decls.push(format!("char *{slot};\n"));
@@ -214,7 +222,7 @@ impl Emitter<'_> {
         if let Some((id, i)) = self.dynamic_member(base, member) {
             let f = |what: &str| crate::owner::dyn_fn(id, i, what);
             let mut own = Vec::new();
-            let mut parts = self.hold_each(base.indexes(), &mut own);
+            let mut parts = self.hold_each(base.indexes(), true, &mut own);
             self.pass += 1;
             let slot = format!("pass{}", self.pass);
             self.pass_decls.push(format!("ptrszint *{slot}=NULL;\n"));
@@ -240,7 +248,7 @@ impl Emitter<'_> {
             "NULL".to_string()
         };
         let mut own = Vec::new();
-        let mut parts = self.hold_each(base.indexes(), &mut own);
+        let mut parts = self.hold_each(base.indexes(), true, &mut own);
         self.pass += 1;
         let slot = format!("pass{}", self.pass);
         self.pass_decls.push(format!("char *{slot};\n"));
@@ -267,7 +275,19 @@ impl Emitter<'_> {
     /// A list in an item or an element, which a FUNCTION may remove: the way is held and checked, then the value is
     /// found, then the place, as a single value's (`stmt.rs`, `store_item`).
     pub(crate) fn coll_assign(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
-        if crate::place::map_item(self.p, place).is_some() {
+        // In the edition `next` the keys come first there too (design D4 of `next-evaluation-order`).
+        let map_item = crate::place::map_item(self.p, place).is_some();
+        if map_item && self.place_before(place, value) {
+            let own = self.place_first(place, value.calls_procedure(), out);
+            let (from, c) = (self.coll_value(value), c_type(value.ty));
+            out.push(format!("{c} asg_from={from};"));
+            let to = self.store_at(place);
+            out.push(format!(
+                "if (!is_error_pending()) qbr_{}_copy(*({c}*)({to}),asg_from);",
+                word(value.ty)
+            ));
+            self.place_done(own, out);
+        } else if map_item {
             // A list in a shared record: a FUNCTION in the key, found after it, may let the record go.
             let keep = place.calls_procedure();
             // One in an item or an element is copied, since that FUNCTION may remove it.
@@ -285,7 +305,7 @@ impl Emitter<'_> {
         } else if (place.has_item() || place.has_element()) && (place.calls_procedure() || value.calls_procedure()) {
             let mut own = Vec::new();
             out.push("{".into());
-            let keys = self.hold_each(place.indexes(), &mut own);
+            let keys = self.hold_each(place.indexes(), value.calls_procedure(), &mut own);
             out.extend(keys.into_iter().map(|k| format!("{k};")));
             out.push(format!("(void)({});", self.bytes_of(place)));
             out.push("if (!is_error_pending()){".into());
@@ -302,10 +322,11 @@ impl Emitter<'_> {
             }
         } else {
             // A list in a shared record: a FUNCTION in the value may let the record go.
+            let ordered = self.place_before(place, value);
             let to = self.keeping(place.in_record(), |e| e.coll_ptr(place));
             let from = self.coll_value(value);
             let copy = word(value.ty);
-            out.push(if self.guard {
+            out.push(if self.guard || ordered {
                 format!("{{auto asg_to={to};auto asg_from={from};if (!is_error_pending()) qbr_{copy}_copy(asg_to,asg_from);}}")
             } else {
                 format!("qbr_{copy}_copy({to},{from});")
@@ -367,7 +388,8 @@ impl Emitter<'_> {
         let keys = place.indexes();
         for (k, e) in keys.iter().enumerate() {
             let t = format!("col_k{}", k + 1);
-            let v = self.value_kept(e);
+            let after = keys[k + 1..].iter().any(|e| e.calls_procedure()) || args.iter().any(Expr::calls_procedure);
+            let v = self.value_read(e, after);
             out.push(format!("{} {t}={v};", c_type(e.ty)));
             self.hold_expr_as(e, t);
         }
@@ -440,14 +462,16 @@ impl Emitter<'_> {
         out.push("if (!is_error_pending()){".into());
         if to_array {
             out.push("int64 la_n=qbr_list_count(la_l);".into());
-            out.push("if (!la_n){".into());
-            out.push(format!("if ({n}[2]&2){{error(10);}}else{{"));
-            out.extend(self.release(v, &n, true).lines().map(str::to_string));
-            out.push("}".into());
-            out.push("}else{".into());
-            self.allocate_with(v.ty, &n, &[("0".into(), "la_n-1".into())], AllocMode::Redim, out);
-            out.push(format!("if (!is_error_pending()) qbr_list_to(la_l,(char*){n}[0]);"));
-            out.push("}".into());
+            self.unless_lent(array, out, |e, out| {
+                out.push("if (!la_n){".into());
+                out.push(format!("if ({n}[2]&2){{error(10);}}else{{"));
+                out.extend(e.release(v, &n, true).lines().map(str::to_string));
+                out.push("}".into());
+                out.push("}else{".into());
+                e.allocate_with(v.ty, &n, &[("0".into(), "la_n-1".into())], AllocMode::Redim, out);
+                out.push(format!("if (!is_error_pending()) qbr_list_to(la_l,(char*){n}[0]);"));
+                out.push("}".into());
+            });
         } else {
             out.push(format!("if (!({n}[2]&1)){{error(9);}}else{{"));
             out.push(format!(

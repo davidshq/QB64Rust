@@ -396,6 +396,8 @@ item's type, lowest index first. `list.ToArray a()` SHALL give a dynamic one-dim
 item's type the bounds 0 to the count less 1 and copy the items into it. With an empty list `ToArray` SHALL
 release the array as `ERASE` does. A static array in `ToArray`, more than one dimension, and another
 element type SHALL be compile errors.
+In the edition `next` the array of `ToArray` SHALL be one that a `REDIM` there may resize (spec
+`language/arrays-and-types`, "REDIM in the edition next"); any other SHALL be a compile error.
 
 #### Scenario: From an array
 - **WHEN** `DIM a(1 TO 3) AS LONG` holds 5, 6, 7 and a program holds `l.FromArray a()` and
@@ -420,6 +422,11 @@ element type SHALL be compile errors.
 #### Scenario: A static array
 - **WHEN** `DIM a(10) AS LONG` is a static array and a line is `l.ToArray a()`
 - **THEN** the compile fails at `a()` with an error that says the array must be dynamic
+
+#### Scenario: A resizable array in next
+- **WHEN** a list holds `"x"` and `"y"`, and a program of `next` holds `DIM a() AS STRING`, `l.ToArray(a())` and
+  `PRINT UBOUND(a); a(1)`
+- **THEN** it prints ` 1 y`; with `DIM a(n) AS STRING` the compile fails at `a()`
 
 ### Requirement: A map's values by key
 `map[key]` SHALL read the value stored under the key. `map[key] = value` SHALL store the value under the

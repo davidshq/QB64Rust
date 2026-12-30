@@ -170,7 +170,7 @@ impl Checker<'_> {
 
     /// [`Self::pinned_place`] of one place, adding to `pins`: the base of a member, an item or a member array
     /// first, then the place's own indexes.
-    fn pin(&mut self, place: Place, pins: &mut Vec<(VarId, Expr)>) -> Place {
+    pub(super) fn pin(&mut self, place: Place, pins: &mut Vec<(VarId, Expr)>) -> Place {
         match place {
             Place::Var(v) => Place::Var(v),
             Place::Element { array, index } => {

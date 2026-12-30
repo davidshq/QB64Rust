@@ -484,12 +484,17 @@ impl<'p, 'd> Wasm<'p, 'd> {
                     self.stmts(e);
                 }
             }
-            StmtKind::Try { body, catch, .. } => {
+            StmtKind::Try {
+                body, catch, finally, ..
+            } => {
                 self.stmts(body);
-                self.stmts(catch);
+                for part in [catch, finally].into_iter().flatten() {
+                    self.stmts(&part.stmts);
+                }
             }
             // No expression inside.
             StmtKind::ConsoleOnly
+            | StmtKind::Reset(_)
             | StmtKind::EraseParam { .. }
             | StmtKind::Restore(_)
             | StmtKind::Stop

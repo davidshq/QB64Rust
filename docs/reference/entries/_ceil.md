@@ -29,6 +29,11 @@ A floating-point number with no fraction.
 A SINGLE argument is computed as a SINGLE.
 <!-- src: language/builtin-functions "Supported built-in functions" -->
 
+In the edition `next`, `_CEIL` gives an `_INTEGER64`, and raises error 6 for a value that it does not hold, such as
+`_CEIL(1D+30)`
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; crates\sema\tests\it\next_builtins.rs -->
+
 ## Errors
 
 - A string as the argument is a compile error.

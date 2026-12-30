@@ -10,12 +10,12 @@ the wall at row 5, column 4 stops the player: expected 6, got 5
 its folder is kept: <temp>\qb64rust-test\…\tests\TestAWallAboveStopsThePlayer\temp
 
 --- ERROR maze_test.bas:TestTheDoorIsShutWhileGemsAreLeft
-Subscript out of range
+Subscript out of range (error 9)
   at maze.bas:87
 output:
   
   Runtime error: Line: 87 (in maze.bas)
-  Subscript out of range
+  Subscript out of range (error 9)
 its folder is kept: <temp>\qb64rust-test\…\tests\TestTheDoorIsShutWhileGemsAreLeft\temp
 
 --- FAIL maze_test.bas:TestAGemIsPickedUp

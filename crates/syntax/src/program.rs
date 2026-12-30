@@ -666,7 +666,10 @@ pub fn parse_settled_strict(
             map,
             main,
             loader,
-            flags.on(platform).strict_conditions(strict.no_old_forms),
+            flags
+                .on(platform)
+                .strict_conditions(strict.no_old_forms)
+                .next_forms(strict.next_forms),
             &mut auto,
             &mut color_file,
             &mut after_main_file,

@@ -71,6 +71,8 @@ pub struct Symbols {
     /// `COMMON`, `SHARED`, `STATIC` or a parameter list made or named. Not a variable made by its first use, nor
     /// an OpenGL routine, which its first call makes.
     declared: HashSet<SymbolKind>,
+    /// The block or loop that each variable declared in one is known in (design D7 of `next-declarations`).
+    blocks: HashMap<SymbolKind, Span>,
 }
 
 impl Symbols {
@@ -123,6 +125,16 @@ impl Symbols {
     /// "Names in an incomplete program").
     pub fn is_declared(&self, id: SymbolId) -> bool {
         self.declared.contains(&self.get(id).kind)
+    }
+
+    /// Notes that the symbol of `kind` is known only in `block`.
+    pub(crate) fn mark_block(&mut self, kind: SymbolKind, block: Span) {
+        self.blocks.insert(kind, block);
+    }
+
+    /// The block or loop the symbol of `kind` is known in; `None` for one known in its whole body.
+    pub fn block_of(&self, kind: SymbolKind) -> Option<Span> {
+        self.blocks.get(&kind).copied()
     }
 
     /// Records the names one statement resolved. The first name of a symbol not seen before becomes its

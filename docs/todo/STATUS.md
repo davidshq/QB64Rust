@@ -1,97 +1,80 @@
 # Status and next steps
 
-Updated 2026-12-26, for the merge that brings release 0.11.0.
+Updated 2026-12-30.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 ## Where we are
 
-Pull request 47 (`45a59f1a`, branch `merge-github-fixes`) is the last release merged into `main`, as 0.10.0
-(tag `v0.10.0`, 2026-12-23; `CHANGELOG.md`): dependencies per project, first values for `STATIC`, types for
-`CONST`, smaller programs, builds in folders with spaces or symbols, fixes in libqb, and the end of the libqb
-cleanup. The GitHub release has its six files, and the website shows it. No milestone is open.
+Pull request 48 (`6ca44375`, branch `fixing-things`) is the last release merged into `main`, as 0.11.0
+(tag `v0.11.0`, 2026-12-26; `CHANGELOG.md`): the `TRY` block, `next` without `ON ERROR` and `RESUME`, the lint
+`gosub-no-return`, QB64pe's later fixes, smaller programs, and fixes for conventional memory and for files on Linux.
+The GitHub release has its six files, and the website shows it. No milestone is open.
 
-The branch in progress is `fixing-things`, which brings 0.11.0: the `TRY` block, `next` without `ON ERROR` and `RESUME`,
-the lint `gosub-no-return`, QB64pe's later fixes, and fixes for conventional memory and for files on Linux
-(`CHANGELOG.md`). The large run of the `TRY` block (OpenSpec change `try-catch`) is this merge's.
+The branch `fix-more-things` is being merged, as 0.12.0. It holds the `FINALLY` part of `TRY`, the rulings on `next`
+(evaluation order, declarations, numbers), `CHAIN` with `COMMON`, `--check`, the skill for AI agents, and fixes to
+the debugger and the language server (`CHANGELOG.md` and `vscode\CHANGELOG.md`, 0.12.0). The workflow
+`rust.yml` passed on Windows, Linux and macOS at `e7429e19` (run 52793025063, 2026-12-30). No merge run has tried
+the branch yet.
 
 ## Waiting on the user
 
-A question left open is put again at the next merge into `main`.
-
-- `studies\63` §6: which of the other features that would simplify Civil War Strategy to build, and in which
-  order (2026-12-12). Rows 1, 2, 3 and 5 are built, and of row 4 the several results and `BYREF`; its
-  default parameters are not.
-- `studies\71` §9: four questions on databases (2026-12-20): the order (SQLite first, the others on request),
-  PDS's ISAM left out, SQLite's own module before a shared interface, and C code in `[dependencies]`.
-- `studies\74` §9: four questions on an MCP server, `qb64rust mcp` (2026-12-21): whether and when to build it,
-  whether it may send the reference's pages from inside the binary (the ruling of 2026-12-01 says "there is no
-  offline help"), `run` in the first step and `screen` in the second, and whether to tell grymmjack.
-- The precompiled headers pile up: 26 under `libqb\build\windows-…\internal\c\qbx-pch` (871 MB) since
-  2026-12-17. The design of `qbx-precompiled-header` (D5) adds a limit only then.
-
-The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
+A question left open is put again at the next merge into `main`. None is open.
 
 ## Next
 
-- **`FINALLY` in the `TRY` block, and no "Continue?" in `next`**, as one OpenSpec change after 0.11.0 (`studies\77` §3 and §5;
-  user, 2026-12-26).
-- **Smaller programs: C++ streams and the name demangler are out of libqb** (OpenSpec change
-  `libqb-without-streams`, built on 2026-12-26). It goes into 0.11.0. `studies\78` §9 has three open questions.
-- **The rulings on the specification of `next` are to be built** (`studies\67` §7, `studies\69` §4; `DECISIONS.md`
-  2026-12-18). All of Q1 to Q38 are ruled. The compile errors of Q12, Q14, Q27, Q29, Q30 and Q38 are built (spec
-  `compiler/editions`, "Forms the next edition leaves out"), and so are the forms it allows of Q16, Q19, Q20, Q22
-  and Q31 ("Forms only the next edition allows"). The rulings left change what programs do or need a design.
-  `docs\specification\` holds all 14 chapters, the grammar and the appendixes. An open rule describes what the
-  compiler does today. Conformance programs (`studies\67` §8 step 5) wait for the user's word.
-- **No merge has used the pass cache yet** (archived OpenSpec change `merge-pass-cache`, task 5.2). The uncached run
-  of 2026-12-23 saved its cache on GitHub under the branch `merge-github-fixes`. GitHub lets a run read only the
-  caches of its own branch and of `main`, so the first merge run of `fixing-things` finds none and runs every program.
-  Whether the cache should be saved for `main` is open. At the first merge that uses it, record the times of
-  `verification-whole` and `linux-verification`, and how many programs were not run.
+- **No merge has used the pass cache yet** (archived OpenSpec change `merge-pass-cache`, task 5.2). The runs of
+  2026-12-23 and 2026-12-26 saved their caches on GitHub under their own branches. GitHub lets a run read only the
+  caches of its own branch and of `main`, so the first merge run of a new branch finds none and runs every program.
+  **After 0.12.0 is released, make the uncached run on GitHub, on `main`** (user, 2026-12-29): about an hour and a half
+  (`gh workflow run merge.yml --ref main -f force=true`). It saves the cache where every new branch can read it. At the
+  first merge that uses it, record the times of `verification-whole` and `linux-verification`, and how many programs
+  were not run. If it saves little, do not repeat it for the cache.
 - **No merge run on GitHub's runners has passed yet** (OpenSpec change `merge-on-github`, task 6.1). The run for
-  0.10.0 failed 3 Windows steps from two faults of the tests' setup. Both are fixed, and the next merge run tries the
-  fixes.
-- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a5007adca`
+  0.11.0 failed 4 steps on 9 programs whose recorded output was older than a change made on purpose. The recordings
+  are corrected, and the 9 programs pass by them alone; the next merge run tries them all.
+- **The precompiled headers have no size limit** (user, 2026-12-27). They took about 1.6 GB on 2026-12-30; look
+  again when they pass about 3 GB (`libqb\build\*\internal\c\qbx-pch`).
+- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `4f65c0f32`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **Timeouts in the VM during a merge.** `libqb-unit` (120 s for a build) times out on programs that take seconds
   alone. A different set each run. The merge runs its steps one at a time, so no other step of it causes this. The
   likely cause was Microsoft Defender's scanning in the VM, which skips our folders since 2026-12-16 (`studies\66`
   §5.2): see at the next merge run in the VM whether they end. `community` checks such a program again alone.
-- **The website's branch `earlier-docs`**, which keeps a copy of the documentation of release 0.5.0
-  (`DECISIONS.md` 2026-12-08), is pushed but not merged into the website's `main`.
 - **The tutorial and the cookbook are rewritten for `next`** where that fits, as a change after `guide-topics`
   (user, 2026-12-08).
-- **Dependencies per project are built** (`studies\50` §6.4 step 1): the `[dependencies]` table, `qb64rust.lock`
-  and `qb64rust fetch`, OpenSpec change `project-dependencies` (archived 2026-12-21). The steps after it:
-  the editor's part (`studies\50` §6.4 step 2: completion, hover
-  and an "add library" command), and a dependency's C or C++ part (the change's design, "Non-Goals").
+- **The editor's part of dependencies per project** (`studies\50` §6.4 step 2): completion, hover and an "add
+  library" command.
+- **Then the language features, in the order of `studies\48` §5** (user, 2026-12-27): default parameters,
+  procedure references, defaults on `TYPE` fields, fields by name, sets, methods. One OpenSpec change each.
+- **Then a dependency that brings C code**, an OpenSpec change of its own with SQLite as its test case (user,
+  2026-12-29; `studies\50` §6.3, `studies\71` §7). The SQLite package follows it.
 - Candidates for later are in `SOMEDAY.md`.
 
 ## Numbers at the last full runs
 
-Pull request 47 (2026-12-23): `check merge --force` at `aec940fd` on GitHub's runners (run 51460223994), 1 h 11 min:
-the writers 5 min, then Windows 1 h 6 min and Linux 16 min side by side. Every Linux step passed. On Windows 42 steps
-passed and 3 failed, from two faults of the tests' setup: `cli` (`a_program_in_any_folder_builds`), and
-`verification-whole` and `verification-list` (`v40_g7_utf8_in_name`). Both are fixed after that run. The user merged
-and released with it (`DECISIONS-SMALL.md` 2026-12-23). Programs that failed under load and passed alone:
-`v42_a_timer` and `v92_a5_short_waits` (verification).
+Pull request 48 (2026-12-26): `check merge` at `cf7a748f` on GitHub's runners (run 52038190501), 1 h 23 min, with
+no pass cache: the writers 7 min, then Windows 1 h 16 min and Linux 20 min side by side. On Windows 45 steps passed
+and 2 failed (`verification-whole`, `verification-list`), on Linux 3 passed and 2 failed (`linux-corpus`,
+`linux-verification`). All were recordings older than D-121, D-123, D-130 or D-132, corrected after that run. The
+user merged and released with it (`DECISIONS-SMALL.md` 2026-12-26). One program failed under load and passed alone:
+`v29_a_sound_queue` (verification).
 
 | Run | Result |
 |---|---|
-| Tests (nextest), fmt, clippy, doc | 1296 pass (192 skipped), clean |
-| CLI tests that build | 187 pass, 1 fails (224 s); `format-rewrites` (1 test) 384 s |
-| Full corpus | 520 pass, 7 known failures, none failing |
-| `slice.list` judged from it / without folding | 500 of 500 / 500 of 500 |
+| Tests (nextest), fmt, clippy, doc | 1340 pass (216 skipped), clean |
+| CLI tests that build | 212 pass (290 s); `format-rewrites` (1 test) 527 s |
+| Full corpus | 521 pass, 7 known failures, none failing |
+| `slice.list` judged from it / without folding | 501 of 501 / 501 of 501 |
 | Full upstream | 401 pass, 3 known failures; `pass.list` 401 of 401 |
-| Full verification | 4719 pass, 54 known failures, 1 failing; `pass.list` 4708 of 4709 (10 min) |
+| Full verification | 4733 pass, 54 known failures, 3 failing; `pass.list` 4722 of 4725 (10 min) |
 | qbasic / differential / call-site check | 143 of 143 / 65 of 65 / 2650 of 2650 equal |
 | Format corpus / language reference's examples | 1344 of 1344 / 348 of 348 |
-| Community programs | 5049 checked, 3702 pass (pass list 3684), no regressions (4 min) |
-| Built-ins, sandbox, libqb's unit tests | 376 of 390 built-ins run; sandbox 27 of 27; libqb 50 of 50 |
-| `sanitize` / `wasm-slice` | 100 programs, no report / 35 of 35 |
-| Linux: tests / corpus / upstream / verification | 1276 pass / 496 pass, 11 known, 20 skipped / 401 pass, 3 known / 4670 pass, 71 known, 33 skipped |
+| Community programs | 5049 checked, 3736 pass (pass list 3684), no regressions (5 min) |
+| Built-ins, sandbox, libqb's unit tests | 376 of 390 built-ins run; sandbox 30 of 30; libqb 54 of 54 |
+| `sanitize` / `wasm-slice` | 105 programs, no report / 36 of 36 |
+| Linux: tests / corpus / upstream / verification | 1320 pass / 496 pass, 1 failing, 10 known, 21 skipped / 401 pass, 3 known / 4682 pass, 5 failing, 69 known, 34 skipped |
 
 ## Known bugs
 

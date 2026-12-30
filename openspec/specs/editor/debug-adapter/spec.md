@@ -59,7 +59,8 @@ another build, which left the symbol file of an earlier one), or one with a symb
 read, with an error message that says to build with `--debug`. It SHALL pass `args`, `cwd` (by default the
 executable's folder), `stopOnEntry` and `console` to `lldb-dap`, and set `QB64PE_NOPROMPT` in the program's
 environment when `noPrompt` is true. With `stopOnEntry` the program SHALL stop at its first BASIC line, not inside
-libqb's start.
+libqb's start, however many variables it sets up before it. With a line breakpoint that has a hit count and neither a
+condition nor a log message, it MAY stop in that setup when it is long.
 
 #### Scenario: Not a debug build
 - **WHEN** `launch` names an executable built without `--debug`
@@ -76,14 +77,32 @@ libqb's start.
 - **WHEN** `launch` has `stopOnEntry: true` for a program whose first statement is on line 3
 - **THEN** the first `stopped` event is on line 3 of the main file, in the main module's frame
 
+#### Scenario: Stop on entry with many variables
+- **WHEN** `launch` has `stopOnEntry: true` for a program with 150 `DIM SHARED` arrays above its first statement
+- **THEN** the first `stopped` event is on that statement
+
+#### Scenario: Stop on entry at a breakpoint
+- **WHEN** `launch` has `stopOnEntry: true`, the first statement has a breakpoint, and the client sends `continue` at the
+  first stop
+- **THEN** the program does not stop on that statement again
+
+#### Scenario: Stop on entry in a loop with a breakpoint that does not hold yet
+- **WHEN** `launch` has `stopOnEntry: true`, and the first statement is in a loop and has a breakpoint with the
+  condition `x = 2`, or with the hit count 2
+- **THEN** the first `stopped` event is in the loop's first pass, with the reason `entry`
+
 ### Requirement: One thread, the program's
 `threads` SHALL list one thread, the one that runs the BASIC program (the main module's C function and the
 procedures it calls), named "Program". A stop on any other thread (a pause) SHALL be reported on the program's
-thread.
+thread. A pause while the program waits (`_LIMIT`, `_DELAY`, `SLEEP`, `INPUT`) SHALL give the BASIC line that waits.
 
 #### Scenario: Pause
 - **WHEN** a program loops forever with `DO: x = x + 1: LOOP` and the client sends `pause`
 - **THEN** a `stopped` event names the program's thread, and its stack's top frame is the loop's line
+
+#### Scenario: Pause while the program waits
+- **WHEN** `SUB turn`, called from line 2, loops with `_LIMIT 2` on line 6 and the client sends `pause`
+- **THEN** the stack is `SUB turn` at line 6, then "Main module" at line 2, and the SUB's variables have their values
 
 ### Requirement: The stack in BASIC terms
 `stackTrace` SHALL list only the frames of BASIC code: the main module as "Main module", a SUB as `SUB <name>`,
@@ -105,7 +124,16 @@ lines. A stop elsewhere (a C++ fragment such as `data1.txt`, an inline function 
 the file's end, `evnt`) SHALL be stepped past (out of a frame that is not BASIC code, on by line otherwise). A
 `stepIn` into a procedure SHALL end at its first statement, not at its header line. After a return to the caller,
 or out of an inline function of libqb's, a stop on the line at a column other than 1 (the rest of a `CALL`, of the
-line) SHALL be stepped past. Breakpoints and pauses SHALL stop where they stop.
+line) SHALL be stepped past. Breakpoints and pauses SHALL stop where they stop. A step from
+a pause inside libqb SHALL be taken from the BASIC line that called it, once the call returns.
+
+#### Scenario: Next from a wait
+- **WHEN** the program is paused in the wait of `_LIMIT 2` on line 6 and the client sends `next`
+- **THEN** one `stopped` event follows, at line 7
+
+#### Scenario: Step out from a wait
+- **WHEN** `SUB turn`, called from line 2, is paused in the wait of its `_DELAY 3` and the client sends `stepOut`
+- **THEN** one `stopped` event follows, at line 3 of the main module
 
 #### Scenario: Step into a SUB
 - **WHEN** the program is stopped on `CALL show(x)` and the client sends `stepIn`

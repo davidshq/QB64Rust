@@ -1,8 +1,9 @@
 //! Parse snapshots for each statement form of the slice, precedence, and recovery (task 3.2).
 
-use qb64rust_base::SourceMap;
+use qb64rust_base::edition::Edition;
+use qb64rust_base::{Platform, SourceMap};
 use qb64rust_syntax::tree::print;
-use qb64rust_syntax::{NoLoader, ParsedProgram, dump_tree, parse_settled};
+use qb64rust_syntax::{NoLoader, ParsedProgram, dump_tree, parse_settled, parse_settled_strict};
 
 fn parse_one(src: &[u8]) -> ParsedProgram {
     let mut map = SourceMap::new();
@@ -126,6 +127,27 @@ fn precedence() {
     insta::assert_snapshot!(tree(
         "x = -2 ^ 2 + 2 ^ -3 * 4 - a MOD b \\ c * d\ny = NOT a = b AND c OR d\n"
     ));
+}
+
+/// Only the edition `next` has a `+` before an operand (OpenSpec change `next-numbers`).
+#[test]
+fn prefix_plus() {
+    let errors = |edition: Edition, src: &str| {
+        let mut map = SourceMap::new();
+        let file = map.add("t.bas", src.as_bytes().to_vec());
+        let strict = edition.defaults().strict();
+        let p = parse_settled_strict(Platform::Windows, strict, &mut map, file, &mut NoLoader);
+        assert_eq!(print(&p.main().green, src.as_bytes()), src.as_bytes(), "round trip");
+        p.main().diagnostics.list().len()
+    };
+    for src in ["PRINT +5\n", "x = +n\n", "x = 2 * +n\n", "PRINT 2 ^ +2; +(2 + 3); +d\n"] {
+        assert_eq!(errors(Edition::Next, src), 0, "{src}");
+        assert_ne!(errors(Edition::Qb64pe, src), 0, "{src}");
+    }
+    // A `+` after another sign is read in both.
+    for edition in [Edition::Next, Edition::Qb64pe] {
+        assert_eq!(errors(edition, "PRINT -+3; 5 - +3\n"), 0);
+    }
 }
 
 #[test]
@@ -496,6 +518,30 @@ fn missing_underscore_hint() {
     }
 }
 
+/// An `IF` without its `THEN` is the program's mistake, never a feature that is missing here.
+#[test]
+fn missing_then() {
+    for (src, word, at) in [
+        ("IF x PRINT 3\n", "IF", 5),
+        ("IF x = 1 GOSUB 10\n", "IF", 9),
+        ("IF x\n", "IF", 4),
+        ("IF x THEN\nELSEIF y PRINT 3\nEND IF\n", "ELSEIF", 19),
+    ] {
+        let p = parse_one(src.as_bytes());
+        let diags = p.diagnostics();
+        assert_eq!(diags.list().len(), 1, "{src}");
+        let d = &diags.list()[0];
+        assert_eq!(
+            d.message,
+            format!("`THEN` is missing after the condition of this `{word}`")
+        );
+        assert!(!d.unsupported, "{src}");
+        assert_eq!(d.span.start as usize, at, "{src}");
+    }
+    let p = parse_one(b"IF x GOTO 10\n10 PRINT\n");
+    assert!(p.diagnostics().list().is_empty());
+}
+
 /// The expression depth limit counts tree levels the same way for every kind of node: an expression exactly 1,000
 /// levels deep parses, one a level deeper is one "not supported yet" error. Runs on a large stack, as the compiler
 /// does (`driver::with_stack`); a test thread's 2 MiB would not hold the parser at this depth in a debug build.
@@ -754,6 +800,38 @@ fn on_local_error_is_a_plain_error() {
             .list()
             .is_empty()
     );
+}
+
+/// `SUB` and `FUNCTION` are no names to assign to where they cannot start a procedure, in a single-line `IF`, as
+/// `grammar.md` says.
+#[test]
+fn a_procedure_word_is_not_assigned_to() {
+    for (text, col, word) in [
+        ("IF 1 THEN SUB = 1\n", 11, "SUB"),
+        ("IF 1 THEN x = 1 ELSE FUNCTION = 1\n", 22, "FUNCTION"),
+        ("IF 1 THEN FUNCTION(1) = 1\n", 11, "FUNCTION"),
+    ] {
+        let (line, at, message) = one_error(text);
+        assert_eq!((line, at, message), (1, col, format!("name already in use: `{word}`")));
+    }
+    assert!(parse_one(b"IF 1 THEN sub& = 1\n").diagnostics().list().is_empty());
+}
+
+/// `SHARED` is no name of a declaration's first item, as `grammar.md` says.
+#[test]
+fn shared_is_not_declared() {
+    for (text, col) in [
+        ("DIM SHARED SHARED\n", 12),
+        ("COMMON SHARED SHARED\n", 15),
+        ("STATIC shared\n", 8),
+    ] {
+        let (line, at, message) = one_error(text);
+        assert_eq!((line, at), (1, col));
+        assert!(message.starts_with("name already in use: `"), "{message}");
+    }
+    let (_, _, message) = one_error("DIM _RETAIN AS LONG\n");
+    assert_eq!(message, "names starting with `_` are reserved: `_RETAIN`");
+    assert!(parse_one(b"DIM SHARED shared&\n").diagnostics().list().is_empty());
 }
 
 /// The neighbours no recording covers stay marked: another operator word where a value is expected, `NOT` after
@@ -1019,6 +1097,29 @@ fn list_literal_items_and_map_literal() {
             .any(|e| e.span.start == at && e.message.contains("map literal")),
         "{errors:?}"
     );
+}
+
+/// With `DIMINIT` on, a `FOR EACH` line may give its variable a type (design D3 of `next-declarations`), which does not
+/// hide what stands after `IN`; with it off, that is one error.
+#[test]
+fn for_each_with_a_type() {
+    use qb64rust_syntax::ast::{ForBlock, SourceFile};
+    for (on, clause) in [("COLLECTIONS,DIMINIT", "AS LIST OF LONG"), ("ENUM,DIMINIT", "AS Hue")] {
+        let src = format!("$EXTENSIONS:{on}\nFOR EACH n {clause} IN names: NEXT n\n");
+        let program = parse_one(src.as_bytes());
+        assert!(program.main().diagnostics.list().is_empty(), "{src}");
+        let root = SourceFile::cast(program.main().root()).unwrap();
+        let block = root.statements().find_map(ForBlock::cast).unwrap();
+        let h = block.each_header().unwrap();
+        let text = |s: qb64rust_base::Span| &src[s.start as usize..s.end as usize];
+        assert_eq!(text(h.var().unwrap().node().span()), "n");
+        assert_eq!(text(h.as_clause().unwrap().node().span()), clause);
+        assert_eq!(text(h.source().unwrap().node().span()), "names");
+    }
+    let program = parse_one(b"$EXTENSIONS:COLLECTIONS\nFOR EACH n AS LONG IN names: NEXT\n");
+    let errors = program.main().diagnostics.list();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].message.contains("DIMINIT"), "{errors:?}");
 }
 
 /// With `COLLECTIONS` on, `FOR EACH` takes an expression after `IN`, by its accessor `source` (design D9); with only
@@ -1609,9 +1710,10 @@ fn byref_markers() {
         assert_eq!(dump, other.replace("ZZREF", "BYREF"), "{src}");
         assert_eq!(errors.len(), other_errors.len(), "{src}");
     };
-    let headers: [(&str, &[bool]); 3] = [
+    let headers: [(&str, &[bool]); 4] = [
         ("SUB s (BYREF x AS LONG, y)", &[true, false]),
         ("SUB s (BYREF a() AS LONG)", &[true]),
+        ("SUB s (BYREF REDIM a() AS LONG, BYREF b AS LONG)", &[true, true]),
         ("FUNCTION f& (n AS LONG, BYREF left AS LONG)", &[false, true]),
     ];
     for (header, want) in headers {
@@ -1623,6 +1725,12 @@ fn byref_markers() {
         assert_eq!(errors.len(), 1, "{header}: {errors:?}");
         same_as_a_name(&body);
     }
+    // `REDIM` stands after `BYREF` only.
+    let (_, _, errors) = read("$EXTENSIONS:PARAMS\nSUB s (REDIM a() AS LONG)\nEND SUB\n");
+    assert_eq!(
+        errors,
+        ["`REDIM` in a header stands after `BYREF`: `BYREF REDIM name()`"]
+    );
     // `BYVAL` stays an error in a SUB's header where `PARAMS` is on.
     let (_, _, errors) = read("$EXTENSIONS:PARAMS\nSUB s (BYVAL x AS LONG)\nEND SUB\n");
     assert_eq!(errors.len(), 1, "{errors:?}");
@@ -1775,40 +1883,52 @@ fn try_blocks() {
     ));
 }
 
+/// The `FINALLY` part (OpenSpec change `try-finally`): alone, after a `CATCH`, in a block on one line, and empty.
+#[test]
+fn try_finally_blocks() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:TRYCATCH\nTRY\n    x = 1\nFINALLY\n    CLOSE #1\nEND TRY\nTRY\n    x = 1\nCATCH\n    x = 2\nFINALLY\n    \
+         x = 3\nEND TRY\nTRY: CLOSE: CATCH: x = 3: FINALLY: x = 4: END TRY\nTRY\nCATCH\nFINALLY\nEND TRY\n"
+    ));
+}
+
 /// The accessors of the new nodes: the statements of each part, and the closing line.
 #[test]
 fn try_block_accessors() {
     use qb64rust_syntax::ast::{SourceFile, TryBlock};
-    let program = parse_one(b"$EXTENSIONS:TRYCATCH\nTRY\nx = 1\ny = 2\nCATCH\nz = 3\nEND TRY\n");
+    let program =
+        parse_one(b"$EXTENSIONS:TRYCATCH\nTRY\nx = 1\ny = 2\nCATCH\nz = 3\nFINALLY\nCLOSE\nx = 4\ny = 5\nEND TRY\n");
     assert!(!program.main().diagnostics.has_errors());
     let root = SourceFile::cast(program.main().root()).unwrap();
     let block = root.statements().find_map(TryBlock::cast).unwrap();
     assert_eq!(block.try_part().unwrap().body().count(), 2);
     assert_eq!(block.catch_part().unwrap().body().count(), 1);
+    assert_eq!(block.finally_part().unwrap().body().count(), 3);
     assert!(block.end().is_some());
 }
 
-/// `_TRY`, `_CATCH` and `END _TRY` under `_TRYCATCH`, where the plain words stay names (spec `compiler/extensions`,
+/// `_TRY`, `_CATCH`, `_FINALLY` and `END _TRY` under `_TRYCATCH`, where the plain words stay names (spec `compiler/extensions`,
 /// "The underscore spelling of TRYCATCH").
 #[test]
 fn try_block_underscore_words() {
-    let out = tree("$EXTENSIONS:_TRYCATCH\n_TRY\ntry = 1\n_CATCH\ncatch = 2\nEND _TRY\n");
+    let out = tree("$EXTENSIONS:_TRYCATCH\n_TRY\ntry = 1\n_CATCH\ncatch = 2\n_FINALLY\nfinally = 4\nEND _TRY\n");
     assert!(!out.contains("error"), "{out}");
     assert_eq!(out.matches("TryBlock").count(), 1, "{out}");
-    assert_eq!(out.matches("AssignStmt").count(), 2, "{out}");
+    assert_eq!(out.matches("AssignStmt").count(), 3, "{out}");
 }
 
-/// With `TRYCATCH` off, `try` and `catch` are names, and the tree is that of the same text with other names (spec
+/// With `TRYCATCH` off, `try`, `catch` and `finally` are names, and the tree is that of the same text with other names (spec
 /// `language/try-blocks`, "The words where TRYCATCH is off"). With it on they are reserved, and the error names the
 /// underscore spelling.
 #[test]
 fn try_words_off_and_reserved() {
-    let body = "try = 1: catch = 2: PRINT try + catch\ntry\nCATCH 5\nDIM try AS LONG\n";
+    let body = "try = 1: catch = 2: PRINT try + catch\ntry\nCATCH 5\nDIM try AS LONG\nfinally = 4: PRINT finally\n";
     let (off, errors) = dump_and_errors(body);
     let named = body
         .replace("try", "zry")
         .replace("catch", "zatch")
-        .replace("CATCH", "ZATCH");
+        .replace("CATCH", "ZATCH")
+        .replace("finally", "zinally");
     let (other, other_errors) = dump_and_errors(&named);
     assert_eq!(
         off,
@@ -1816,19 +1936,22 @@ fn try_words_off_and_reserved() {
             .replace("zry", "try")
             .replace("zatch", "catch")
             .replace("ZATCH", "CATCH")
+            .replace("zinally", "finally")
     );
     assert_eq!((errors.len(), other_errors.len()), (0, 0), "{errors:?}");
-    let on = parse_one(b"$EXTENSIONS:TRYCATCH\nDIM try AS LONG\n");
-    let errors = on.main().diagnostics.list();
-    assert!(
-        errors.iter().any(|e| e.message.contains("$EXTENSIONS:_TRYCATCH")),
-        "{errors:?}"
-    );
+    for line in ["DIM try AS LONG", "finally = 4"] {
+        let on = parse_one(format!("$EXTENSIONS:TRYCATCH\n{line}\n").as_bytes());
+        let errors = on.main().diagnostics.list();
+        assert!(
+            errors.iter().any(|e| e.message.contains("$EXTENSIONS:_TRYCATCH")),
+            "{line}: {errors:?}"
+        );
+    }
 }
 
 /// The errors of a block that is not whole, each at its line (spec `language/try-blocks`, "Compile errors of the
-/// block"): no `CATCH`, no `END TRY`, a second `CATCH`, `CATCH` and `END TRY` outside a block, `FINALLY`, and `CATCH`
-/// with a name after it.
+/// block"): neither `CATCH` nor `FINALLY`, no `END TRY`, a second `CATCH` or `FINALLY`, a `CATCH` after the `FINALLY`,
+/// `CATCH`, `FINALLY` and `END TRY` outside a block, and either word with a name after it.
 #[test]
 fn try_block_errors() {
     let lines = |body: &str| dump_and_errors(&format!("$EXTENSIONS:TRYCATCH\n{body}")).1;
@@ -1838,7 +1961,11 @@ fn try_block_errors() {
         "TRY\nCATCH\nx = 1\nCATCH\nEND TRY\n",
         "CATCH\n",
         "END TRY\n",
-        "TRY\nx = 1\nCATCH\nx = 2\nFINALLY\nx = 3\nEND TRY\n",
+        "FINALLY\n",
+        "TRY\nFINALLY\nx = 1\nFINALLY\nEND TRY\n",
+        "TRY\nFINALLY\nx = 1\nCATCH\nEND TRY\n",
+        "TRY\nx = 1\nFINALLY f\nEND TRY\n",
+        "TRY\nx = 1\nFINALLY\nx = 2\n",
         "TRY\nx = 1\nCATCH e\nEND TRY\n",
         "IF x THEN\nTRY\nEND IF\nCATCH\nEND TRY\n",
     ]

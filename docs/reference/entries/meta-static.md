@@ -20,6 +20,9 @@ A `DIM` with a bound that is not a constant still makes a dynamic array, and so 
 not `STATIC`.
 <!-- src: language/arrays-and-types "Dynamic arrays" -->
 
+In the edition `next` this metacommand and [`$DYNAMIC`](meta-dynamic.md) are errors.
+<!-- src: tests\frontend\next_arrays_errors.bas -->
+
 ## Errors
 
 - `$STATIC` outside a comment is a compile error, with QB64pe's "Syntax error" as a note.

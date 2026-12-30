@@ -12,6 +12,7 @@ use crate::{
 };
 use qb64rust_base::{Diagnostic, Diagnostics, FileId, SourceMap, Span, show_bytes, to_u32};
 use qb64rust_builtins::collections::{Owner, find_op};
+use qb64rust_syntax::ast;
 use qb64rust_syntax::tree::Node;
 use qb64rust_syntax::{ParsedProgram, SyntaxKind};
 use std::collections::hash_map::Entry;
@@ -46,6 +47,11 @@ pub const CHR_ABOVE_127: &str = "chr-above-127";
 pub const HIDES_STANDARD_MODULE: &str = "hides-standard-module";
 /// A `GOSUB` routine that can leave its SUB or FUNCTION without a `RETURN`.
 pub const GOSUB_NO_RETURN: &str = "gosub-no-return";
+/// A chain of `^` without parentheses in the edition `next`, where BASIC groups from the left (OpenSpec change
+/// `next-numbers`).
+pub const POWER_CHAIN: &str = "power-chain";
+/// `=` or `<>` on a fraction that the program computes, in the edition `next`.
+pub const COMPUTED_EQUALITY: &str = "computed-equality";
 
 /// QB64pe's "Unused variable" (design D11).
 pub const UNUSED_VARIABLE: &str = "unused-variable";
@@ -71,6 +77,8 @@ pub const CODES: &[&str] = &[
     CHR_ABOVE_127,
     HIDES_STANDARD_MODULE,
     GOSUB_NO_RETURN,
+    POWER_CHAIN,
+    COMPUTED_EQUALITY,
     UNUSED_VARIABLE,
     EMPTY_SELECT,
     DUPLICATE_CONST,
@@ -127,6 +135,14 @@ pub(crate) fn run(prog: &Program, parsed: &ParsedProgram, map: &SourceMap, main:
     likely_bugs.extend(sets_clock(prog));
     likely_bugs.extend(chr_above_127(prog));
     likely_bugs.extend(gosub_no_return(prog, map));
+    if parsed.next_forms {
+        let own = |tree: &&qb64rust_syntax::Tree| !parsed.is_auto_tree(tree.id);
+        let files: HashSet<FileId> = parsed.trees.iter().filter(own).map(|t| t.file).collect();
+        for tree in parsed.trees.iter().filter(own) {
+            power_chains(tree.root(), map, &mut likely_bugs);
+        }
+        likely_bugs.extend(computed_equalities(prog, map, &files));
+    }
     for (span, code, msg) in likely_bugs {
         diags.push(Diagnostic::lint(span, code, msg));
     }
@@ -627,8 +643,16 @@ fn rounded_to_integer(e: &Expr) -> Option<&Expr> {
     };
     match how {
         ConvKind::RoundEven => Some(from),
-        ConvKind::Truncate => rounded_to_integer(from),
-        ConvKind::Widen | ConvKind::Nearest | ConvKind::Cast | ConvKind::Copy => None,
+        ConvKind::Truncate | ConvKind::Fit | ConvKind::FitColor => rounded_to_integer(from),
+        ConvKind::Widen
+        | ConvKind::Nearest
+        | ConvKind::Cast
+        | ConvKind::Copy
+        | ConvKind::RoundFit
+        | ConvKind::FloorFit
+        | ConvKind::CeilFit
+        | ConvKind::ChopFit
+        | ConvKind::Finite => None,
     }
 }
 
@@ -646,6 +670,7 @@ fn products<'e>(e: &'e Expr, f: &mut impl FnMut(&'e Expr)) {
         op: BinOp::Mul,
         lhs,
         rhs,
+        ..
     } = &e.kind
     {
         for side in [lhs, rhs] {
@@ -656,6 +681,7 @@ fn products<'e>(e: &'e Expr, f: &mut impl FnMut(&'e Expr)) {
         op: BinOp::Add | BinOp::Sub,
         lhs,
         rhs,
+        ..
     }
     | ExprKind::Choice {
         then: lhs, else_: rhs, ..
@@ -680,6 +706,155 @@ fn each_expr<'p>(prog: &'p Program, f: &mut impl FnMut(&'p Expr)) {
             stmt_exprs(s, &mut |e| expr_tree(e, f));
         }
     });
+}
+
+/// `power-chain` (spec `compiler/lints`, "A chain of powers"): each `a ^ b ^ c` below `node`, once for the whole chain.
+fn power_chains(node: Node<'_>, map: &SourceMap, out: &mut Vec<Lint>) {
+    use qb64rust_syntax::ast::BinExpr;
+    fn is_power(b: &BinExpr<'_>) -> bool {
+        b.op().is_some_and(|t| t.kind == SyntaxKind::Caret)
+    }
+    let mut rest = vec![node];
+    while let Some(node) = rest.pop() {
+        let Some(top) = BinExpr::cast(node).filter(|b| is_power(b)) else {
+            rest.extend(node.child_nodes());
+            continue;
+        };
+        // The operands from the last one to the first.
+        let mut operands = Vec::new();
+        let mut at = Some(top);
+        let mut first = None;
+        while let Some(b) = at {
+            operands.extend(b.rhs().map(ast::Expr::node));
+            first = b.lhs();
+            at = b.lhs().and_then(|l| BinExpr::cast(l.node())).filter(is_power);
+        }
+        operands.extend(first.map(ast::Expr::node));
+        rest.extend(operands.iter().copied());
+        if operands.len() < 3 {
+            continue;
+        }
+        let texts: Vec<String> = operands
+            .iter()
+            .map(|n| written(map, n.span()).trim().to_string())
+            .collect();
+        let count = texts.len();
+        let left = texts
+            .iter()
+            .rev()
+            .enumerate()
+            .skip(1)
+            .fold(texts[count - 1].clone(), |all, (i, t)| {
+                if i + 1 == count {
+                    format!("{all} ^ {t}")
+                } else {
+                    format!("({all} ^ {t})")
+                }
+            });
+        let right = texts.iter().enumerate().skip(1).fold(texts[0].clone(), |all, (i, t)| {
+            if i + 1 == count {
+                format!("{t} ^ {all}")
+            } else {
+                format!("({t} ^ {all})")
+            }
+        });
+        let msg = format!(
+            "BASIC computes a chain of `^` from the left, unlike Python and mathematics: write `{left}` to say so, or \
+             `{right}`"
+        );
+        out.push((node.span(), POWER_CHAIN, msg));
+    }
+}
+
+/// The functions whose result is seldom an exact fraction.
+const MATH_FUNCTIONS: &[&str] = &[
+    "SIN", "COS", "TAN", "ATN", "SQR", "LOG", "EXP", "_ATAN2", "_HYPOT", "_ACOS", "_ASIN", "_SINH", "_COSH", "_TANH",
+    "_ASINH", "_ACOSH", "_ATANH", "_COT", "_CSC", "_SEC", "_ARCSEC", "_ARCCSC", "_ARCCOT", "_SECH", "_CSCH", "_COTH",
+    "_D2R", "_R2D", "_D2G", "_G2D", "_R2G", "_G2R",
+];
+
+/// `computed-equality` (spec `compiler/lints`, "Equality of a computed fraction"), in the files `files`.
+fn computed_equalities(prog: &Program, map: &SourceMap, files: &HashSet<FileId>) -> Vec<Lint> {
+    let mut out = Vec::new();
+    each_expr(prog, &mut |e| {
+        let ExprKind::Binary { op, lhs, rhs, .. } = &e.kind else {
+            return;
+        };
+        if !matches!(op, BinOp::Eq | BinOp::Ne) || !lhs.ty.is_float() || !files.contains(&e.span.file) {
+            return;
+        }
+        let warns = |side: &Expr, other: &Expr| is_computed(side) && !is_whole_literal(other);
+        if !warns(lhs, rhs) && !warns(rhs, lhs) {
+            return;
+        }
+        let side = |e: &Expr| {
+            let text = written(map, e.span).trim().to_string();
+            let operator = matches!(unconverted(e).kind, ExprKind::Binary { .. }) && !in_parentheses(&text);
+            if operator { format!("({text})") } else { text }
+        };
+        let (than, asked) = if *op == BinOp::Eq {
+            ("<", "are nearly equal")
+        } else {
+            (">=", "differ")
+        };
+        let msg = format!(
+            "a computed fraction is seldom exactly equal to another number: to ask whether they {asked}, write \
+             `ABS({} - {}) {than} .000001`",
+            side(lhs),
+            side(rhs)
+        );
+        out.push((e.span, COMPUTED_EQUALITY, msg));
+    });
+    out
+}
+
+/// The value that `e` converts, if it is a conversion.
+fn unconverted(mut e: &Expr) -> &Expr {
+    while let ExprKind::Convert { from, .. } = &e.kind {
+        e = from;
+    }
+    e
+}
+
+/// Whether an operator or a mathematical function computes the fraction `e`.
+fn is_computed(e: &Expr) -> bool {
+    if !e.ty.is_float() {
+        return false;
+    }
+    if let ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } = &e.kind {
+        is_computed(from)
+    } else if let ExprKind::Call { builtin, .. } = &e.kind {
+        let name = builtin.get().name;
+        MATH_FUNCTIONS.iter().any(|f| f.eq_ignore_ascii_case(name))
+    } else {
+        matches!(e.kind, ExprKind::Binary { .. })
+    }
+}
+
+/// Whether `e` is a whole number written in the program, or a constant that is one.
+fn is_whole_literal(e: &Expr) -> bool {
+    let kind = &unconverted(e).kind;
+    if let ExprKind::Float(text) = kind {
+        text.parse::<f64>().is_ok_and(|v| v.fract() == 0.0)
+    } else {
+        matches!(kind, ExprKind::Int(_))
+    }
+}
+
+/// Whether the parenthesis that starts `text` ends it.
+fn in_parentheses(text: &str) -> bool {
+    let mut depth = 0u32;
+    for (i, c) in text.char_indices() {
+        if c == '(' {
+            depth += 1;
+        } else if c == ')' {
+            depth = depth.saturating_sub(1);
+        }
+        if depth == 0 {
+            return i > 0 && i + 1 == text.len();
+        }
+    }
+    false
 }
 
 /// Calls `f` on `e` and on each of its parts, `e` first.
@@ -932,6 +1107,7 @@ pub(crate) fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
         | StmtKind::Run(RunTarget::Restart | RunTarget::Label(_))
         | StmtKind::Key(KeyForm::On | KeyForm::Off | KeyForm::List)
         | StmtKind::ConsoleOnly
+        | StmtKind::Reset(_)
         | StmtKind::EraseParam { .. }
         | StmtKind::Restore(_)
         | StmtKind::Stop
@@ -1106,9 +1282,13 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                         walk(e, f);
                     }
                 }
-                StmtKind::Try { body, catch, .. } => {
+                StmtKind::Try {
+                    body, catch, finally, ..
+                } => {
                     walk(body, f);
-                    walk(catch, f);
+                    for part in [catch, finally].into_iter().flatten() {
+                        walk(&part.stmts, f);
+                    }
                 }
                 // No statement list inside: a new kind that holds one must be walked above.
                 StmtKind::Builtin { .. }
@@ -1124,6 +1304,7 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                 | StmtKind::Allocate { .. }
                 | StmtKind::Clear { .. }
                 | StmtKind::Release { .. }
+                | StmtKind::Reset(_)
                 | StmtKind::EraseParam { .. }
                 | StmtKind::CopyArray { .. }
                 | StmtKind::ArrayCopy { .. }
@@ -1273,6 +1454,7 @@ fn leaves(kind: &StmtKind) -> bool {
         | StmtKind::Allocate { .. }
         | StmtKind::Clear { .. }
         | StmtKind::Release { .. }
+        | StmtKind::Reset(_)
         | StmtKind::EraseParam { .. }
         | StmtKind::CopyArray { .. }
         | StmtKind::ArrayCopy { .. }
@@ -1523,9 +1705,14 @@ impl<'p> Flow<'p> {
                 }
                 rest
             }
-            // An error may leave the `TRY` part anywhere, so its `CATCH` part can follow from the start.
-            StmtKind::Try { body, catch, .. } => {
-                let caught = self.list(catch, after);
+            // An error may leave the `TRY` part anywhere, so its `CATCH` part can follow from the start. A jump out of
+            // either part is followed to its target: the `FINALLY` part it goes through holds no `RETURN` and no jump
+            // out.
+            StmtKind::Try {
+                body, catch, finally, ..
+            } => {
+                let after = finally.as_ref().map_or(after, |f| self.list(&f.stmts, after));
+                let caught = catch.as_ref().map_or(after, |c| self.list(&c.stmts, after));
                 let start = self.list(body, after);
                 self.node(None, vec![start, caught])
             }
@@ -1543,6 +1730,7 @@ impl<'p> Flow<'p> {
             | StmtKind::Allocate { .. }
             | StmtKind::Clear { .. }
             | StmtKind::Release { .. }
+            | StmtKind::Reset(_)
             | StmtKind::EraseParam { .. }
             | StmtKind::CopyArray { .. }
             | StmtKind::ArrayCopy { .. }

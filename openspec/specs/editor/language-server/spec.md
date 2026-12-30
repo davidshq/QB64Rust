@@ -11,8 +11,8 @@ driver gives the server (change `extension-diagnostics`).
 ### Requirement: Server start
 `qb64rust lsp` SHALL run a Language Server Protocol server over stdin and stdout until `shutdown` and `exit`, and
 SHALL advertise exactly these capabilities: full text synchronisation, document symbols, folding ranges, go to
-definition, document formatting, range formatting and formatting on Enter, hover, references, rename with prepare, completion, and code
-actions of kind `refactor.rewrite` with resolve.
+definition, document formatting, range formatting and formatting on Enter, hover, references, rename with prepare, completion, code
+actions of kind `refactor.rewrite` with resolve, and `workspace/willRenameFiles` for every file and folder.
 
 #### Scenario: Initialize and exit
 - **WHEN** a client sends `initialize`, `initialized`, `shutdown` and `exit`
@@ -123,11 +123,15 @@ name.
 ### Requirement: Folding ranges
 The server SHALL answer `textDocument/foldingRange` with a range for every multi-line block (`SUB`, `FUNCTION`,
 `TYPE`, multi-line `IF`, `FOR`, `DO`, `WHILE`, `SELECT` and each `CASE`), for every `$IF` region, and for every
-run of three or more comment lines.
+run of three or more comment lines. The ranges SHALL be of the newest text.
 
 #### Scenario: DO loop folds
 - **WHEN** a document has `DO` on line 2 and `LOOP` on line 5
 - **THEN** a folding range from line 2 to line 4 is offered
+
+#### Scenario: Folding right after an edit
+- **WHEN** a line is added above that `DO`, and the client asks for the folding ranges at once
+- **THEN** a folding range from line 3 to line 5 is offered
 
 ### Requirement: Selection ranges
 The server SHALL answer `textDocument/selectionRange` with one list of ranges for each position, each range inside the
@@ -604,6 +608,47 @@ on a line number or on no symbol.
 #### Scenario: Reserved word
 - **WHEN** a variable is renamed to `print`
 - **THEN** the rename is refused
+
+### Requirement: Include lines of a renamed file
+The server SHALL answer `workspace/willRenameFiles` with a workspace edit that gives each `$INCLUDE` line that names a
+renamed or moved file its new name, or null when there is none. A file in a renamed or moved folder SHALL count as
+moved, and a moved file's own `$INCLUDE` lines SHALL count too. Each file's edits SHALL be under its old place. The
+server SHALL read each BASIC file (`.bas`, `.bi`, `.bm`) by itself: a program need not be open, and a line in a `$IF`
+branch that is off counts. An open document SHALL count with its text.
+
+It SHALL look in the folder that the request's member `searchIn` names by its uri, else in the workspace folder that
+holds the file, else in the file's own folder, with the folders below it, but not in names that start with a dot. It
+SHALL read 2,000 BASIC files at most, and SHALL say in a `window/showMessage` when there are more.
+
+The new name SHALL be a path from the including file's folder, with the slashes and the leading `./` or slash of the
+old one. An absolute name SHALL stay absolute. A line that still finds its file SHALL not be changed, nor one whose
+file is found in the compiler's folder or in a dependency, nor one in an excluded file.
+
+#### Scenario: Two programs that are not open
+- **WHEN** `cws.bas` includes `rules/army.bm`, `tests\rules_test.bas` includes `../rules/army.bm`, neither is open, and
+  the client asks about renaming that file to `army_rules.bm`
+- **THEN** the edit writes `rules/army_rules.bm` in the one and `../rules/army_rules.bm` in the other
+
+#### Scenario: Unsaved text
+- **WHEN** an open document has the `$INCLUDE` line on line 3 of its text and on line 1 on disk
+- **THEN** the edit is on line 3
+
+#### Scenario: A moved file's own lines
+- **WHEN** `rules\army.bm` includes `leaders.bm` and is moved to the folder above
+- **THEN** its line becomes `rules/leaders.bm`
+
+#### Scenario: A folder
+- **WHEN** `rules` is renamed to `law`, and `rules\army.bm` includes `leaders.bm` beside it
+- **THEN** the lines outside the folder that name its files are changed, and the line in `army.bm` is not
+
+#### Scenario: A module
+- **WHEN** the renamed file is `words.bas`, whose first statement is `MODULE Words`
+- **THEN** no `IMPORT` line is changed, and a `window/showMessage` says that `IMPORT` finds a module by the name of its
+  file
+
+#### Scenario: The main file
+- **WHEN** `qb64rust.toml` names the renamed file as `main`
+- **THEN** a `window/showMessage` says that it still names the old place
 
 ### Requirement: Completion
 The server SHALL answer `textDocument/completion` with the names visible at the cursor: the variables of the
@@ -1166,8 +1211,8 @@ its places, and a rename of one of its names SHALL be refused, with a message th
 - **THEN** it is refused: "`Count` is a name of the standard module `Text`, which is part of the compiler"
 
 ### Requirement: TRY blocks in the editor
-In a file with `TRYCATCH` or `_TRYCATCH` on, each part of a `TRY` block SHALL be a folding range, a hover on `TRY` or
-`CATCH` SHALL show the word's reference text, and completion SHALL offer the block's words in the file's spelling. With the
+In a file with `TRYCATCH` or `_TRYCATCH` on, each part of a `TRY` block SHALL be a folding range, a hover on `TRY`,
+`CATCH` or `FINALLY` SHALL show the word's reference text, and completion SHALL offer the block's words in the file's spelling. With the
 extension off, completion SHALL NOT offer them.
 
 #### Scenario: Folding
@@ -1177,3 +1222,20 @@ extension off, completion SHALL NOT offer them.
 #### Scenario: A hover
 - **WHEN** the pointer is on the `CATCH` of that block
 - **THEN** the hover shows the reference's text on `CATCH`
+
+#### Scenario: A FINALLY part
+- **WHEN** the block has a `FINALLY` part of two statements, and the pointer is on `FINALLY`
+- **THEN** the part can be folded, and the hover shows the reference's text on `FINALLY`
+
+### Requirement: A block's variables in completion
+In a program of the edition `next`, `textDocument/completion` SHALL offer a variable that a block declares only while the
+cursor is in that block. The variable that a `FOR` or `FOR EACH` line declares SHALL be offered only in its loop, in either
+edition.
+
+#### Scenario: Two blocks
+- **WHEN** one loop declares `DIM first AS LONG`, a second loop `DIM second AS LONG`, and the cursor is in the second
+- **THEN** `second` is offered and `first` is not
+
+#### Scenario: A declared counter
+- **WHEN** the cursor is below a loop `FOR i AS LONG = 1 TO 3 … NEXT`
+- **THEN** `i` is not offered

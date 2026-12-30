@@ -1,6 +1,5 @@
 ---
 source: crates/driver/tests/it/frontend.rs
-assertion_line: 151
 expression: snap
 ---
 opengl_errors.bas:6:12: error: `_GL_TRUE` is an OpenGL constant, which a `CONST` cannot name
@@ -22,7 +21,7 @@ opengl_errors.bas:22:1: error: the library FUNCTION `_glGetError` cannot be call
 opengl_errors.bas:22:1: note: QB64pe: Syntax error
 opengl_errors.bas:24:1: error: the library FUNCTION `_glIsEnabled` cannot be called as a statement
 opengl_errors.bas:24:1: note: QB64pe: Syntax error
-opengl_errors.bas:26:15: error: cannot read the arguments of `_glViewport`; expected expressions separated by `,`
+opengl_errors.bas:26:15: error: `_glViewport(…)` needs the extension `CALLPARENS`, or `CALL`: `CALL _glViewport(…)`, with its arguments separated by `,`
 opengl_errors.bas:28:1: error: `glViewport` is no statement and no SUB
 opengl_errors.bas:28:1: note: QB64pe: Syntax error
 opengl_errors.bas:30:7: error: type mismatch
@@ -40,7 +39,7 @@ opengl_errors.bas:42:1: note: QB64pe: Syntax error
 opengl_errors.bas:44:5: error: name already in use: `_gluPerspective`
 opengl_errors.bas:46:1: error: `_gluLookAt` is no statement and no SUB, and no OpenGL routine
 opengl_errors.bas:46:1: note: QB64pe: Syntax error
-opengl_errors.bas:48:11: error: cannot read the arguments of `_glFlush`; expected expressions separated by `,`
+opengl_errors.bas:48:11: error: `_glFlush()` needs the extension `CALLPARENS`, or `CALL`: `CALL _glFlush()`
 opengl_errors.bas:50:24: error: cannot read the arguments of `_glViewport`; expected expressions separated by `,`
 opengl_errors.bas:52:16: error: cannot read the arguments of `_glViewport`; expected expressions separated by `,`
 opengl_errors.bas:54:19: error: cannot read the arguments of `_glViewport`; expected expressions separated by `,`

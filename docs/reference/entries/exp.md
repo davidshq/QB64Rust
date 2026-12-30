@@ -29,6 +29,10 @@ The result's type follows the argument's: SINGLE for a SINGLE or an INTEGER, DOU
 `_INTEGER64`. So `EXP(2%)` prints 7 digits and `EXP(2#)` 16.
 <!-- src: language/builtin-functions "Result types"; verification\v20_b_result_types -->
 
+In the edition `next`, the result is a SINGLE for a SINGLE, a `_FLOAT` for a `_FLOAT`, and else a DOUBLE: `EXP(2)` prints 16
+digits. A result that is too large raises error 6 where it is used.
+<!-- src: crates\sema\tests\it\next_builtins.rs; crates\driver\tests\it\numbers\finite.bas -->
+
 ## Errors
 
 - A result too large for the type raises run-time error 6, Overflow: `EXP(1000)` for a DOUBLE, and `EXP(100!)` for a

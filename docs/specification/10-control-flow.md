@@ -69,7 +69,7 @@ ForBlock  = ForHeader Separator Body "NEXT" [ name ]
 ForChain  = ForHeader Separator Body "NEXT" name
           | ForHeader Separator Body ForChain "," name .
 ForHeader = "FOR" name [ Arguments ] [ "AS" Type ] "=" Expression "TO" Expression [ "STEP" Expression ]
-          | "FOR" "EACH" name "IN" Expression .
+          | "FOR" "EACH" name [ "AS" Type ] "IN" Expression .
 ```
 <!-- end grammar -->
 
@@ -91,31 +91,29 @@ NEXT i
   the step is 1. The first value is assigned to the counter.
   <!-- src: language/control-flow "FOR loops" -->
   <!-- test: tests\corpus\slice\s15_for; tests\frontend\lower_for -->
-- `flow.for.3` (open: Q25) The limit and the step are converted to the counter's kind: for an integer counter both are rounded to
-  whole numbers. So with a `LONG` counter `FOR i = 1 TO 10 STEP 1.6` counts by 2.
-  <!-- open: Q25 -->
-  <!-- src: language/control-flow "FOR loops" -->
-  <!-- test: tests\corpus\slice\s15_for -->
+- `flow.for.3` With an integer counter, the first value and the step are integers (`conv.num.1`). The limit may be of any numeric type,
+  and is neither rounded nor converted to the counter's type.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\for.bas; tests\frontend\next_fractions_errors -->
 - `flow.for.4` The body runs while the counter is not beyond the limit: not above it with a step of 0 or more, not below
   it with a negative step. The test comes before each pass, so the body may run no time.
   <!-- src: language/control-flow "FOR loops" -->
   <!-- test: tests\corpus\slice\s15_for -->
 - `flow.for.5` `NEXT` adds the step to the value that the counter then has, so a change of the counter in the body counts.
-  After the loop, the counter holds the first value that was beyond the limit.
-  <!-- src: language/control-flow "FOR loops" -->
-  <!-- test: tests\corpus\slice\s15_for -->
-- `flow.for.6` The sum is tested before it is cut to the counter's type. `FOR b = 250 TO 255` ends with an
-  `_UNSIGNED _BYTE` too, after which `b` is 0.
-  <!-- src: language/control-flow "FOR loops" -->
-  <!-- test: tests\corpus\slice\s15_for; tests\corpus\slice\s30_new_types -->
-- `flow.for.7` (open: Q25) A step of 0 runs the loop without end. So does a step that rounds to 0: `STEP .5` with a `LONG` counter.
-  <!-- open: Q25 -->
-  <!-- src: language/control-flow "FOR loops" -->
-  <!-- test: none -->
+  After the loop, the counter holds the first value that was beyond the limit, or by `flow.for.6` its last one.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\corpus\slice\s15_for; crates\driver\tests\it\numbers\for.bas -->
+- `flow.for.6` When the counter's type does not hold the sum, the loop ends without an error and the counter keeps its
+  value: `FOR b = 250 TO 255` leaves an `_UNSIGNED _BYTE` at 255. A floating-point type does not hold an infinite sum.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\for.bas -->
+- `flow.for.7` A step of 0 raises error 5 at the `FOR`, whatever the counter's type, and the body does not run.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\for.bas -->
 - `flow.for.8` `FOR name AS type = …` declares the counter. It is known from the body's first statement to the `NEXT`. The
   name may not be one that is already a variable, a parameter or a constant there. Two loops may declare one name.
   <!-- src: language/control-flow "A FOR line that declares its counter"; language/control-flow "The scope of a declared FOR counter"; language/control-flow "Names a declared FOR counter cannot take" -->
-  <!-- test: verification\v93_b1_for_counters; tests\frontend\diminit_for_errors -->
+  <!-- test: verification\v93_b1_for_counters; tests\frontend\diminit_for_errors; crates\driver\tests\it\numbers\features.bas -->
 - `flow.for.9` `NEXT` closes the innermost `FOR`. A name after it is that `FOR`'s counter, and several names close as many
   loops, the innermost first.
   <!-- src: language/control-flow "NEXT variables" -->
@@ -126,9 +124,9 @@ NEXT i
 ### Examples
 
 ```qb64
-DIM names AS LIST OF STRING, n AS STRING
+DIM names AS LIST OF STRING
 names = ["Ann", "Bo"]
-FOR EACH n IN names
+FOR EACH n AS STRING IN names
     PRINT n
 NEXT
 ```
@@ -138,7 +136,7 @@ NEXT
 - `flow.each.1` `FOR EACH variable IN source` runs its body once for each part of the source, in order, with the part in
   the variable.
   <!-- src: language/collections "FOR EACH over a list or a map"; language/enums "A loop over all members"; language/unicode-strings "FOR EACH over a string's characters" -->
-  <!-- test: verification\v85_e8_for_each; verification\v81_e2_for_each; verification\v88_c1_for_each_chars -->
+  <!-- test: verification\v85_e8_for_each; verification\v81_e2_for_each; verification\v88_c1_for_each_chars; crates\driver\tests\it\numbers\features.bas -->
 
   | Source | Part | Variable |
   |---|---|---|
@@ -155,12 +153,11 @@ NEXT
   source.
   <!-- src: language/collections "FOR EACH over a list or a map"; language/unicode-strings "FOR EACH over a string's characters" -->
   <!-- test: verification\v85_e8_for_each; verification\v88_c1_for_each_chars -->
-- `flow.each.4` (open: Q26) The variable is declared before the loop, unlike `flow.for.8`. With an empty source it keeps its value.
-  After the last pass it holds the last member of an enum, and for a list, a map and a string what the body left in
-  it.
-  <!-- open: Q26 -->
-  <!-- src: language/enums "How a FOR EACH loop is closed and left"; crates\sema\src\check\collections.rs -->
-  <!-- test: verification\v81_e2_for_each; verification\v85_e8_for_each -->
+- `flow.each.4` `FOR EACH name AS type IN source` declares the variable, by the rules of `flow.for.8`. The source is read
+  before the variable is declared. A variable declared before the loop keeps its value with an empty source, and holds
+  what the body left in it after the last pass.
+  <!-- src: crates\sema\src\check\blocks.rs -->
+  <!-- test: crates\driver\tests\it\declarations.rs; tests\frontend\next_for_each_declared_errors; verification\v85_e8_for_each -->
 - `flow.each.5` `NEXT`, `EXIT FOR` and `_CONTINUE` work as in a `FOR`.
   <!-- src: language/enums "How a FOR EACH loop is closed and left" -->
   <!-- test: verification\v85_e8_for_each; verification\v81_e2_for_each -->
@@ -224,16 +221,14 @@ END SELECT
   `b`, and the test `IS op v` when that comparison is true.
   <!-- src: language/control-flow "SELECT CASE" -->
   <!-- test: tests\corpus\slice\s28_select_case -->
-- `flow.select.3` (open: Q23) A number in a test is first converted to the kind of `e`. With an integer `e`, a fraction is rounded: an
-  `INTEGER` of 2 passes `CASE 1.6`, and does not pass `CASE IS > 1.6`.
-  <!-- open: Q23 -->
-  <!-- src: language/control-flow "SELECT CASE" -->
-  <!-- test: tests\corpus\slice\s28_select_case; tests\frontend\select_typed -->
-- `flow.select.4` (open: Q24) `e` is evaluated once. Exception: when `e` is a variable alone, it is read again at each test, so a
-  FUNCTION called in a test that changes the variable changes what the later tests see.
-  <!-- open: Q24 -->
-  <!-- src: language/control-flow "SELECT CASE" -->
-  <!-- test: tests\corpus\slice\s28_select_case; tests\frontend\select_ir -->
+- `flow.select.3` Each comparison is the one that the same operator makes in an expression (chapter 7). An `INTEGER` of 2 does
+  not pass `CASE 1.6`, and passes `CASE IS > 1.6`.
+  <!-- src: crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\select.bas; crates\driver\tests\it\source_order.rs -->
+- `flow.select.4` `e` is evaluated once, before the first test, also when it is a variable alone. What a test or the
+  statements of a `CASE` store in the variable changes no later test. Each call of a procedure has its own value of `e`.
+  <!-- src: crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\select.bas; tests\frontend\select_next_ir -->
 - `flow.select.5` `SELECT EVERYCASE e` runs the statements of every `CASE` with a test that `e` passes, in order, and those
   of `CASE ELSE` only when there was none.
   <!-- src: language/control-flow "SELECT EVERYCASE" -->
@@ -323,7 +318,7 @@ IF tries < 3 THEN GOTO retry
   <!-- test: tests\corpus\slice\s29_on_goto -->
 - `flow.jump.6` `GOSUB`, `ON n GOSUB` and a `RETURN` in the main module are errors. A SUB takes their place.
   <!-- src: language/procedures "GOSUB is off where RETURNVALUE is on" -->
-  <!-- test: tests\frontend\returnvalue_gosub_errors -->
+  <!-- test: tests\frontend\returnvalue_gosub_errors; tests\frontend\next_left_out_errors -->
 
 ### Exceptions
 
@@ -350,9 +345,10 @@ FlowStatement = IfBlock | LineIf | ForBlock | DoBlock | WhileBlock | SelectBlock
   key to continue" and waits for a key; at `SYSTEM` and `STOP` it does not.
   <!-- src: language/control-flow "END and SYSTEM with an exit code"; language/control-flow "STOP" -->
   <!-- test: tests\corpus\slice\s110_system_code; tests\corpus\slice\s111_end_code; tests\frontend\stop_ok -->
-- `flow.end.2` `END n` and `SYSTEM n` give the system `n` as the program's exit code. Without `n` it is 0.
-  <!-- src: language/control-flow "END and SYSTEM with an exit code" -->
-  <!-- test: tests\corpus\slice\s110_system_code; tests\corpus\slice\s111_end_code -->
+- `flow.end.2` `END n` and `SYSTEM n` give the system `n` as the program's exit code. Without `n` it is 0. `n` is converted to
+  a `LONG` by the rules of section 6.2, so 4294967299 raises error 6 and does not end the program.
+  <!-- src: language/control-flow "END and SYSTEM with an exit code"; crates\sema\src\check\mod.rs -->
+  <!-- test: tests\corpus\slice\s110_system_code; tests\corpus\slice\s111_end_code; crates\driver\tests\it\numbers\bits.bas -->
 - `flow.end.3` `RUN` starts the program again, with every variable at its first value, and `RUN label` starts it at a
   label of the main module. Both are errors in a procedure. `RUN file$` ends the program and starts another.
   <!-- src: language/control-flow "RUN"; language/control-flow "Fix run-in-procedure"; language/control-flow "RUN of a file" -->

@@ -436,6 +436,7 @@ mod tests {
             shape,
             conventional: false,
             instance: 0,
+            sizing: qb64rust_ir::Sizing::Old,
         }
     }
 
@@ -486,6 +487,7 @@ mod tests {
             name: "SHOW".into(),
             kind: ProcKind::Sub,
             params: Vec::new(),
+            copied: Vec::new(),
             result: None,
             body: qb64rust_ir::Body::default(),
             file: qb64rust_base::FileId(0),

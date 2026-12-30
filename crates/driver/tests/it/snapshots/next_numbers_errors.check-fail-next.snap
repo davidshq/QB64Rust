@@ -1,0 +1,36 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+next_numbers_errors.bas:12:5: error: `&HFFFF` does not fit an `INTEGER`, which holds -32768 to 32767; `AS _UNSIGNED INTEGER` holds it (the edition `next`)
+next_numbers_errors.bas:13:5: error: `40000` does not fit an `INTEGER`, which holds -32768 to 32767; `AS _UNSIGNED INTEGER` holds it (the edition `next`)
+next_numbers_errors.bas:14:5: error: `&HFFFFFFFF` does not fit a `LONG`, which holds -2147483648 to 2147483647; `AS _UNSIGNED LONG` holds it (the edition `next`)
+next_numbers_errors.bas:15:7: error: `200` does not fit a `_BYTE`, which holds -128 to 127; `AS _UNSIGNED _BYTE` holds it (the edition `next`)
+next_numbers_errors.bas:17:5: error: `70000` does not fit an `INTEGER`, which holds -32768 to 32767 (the edition `next`)
+next_numbers_errors.bas:18:5: error: `big` does not fit an `INTEGER`, which holds -32768 to 32767 (the edition `next`)
+next_numbers_errors.bas:19:5: error: `(-40000)` does not fit an `INTEGER`, which holds -32768 to 32767 (the edition `next`)
+next_numbers_errors.bas:20:5: error: `-1` does not fit an `_UNSIGNED _BYTE`, which holds 0 to 255 (the edition `next`)
+next_numbers_errors.bas:21:5: error: `-1` does not fit an `_UNSIGNED LONG`, which holds 0 to 4294967295 (the edition `next`)
+next_numbers_errors.bas:22:5: error: `1` does not fit a `_BIT`, which holds -1 to 0; `AS _UNSIGNED _BIT` holds it (the edition `next`)
+next_numbers_errors.bas:23:5: error: `8` does not fit a `_BIT * 4`, which holds -8 to 7; `AS _UNSIGNED _BIT * 4` holds it (the edition `next`)
+next_numbers_errors.bas:24:9: error: `70000` does not fit an `INTEGER`, which holds -32768 to 32767 (the edition `next`)
+next_numbers_errors.bas:25:6: error: `70000` does not fit an `INTEGER`, which holds -32768 to 32767 (the edition `next`)
+next_numbers_errors.bas:26:5: error: `3000000000` does not fit a `LONG`, which holds -2147483648 to 2147483647; `AS _UNSIGNED LONG` holds it (the edition `next`)
+next_numbers_errors.bas:27:5: error: `5000000000` does not fit a `LONG`, which holds -2147483648 to 2147483647 (the edition `next`)
+next_numbers_errors.bas:28:5: error: `1E5` does not fit an `INTEGER`, which holds -32768 to 32767 (the edition `next`)
+next_numbers_errors.bas:30:7: error: `300~%%` does not fit an `_UNSIGNED _BYTE`, which holds 0 to 255 (the edition `next`)
+next_numbers_errors.bas:31:7: error: `&HFF%%` does not fit a `_BYTE`, which holds -128 to 127; `AS _UNSIGNED _BYTE` holds it (the edition `next`)
+next_numbers_errors.bas:32:7: error: `40000%` does not fit an `INTEGER`, which holds -32768 to 32767; `AS _UNSIGNED INTEGER` holds it (the edition `next`)
+next_numbers_errors.bas:33:15: error: `&HFF%%` does not fit a `_BYTE`, which holds -128 to 127; `AS _UNSIGNED _BYTE` holds it (the edition `next`)
+next_numbers_errors.bas:36:5: error: the value of `All`, 4294967295, is outside a `LONG`'s range
+next_numbers_errors.bas:37:5: error: a member's value is too large
+next_numbers_errors.bas:39:22: error: a fixed-length string's length must be 1 to 2147483647 (it is read in 32 bits)
+next_numbers_errors.bas:40:5: error: `18446744073709551615` does not fit an `_INTEGER64`, which holds -9223372036854775808 to 9223372036854775807; `AS _UNSIGNED _INTEGER64` holds it (the edition `next`)
+next_numbers_errors.bas:41:7: error: overflow
+next_numbers_errors.bas:42:7: error: overflow
+next_numbers_errors.bas:44:5: error: `_RGB32(255, 0, 0)` is a 32-bit color, which a `LONG` does not hold: declare `c` `AS _UNSIGNED LONG` (the edition `next`)
+next_numbers_errors.bas:45:5: error: `_RGBA32(255, 0, 0, 5)` is a 32-bit color, which a `LONG` does not hold: declare `c` `AS _UNSIGNED LONG` (the edition `next`)
+next_numbers_errors.bas:46:5: error: `(_HSB32(1, 2, 3))` is a 32-bit color, which a `LONG` does not hold: declare `c` `AS _UNSIGNED LONG` (the edition `next`)
+next_numbers_errors.bas:47:5: error: `Red` is a 32-bit color, which a `LONG` does not hold: declare `c` `AS _UNSIGNED LONG` (the edition `next`)
+next_numbers_errors.bas:48:8: error: `_HSBA32(1, 2, 3, 4)` is a 32-bit color, which a `LONG` does not hold: declare `a(1)` `AS _UNSIGNED LONG` (the edition `next`)
+next_numbers_errors.bas:49:8: error: `_RGB32(1, 2, 3)` is a 32-bit color, which a `LONG` does not hold: declare what takes it `AS _UNSIGNED LONG` (the edition `next`)

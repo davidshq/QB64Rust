@@ -28,6 +28,11 @@ A whole-number literal without a suffix is a LONG when it does not fit an INTEGE
 `-2147483648` is an `_INTEGER64`, not a LONG.
 <!-- src: language/numeric-semantics "Integer literal typing" -->
 
+In the edition `next`, arithmetic is done in 64 bits: `x& + 1` is 2147483648. A value outside the range raises error 6 and is
+not stored. A 32-bit color, as `_RGB32` gives, is a compile error: it takes an `_UNSIGNED LONG`
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\whole.bas; tests\frontend\next_numbers_errors.bas -->
+
 ## Differences
 
 From QuickBASIC 4.5: it raises error 6, "Overflow", when LONG arithmetic leaves the LONG range. QB64Rust wraps, as

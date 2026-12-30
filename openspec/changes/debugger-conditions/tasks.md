@@ -14,4 +14,4 @@ Standing rules: AGENTS.md.
   `docs\DECISIONS.md`
 - [x] 1.6 Report a pause that comes while a condition is checked (D5), and find a condition's local variables when
   libqb changes the watched value; verify against the scripted backend, and with 20 pauses of a real build
-- [ ] 1.7 Run `just quick`. The tests of the real debugger on Linux and macOS run at the next merge into `main`
+- [ ] 1.7 Run `just quick`. The tests of the real debugger on Linux and macOS run in `rust.yml`, not in a merge

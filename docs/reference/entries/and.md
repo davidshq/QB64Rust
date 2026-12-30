@@ -28,6 +28,17 @@ INTEGER and LONG operands are worked in 32 bits, and an `_INTEGER64` operand mak
 operand is first rounded half to even: `1.5 AND 3` is 2, and `2.5 AND 7` is 2.
 <!-- src: language/numeric-semantics "Logical operators"; verification\v17_g_ops -->
 
+In the edition `next`, an operand that may be a fraction is a compile error. `IF flags AND 2 ^ k THEN` says to write
+`_SHL(1, k)`. The result has the wider type of two unsigned operands, and a
+written number that this type holds counts as one of it. It is an `_UNSIGNED _INTEGER64` when either operand is one, and
+otherwise an `_INTEGER64`
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\bits.bas; tests\frontend\next_bits_errors.bas -->
+
+So keep a mask and what it is used on in an `_UNSIGNED LONG` there: `n AND &HFFFF0000` with `n` a LONG of -1 is 4294901760,
+which a LONG does not hold.
+<!-- src: crates\driver\tests\it\numbers\written.bas -->
+
 Both operands are always evaluated, also when the left one is 0. `_ANDALSO` skips the right operand instead.
 <!-- src: language/numeric-semantics "Logical operators"; verification\qb45\q45_and_short_circuit -->
 

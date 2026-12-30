@@ -7,8 +7,8 @@ use crate::place::fixed_at;
 use crate::refs::put;
 use crate::trace::Read;
 use qb64rust_ir::{
-    ArrayRef, Event, EventHandler, Expr, ExprKind, Facts, LabelId, LogLevel, MemberId, OnError, Op, Place, PrintTo,
-    Resume, RunTarget, Ty, When,
+    ArrayRef, ErrorTo, Event, EventHandler, Expr, ExprKind, Facts, LabelId, LogLevel, MemberId, OnError, Op, Place,
+    PrintTo, Resume, RunTarget, Ty, When,
 };
 use std::fmt::Write as _;
 
@@ -37,6 +37,15 @@ impl Emitter<'_> {
             out.push(format!("exit_code={};", self.value(code)));
             if code.may_raise() && !self.try_test.is_empty() {
                 out.push(self.try_test.clone());
+            } else if let ExprKind::Convert { how, .. } = &code.kind
+                && how.may_raise()
+            {
+                // In the edition `next` a code that a `LONG` does not hold raises error 6, and the program must not
+                // end before it is serviced.
+                out.push(format!(
+                    "if(qbevent){{evnt({});}}",
+                    self.evnt_args(file, line, include_line)
+                ));
             }
         }
     }
@@ -56,6 +65,9 @@ impl Emitter<'_> {
 
     /// [`Self::op`] with the holds of its group.
     fn op_held(&mut self, op: &Op, raised: bool, out: &mut Vec<String>) {
+        if let Op::Call { proc, args } = op {
+            self.note_lent(*proc, args);
+        }
         if self.abandons()
             && (raised || op.may_raise())
             && let Some(parts) = crate::order::acting_parts(self.order_ctx(), op)
@@ -272,6 +284,7 @@ impl Emitter<'_> {
                 array: ArrayRef::Member { base, member },
             } => self.clear_member_array(base, *member, out),
             Op::Release { array } => self.release_array(array, out),
+            Op::Reset { var } => self.reset(*var, out),
             Op::EraseParam { array } => self.erase_param(*array, out),
             Op::CopyArray { from, to } => self.copy_array(from, to, out),
             Op::ArrayCopy {
@@ -280,23 +293,49 @@ impl Emitter<'_> {
                 ranges,
                 starts,
             } => self.array_copy((from, to), ranges, starts, out),
+            // The builtin tests the true sum against the type of `next`, the counter's.
+            Op::NextCount {
+                value,
+                step,
+                next,
+                counter,
+                fits,
+            } => {
+                let (v, by) = (self.value(value), self.value(step));
+                let (next, fits) = (self.scalar(*next), self.scalar(*fits));
+                if counter.is_float() {
+                    out.push(format!("{next}={v}+{by};"));
+                    out.push(format!("{fits}=-!!__builtin_isfinite(({})({next}));", c_type(*counter)));
+                } else {
+                    out.push(format!("{fits}=-(!__builtin_add_overflow({v},{by},&({next})));"));
+                }
+            }
             Op::AssignAll(stores) => {
                 for (place, value) in stores {
                     self.assign(&Place::Var(*place), value, out);
                 }
             }
             // As at a checked label: `RESUME` goes on with the block too.
-            Op::TryStart => {
-                let (file, line, include_line) = self.stmt_at;
+            Op::TryStart => out.push(self.try_service()),
+            Op::TryState { level, takes } => out.push(self.try_state("state", *level, *takes)),
+            // An error of this statement itself, which nobody waits for, is handled at its end, where `RESUME` may run it
+            // again.
+            Op::TryEnd if matches!(self.try_to, Some(ErrorTo::Finally(_))) && !(raised && self.checking) => {
+                out.push(self.try_service());
+            }
+            Op::TryEnd => out.push(self.try_test.clone()),
+            Op::Catch { level, takes } => out.push(self.try_state("take", *level, *takes)),
+            Op::Leave { slot, way, to } => out.push(format!(
+                "{unless_error}{{qbr_try.leave({slot},{way});goto {};}}",
+                self.local_label(*to)
+            )),
+            Op::Finally { slot, level, takes } => {
                 out.push(format!(
-                    "if(qbevent&&is_error_pending()){{{}evnt({});r=0;}}",
-                    self.try_test,
-                    self.evnt_args(file, line, include_line)
+                    "qbr_try.start({slot});{}",
+                    self.try_state("state", *level, *takes)
                 ));
             }
-            Op::TryState { level, protected } => out.push(format!("qbr_try.state({level},{});", u8::from(*protected))),
-            Op::TryEnd => out.push(self.try_test.clone()),
-            Op::Catch { level, protected } => out.push(format!("qbr_try.take({level},{});", u8::from(*protected))),
+            Op::FinallyEnd { slot, ways, .. } => out.push(self.finally_end(*slot, ways, self.try_to)),
             Op::Jump(l) => out.push(format!("{unless_error}goto {};", self.local_label(*l))),
             Op::Branch {
                 cond,
@@ -532,29 +571,117 @@ impl Emitter<'_> {
         if place.in_record() && !place.has_item() && !place.has_element() {
             let quiet = !self.order_ctx().expr(value).state;
             self.store_field(place, quiet, &mut |e| e.value(value), out);
+        } else if !place.has_item()
+            && self.place_before(place, value)
+            && (value.calls_procedure()
+                || !matches!(
+                    place,
+                    Place::Element {
+                        array: ArrayRef::Var(_),
+                        ..
+                    }
+                ))
+        {
+            self.store_ordered(place, value, out);
         } else {
-            self.store(place, is_qbs(value.ty), &mut |e| e.value(value), out);
+            let after = value.calls_procedure();
+            self.store(place, (is_qbs(value.ty), after), &mut |e| e.value(value), out);
         }
         if cleanup {
             out.push("qbs_cleanup(qbs_tmp_base,0);".into());
         }
     }
 
+    /// Opens the block of a store that finds its place first (OpenSpec change `next-evaluation-order`, design D4): every
+    /// index and key on the way into a temporary, outermost first, then the place looked for. With an error pending after
+    /// that, what follows does not run. `after`: the value calls a procedure. Gives the held indexes, for
+    /// [`Self::place_done`].
+    pub(crate) fn place_first<'e>(&mut self, place: &'e Place, after: bool, out: &mut Vec<String>) -> Vec<&'e Expr> {
+        let mut own = Vec::new();
+        out.push("{".into());
+        let keys = self.hold_each(place.indexes(), after, &mut own);
+        out.extend(keys.into_iter().map(|k| format!("{k};")));
+        // An item of a map is not looked for: the store adds its key. The way to the map is checked.
+        let way = match crate::place::map_item(self.p, place) {
+            Some((base, _)) => self.coll_ptr(base),
+            None => self.bytes_of(place),
+        };
+        out.push(format!("(void)({way});"));
+        out.push("if (!is_error_pending()){".into());
+        own
+    }
+
+    /// Closes the block of [`Self::place_first`].
+    pub(crate) fn place_done(&mut self, own: Vec<&Expr>, out: &mut Vec<String>) {
+        out.push("}}".into());
+        for e in own {
+            self.release_expr(e);
+        }
+    }
+
+    /// A store of a number, a string or a reference by the rule of the edition `next` (design D4 of
+    /// `next-evaluation-order`): the place first ([`Self::place_first`]), then the value, then the store unless an error
+    /// is pending. The place is found again from the same temporaries, since a procedure in the value may have given the
+    /// array another block or other bounds.
+    fn store_ordered(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
+        let ty = self.p.place_ty(place);
+        let own = self.place_first(place, value.calls_procedure(), out);
+        let v = self.value(value);
+        let c = if is_qbs(value.ty) { "qbs*" } else { c_type(value.ty) };
+        out.push(format!("{c} ord_v={v};"));
+        let (store, record) = if let Place::Element {
+            array: ArrayRef::Var(array),
+            index,
+        } = place
+        {
+            let flat = self.flat_index(*array, index);
+            out.push(format!("tmp_long={flat};"));
+            let store = if let Ty::Bit { width, .. } = ty {
+                format!("setbits({width},(uint8*)({}[0]),tmp_long,ord_v);", self.name(*array))
+            } else {
+                put(ty, &self.element_at(*array, "tmp_long"), "ord_v")
+            };
+            (store, self.trace_element(*array, "tmp_long"))
+        } else {
+            let at = self.bytes_of(place);
+            out.push(format!("char *ord_at=(char*)({at});"));
+            let target = if let Ty::FixedStr(k) = ty {
+                fixed_at("(uint8*)ord_at", k)
+            } else {
+                format!("*({}*)ord_at", c_type(ty))
+            };
+            (put(ty, &target, "ord_v"), self.trace_store(place, Read::Addr("ord_at")))
+        };
+        out.push(format!(
+            "if (!is_error_pending()) {{{store}{}}}",
+            record.unwrap_or_default()
+        ));
+        self.place_done(own, out);
+    }
+
     /// A FUNCTION's record result stored into a place of its type (design D10 of `lists-and-maps`): the FUNCTION
     /// made a block of its own, a deep copy, which is moved into the place after the place's own strings and lists
     /// are freed, and the block is freed. The call runs before the place is found.
+    ///
+    /// In the edition `next` the place's indexes are evaluated before the call, and the place is found again after it.
     fn store_result(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
+        let own = self
+            .place_before(place, value)
+            .then(|| self.place_first(place, true, out));
         let v = self.value(value);
         let to = self.bytes_of(place);
         let size = self.ty_size(value.ty);
         let free = self.free_value(value.ty, "qbr_to");
-        if self.guard {
+        if self.guard || own.is_some() {
             // The place is not looked for after an error of the call; what is not stored is freed.
             let unused = self.free_value(value.ty, "(char*)qbr_from");
             out.push(format!(
                 "{{void *qbr_from=(void*)({v});char *qbr_to=is_error_pending()?NULL:(char*)({to});\n\
                  if (!is_error_pending()){{\n{free}memcpy(qbr_to,qbr_from,{size});\n}}else{{\n{unused}}}\nfree(qbr_from);}}"
             ));
+            if let Some(own) = own {
+                self.place_done(own, out);
+            }
             if value.uses_strings(self.p) || place.uses_strings(self.p) {
                 out.push("qbs_cleanup(qbs_tmp_base,0);".into());
             }
@@ -573,6 +700,9 @@ impl Emitter<'_> {
     /// bytes copied (`memcpy((((char*)__UDT_M)+((0+0))+(0)),(((char*)&(func1=func__memnew( 64 )))+(0)),56);`,
     /// measured, `verification\v32_x01_accepted`). The place is found as a whole value's is, not guarded.
     fn store_block(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
+        let own = self
+            .place_before(place, value)
+            .then(|| self.place_first(place, value.calls_procedure(), out));
         let to = match place {
             Place::Var(v) => format!("(((char*){})+((0+0))+(0))", self.name(*v)),
             Place::Element { .. } | Place::Member { .. } | Place::Item { .. } | Place::Field { .. } => {
@@ -591,7 +721,12 @@ impl Emitter<'_> {
             format!("&({t}={v})")
         };
         let size = self.ty_size(value.ty);
-        out.push(if self.guard {
+        out.push(if own.is_some() {
+            format!(
+                "{{char *kept_from=((char*){from})+(0);\
+                 if (!is_error_pending()){{char *kept_to=(char*){to};if (!is_error_pending()) memcpy(kept_to,kept_from,{size});}}}}"
+            )
+        } else if self.guard {
             format!(
                 "{{char *kept_from=((char*){from})+(0);char *kept_to=(char*){to};\
                  if (!is_error_pending()) memcpy(kept_to,kept_from,{size});}}"
@@ -599,6 +734,9 @@ impl Emitter<'_> {
         } else {
             format!("memcpy({to},(((char*){from})+(0)),{size});")
         });
+        if let Some(own) = own {
+            self.place_done(own, out);
+        }
         if value.uses_strings(self.p) || place.uses_strings(self.p) {
             out.push("qbs_cleanup(qbs_tmp_base,0);".into());
         }
@@ -615,17 +753,34 @@ impl Emitter<'_> {
         // "A map's values by key"). The copy then finds the target before the value, as below, so the value is not
         // read through an address that adding the key moved.
         //
-        // The same for any target in a statement that stores nothing after an error ([`Emitter::guard`]).
+        // The same for any target in a statement that stores nothing after an error ([`Emitter::guard`]), and in the
+        // edition `next` where another order, or evaluating an index for each part, could be seen.
         let item = crate::place::map_item(self.p, to);
-        if item.is_some() || self.guard {
+        let cx = self.order_ctx();
+        let (to_class, from_class) = (cx.place(to), cx.place(from));
+        let ordered = self.p.settings.source_order
+            && (to_class.state || from_class.state || crate::order::conflict(to_class, from_class));
+        // The target is looked for before a procedure in the value runs.
+        let first = self.p.settings.source_order && !to.indexes().is_empty() && from.calls_procedure();
+        if item.is_some() || self.guard || ordered {
             out.push("{".into());
             let mut own = Vec::new();
-            for e in to.indexes().into_iter().chain(from.indexes()) {
+            let ways = to.indexes().len();
+            let all: Vec<&Expr> = to.indexes().into_iter().chain(from.indexes()).collect();
+            for (k, &e) in all.iter().enumerate() {
+                if first && k == ways {
+                    let way = match item {
+                        Some((base, _)) => self.coll_ptr(base),
+                        None => self.bytes_of(to),
+                    };
+                    out.push(format!("(void)({way});"));
+                    out.push("if (!is_error_pending()){".into());
+                }
                 if self.held_expr(e).is_some() {
                     continue;
                 }
                 let t = self.seq_temp(c_type(e.ty));
-                let v = self.value_kept(e);
+                let v = self.value_read(e, all[k + 1..].iter().any(|e| e.calls_procedure()));
                 out.push(format!("{t}={v};"));
                 self.hold_expr_as(e, t);
                 own.push(e);
@@ -641,6 +796,9 @@ impl Emitter<'_> {
             self.copy_whole_found(from, to, out);
             out.push("}".into());
             out.push("}".into());
+            if first {
+                out.push("}".into());
+            }
             for e in own {
                 self.release_expr(e);
             }
@@ -762,16 +920,16 @@ impl Emitter<'_> {
     /// A store, by the rule of its place (the IR's error rule; `studies\02` §2.3 for the old compiler's forms).
     /// `value` writes the C++ of the value to store; it is called once, where the rule evaluates the value (after
     /// an element's indexes; through a member with an index on the way, a number before the indexes and a string
-    /// after them). `string`: the value is a string.
+    /// after them). `string`: the value is a string. `after`: it calls a procedure ([`Self::value_read`]).
     pub(crate) fn store(
         &mut self,
         place: &Place,
-        string: bool,
+        (string, after): (bool, bool),
         value: &mut dyn FnMut(&mut Self) -> String,
         out: &mut Vec<String>,
     ) {
         if place.has_item() {
-            return self.store_item(place, string, value, out);
+            return self.store_item(place, (string, after), value, out);
         }
         if place.in_record() && !place.has_element() {
             return self.store_field(place, false, value, out);
@@ -886,7 +1044,7 @@ impl Emitter<'_> {
     fn store_item(
         &mut self,
         place: &Place,
-        string: bool,
+        (string, after): (bool, bool),
         value: &mut dyn FnMut(&mut Self) -> String,
         out: &mut Vec<String>,
     ) {
@@ -895,7 +1053,7 @@ impl Emitter<'_> {
         let keys = place.indexes();
         for (k, e) in keys.iter().enumerate() {
             let t = format!("itm_k{}", k + 1);
-            let v = self.value_kept(e);
+            let v = self.value_read(e, after || keys[k + 1..].iter().any(|e| e.calls_procedure()));
             out.push(format!("{} {t}={v};", c_type(e.ty)));
             self.hold_expr_as(e, t);
         }

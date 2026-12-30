@@ -1,0 +1,149 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+Settings: window
+Stmt line 5
+  AssignAll
+    for1.value(temp):I64 = Const 1:I64
+    for1.limit(temp):I64 = Const 3:I64
+    for1.step(temp):I64 = Const 1:I64
+    for1.negative(temp):I32 = Lt:I32(Var for1.step(temp):I64, Const 0:I64)
+  Jump @2
+Label @1 line 5
+Stmt line 6
+  TryStart
+Stmt line 6 finally @5
+  TryState 0 finally
+Stmt line 7 may_raise finally @5
+  Branch Zero -> @6 Skip: Eq:I32(CallBuiltin ASC:I32 [Some(Var A:Str), None], Var I:I32)
+Stmt line 7 keeps finally @5
+  TryEnd
+  Leave 0 way 1 -> @5
+Label @6 line 7
+Stmt line 8 finally @5
+  TryStart
+Stmt line 8 catch @8
+  TryState 0 protected
+Stmt line 9 may_raise keeps catch @8
+  Builtin KILL [Value(Var A:Str)]
+Stmt line 10 catch @8
+  Branch Zero -> @10 Skip: Eq:I32(Var I:I32, Const 2:I32)
+Stmt line 10 keeps catch @8
+  TryEnd
+  Leave 1 way 1 -> @9
+Label @10 line 10
+Stmt line 11 catch @8
+  Branch Zero -> @12 Skip: Eq:I32(Var I:I32, Const 3:I32)
+Stmt line 11 keeps catch @8
+  TryEnd
+  Leave 1 way 2 -> @9
+Label @12 line 11
+Stmt line 12 catch @8
+  TryEnd
+  Leave 1 way 0 -> @9
+Label @8 line 12
+Stmt line 12 finally @9
+  Catch 1 finally
+Stmt line 13 may_raise keeps finally @9
+  Print console newline
+    Num CallBuiltin ERR:I32 []
+Stmt line 14 keeps finally @9
+  TryEnd
+  Leave 1 way 3 -> @9
+Stmt line 15 finally @9
+  TryEnd
+  Leave 1 way 0 -> @9
+Label @9 line 15
+Stmt line 15 finally @5
+  Finally 1 state 0 finally
+Stmt line 16 keeps finally @5
+  Print console newline
+    Str Const "inner"
+Stmt line 17 finally @5
+  FinallyEnd 1 of @9 ways [@13, @14, AFTER]
+  Jump @7
+Label @13 line 17
+Stmt line 17 finally @5
+  TryEnd
+  Leave 0 way 2 -> @5
+Label @14 line 17
+Stmt line 17 finally @5
+  TryEnd
+  Leave 0 way 1 -> @5
+Label AFTER line 18
+Label @7 line 17
+Stmt line 19 keeps finally @5
+  Print console newline
+    Str Const "after"
+Stmt line 20 finally @5
+  TryEnd
+  Leave 0 way 0 -> @5
+Label @5 line 20
+Stmt line 20
+  Finally 0 state 0
+Stmt line 21
+  TryStart
+Stmt line 21 finally @16
+  TryState 0 finally
+Stmt line 22 may_raise keeps finally @16
+  Builtin CLOSE [Value(Const 1:I32)]
+Stmt line 23 finally @16
+  TryEnd
+  Leave 1 way 0 -> @16
+Label @16 line 23
+Stmt line 23
+  Finally 1 state 0
+Stmt line 24 keeps
+  Print console newline
+    Str Const "last"
+Stmt line 25
+  FinallyEnd 1 of @16 ways []
+Label @15 line 25
+Stmt line 26
+  FinallyEnd 0 of @5 ways [@3, @11]
+Label @4 line 26
+Label @11 line 10
+Stmt line 27
+  Assign for1.value(temp):I64 = Add:I64(Var for1.step(temp):I64, (Var I:I32 -> Convert I64 Widen)) wrap
+Label @2 line 27
+Stmt line 27
+  Assign I:I32 = (Var for1.value(temp):I64 -> Convert I32 Truncate)
+  Branch NonZero -> @3 Skip: Or:I32(And:I32(Var for1.negative(temp):I32, Lt:I32(Var for1.value(temp):I64, Var for1.limit(temp):I64)), And:I32(Not:I32(Var for1.negative(temp):I32), Gt:I32(Var for1.value(temp):I64, Var for1.limit(temp):I64)))
+  Jump @1
+Label @3 line 27
+Stmt line 28 may_raise keeps
+  Print console newline
+    Num CallProc SIZE:I32 [Ref A:Str]
+Function SIZE:I32 lines 29-36
+  local F:Str
+  param F_in:Str
+  result SIZE:I32
+Stmt line 29 keeps
+  Assign F(local):Str = Var F_in(param):Str
+Stmt line 30
+  TryStart
+Stmt line 30 finally @1
+  TryState 0 finally
+Stmt line 31 may_raise keeps finally @1
+  Builtin OPEN form 1 [Value(Var F(local):Str), Word 2, Absent, Absent, Word 0, Value(Const 1:I32), Absent, Absent]
+Stmt line 32 may_raise keeps finally @1
+  Assign SIZE(result):I32 = (CallBuiltin LOF:I64 [Some(Const 1:I32)] -> Convert I32 Truncate)
+Stmt line 32 keeps finally @1
+  TryEnd
+  Leave 0 way 1 -> @1
+Stmt line 33 finally @1
+  TryEnd
+  Leave 0 way 0 -> @1
+Label @1 line 33
+Stmt line 33
+  Finally 0 state 0
+Stmt line 34 may_raise keeps
+  Builtin CLOSE [Value(Const 1:I32)]
+Stmt line 35
+  FinallyEnd 0 of @1 ways [@2]
+  Jump @0
+Label @2 line 35
+Stmt line 35
+  Exit
+Label @0 line 35

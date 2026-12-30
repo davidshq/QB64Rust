@@ -260,3 +260,4 @@ v58_e02_off_stack_main	open: a deep recursion ends in Node's RangeError, not err
 v58_e03_none_stack_main	open: a deep recursion ends in Node's RangeError, not error 256
 v58_e04_on_stack_include	open: a deep recursion ends in Node's RangeError, not error 256
 v58_e19_on_in_include_only	open: a deep recursion ends in Node's RangeError, not error 256
+v106_a1_chain_common	target: `SHELL` and `CHAIN` (-z --target wasm)

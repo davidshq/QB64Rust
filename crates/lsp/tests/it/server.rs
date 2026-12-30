@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 /// Long enough for a parse after the debounce on a loaded test machine; a wait for something that must not come
 /// lasts this long too.
 const WAIT: Duration = Duration::from_secs(2);
+/// How long an answer may take. Only a fault waits for it, so it is long enough for a busy machine.
+const ANSWER_WAIT: Duration = Duration::from_secs(20);
 
 struct Client {
     conn: Connection,
@@ -282,7 +284,7 @@ impl Client {
     }
 
     fn response(&mut self, id: &RequestId) -> Response {
-        let deadline = Instant::now() + WAIT;
+        let deadline = Instant::now() + ANSWER_WAIT;
         loop {
             match self.recv(deadline).expect("no response in time") {
                 Message::Response(r) if &r.id == id => return r,
@@ -294,7 +296,7 @@ impl Client {
 
     /// The next response, whatever request it answers.
     fn next_response(&mut self) -> Response {
-        let deadline = Instant::now() + WAIT;
+        let deadline = Instant::now() + ANSWER_WAIT;
         loop {
             match self.recv(deadline).expect("no response in time") {
                 Message::Response(r) => return r,
@@ -440,6 +442,7 @@ fn initialize_and_exit() {
             "semanticTokensProvider",
             "signatureHelpProvider",
             "textDocumentSync",
+            "workspace",
             "workspaceSymbolProvider"
         ]
     );
@@ -1139,10 +1142,10 @@ fn workspace_symbols() {
     c.shutdown().unwrap();
 }
 
-/// "Colors of a program" and "Growing a selection": asked at once after an edit, before the parse that follows it, both
-/// are of the text as it is now.
+/// "Colors of a program", "Growing a selection" and "Folding right after an edit": asked at once after an edit, before
+/// the parse that follows it, all are of the text as it is now.
 #[test]
-fn colors_and_selections_are_of_the_newest_text() {
+fn colors_selections_and_folding_are_of_the_newest_text() {
     let dir = temp();
     let (mut c, _) = Client::start(dir.path(), Value::Null);
     let u = uri(dir.path(), "p.bas");
@@ -1163,6 +1166,14 @@ fn colors_and_selections_are_of_the_newest_text() {
     let at = json!({ "textDocument": { "uri": u }, "positions": [{ "line": 2, "character": 7 }] });
     let found = c.request("textDocument/selectionRange", at).response_result.unwrap();
     assert_eq!(found[0]["range"]["start"], json!({ "line": 2, "character": 6 }));
+    c.change(&u, 4, "\nDO\n  CLS\nLOOP\n");
+    let whole = json!({ "textDocument": { "uri": u } });
+    let found = c.request("textDocument/foldingRange", whole).response_result.unwrap();
+    assert_eq!(
+        (&found[0]["startLine"], &found[0]["endLine"]),
+        (&json!(1), &json!(2)),
+        "{found}"
+    );
     c.shutdown().unwrap();
 }
 
@@ -2060,5 +2071,155 @@ fn formatting_an_include_file_of_an_open_program() {
     assert_eq!(got, [(0, 0, 2, 0, "a b\nc d\n".to_string())]);
     let got = edits(c.request("textDocument/rangeFormatting", range_params(&lib, (1, 0), (1, 3))));
     assert_eq!(got, [(1, 0, 1, 5, "c d".to_string())]);
+    c.shutdown().unwrap();
+}
+
+/// The answer to `workspace/willRenameFiles` for `old` moved to `new`, both in `dir`, with `searchIn` the folder `dir`
+/// unless `lone`: each edit as (file's uri, line, new text), sorted, and the messages shown.
+fn will_rename(c: &mut Client, dir: &Path, (old, new): (&str, &str), lone: bool) -> (Vec<Edit>, Vec<String>) {
+    let mut params = json!({ "files": [{ "oldUri": uri(dir, old), "newUri": uri(dir, new) }] });
+    if !lone {
+        params["searchIn"] = json!(from_path(dir));
+    }
+    let answer = c.request("workspace/willRenameFiles", params).response_result.unwrap();
+    let mut found = Vec::new();
+    for (file, list) in answer["changes"].as_object().into_iter().flatten() {
+        for e in list.as_array().unwrap() {
+            let line = e["range"]["start"]["line"].as_u64().unwrap();
+            found.push((file.clone(), line, e["newText"].as_str().unwrap().to_string()));
+        }
+    }
+    found.sort();
+    let is_message = |n: &Notification| n.method == "window/showMessage";
+    let messages = c.inbox.iter().filter(|n| is_message(n)).map(|n| {
+        let text = n.params["message"].as_str().unwrap();
+        text.to_string()
+    });
+    let messages = messages.collect();
+    c.inbox.retain(|n| !is_message(n));
+    (found, messages)
+}
+
+type Edit = (String, u64, String);
+
+fn edit(dir: &Path, file: &str, line: u64, text: &str) -> Edit {
+    (uri(dir, file).as_str().to_string(), line, text.to_string())
+}
+
+/// "Two programs that are not open", and "A file that nothing includes".
+#[test]
+fn will_rename_finds_the_lines_of_closed_programs() {
+    let dir = temp();
+    let d = dir.path();
+    write(d, "rules/army.bm", "");
+    write(d, "cws.bas", "PRINT 1\n'$INCLUDE: 'rules/army.bm'\n");
+    write(d, "tests/rules_test.bas", "'$INCLUDE: '../rules/army.bm'\n");
+    write(d, "notes.txt", "");
+    let (mut c, _) = Client::start(d, Value::Null);
+    let (found, messages) = will_rename(&mut c, d, ("rules/army.bm", "rules/army_rules.bm"), false);
+    assert_eq!(
+        found,
+        [
+            edit(d, "cws.bas", 1, "rules/army_rules.bm"),
+            edit(d, "tests/rules_test.bas", 0, "../rules/army_rules.bm"),
+        ]
+    );
+    assert_eq!(messages, [""; 0]);
+    let (found, messages) = will_rename(&mut c, d, ("notes.txt", "n.txt"), false);
+    assert!(found.is_empty() && messages.is_empty());
+    c.shutdown().unwrap();
+}
+
+/// "Unsaved text": an open document counts with its text, on the line where the text has it.
+#[test]
+fn will_rename_reads_unsaved_text() {
+    let dir = temp();
+    let d = dir.path();
+    write(d, "a.bi", "");
+    write(d, "main.bas", "'$INCLUDE: 'a.bi'\n");
+    let (mut c, _) = Client::start(d, Value::Null);
+    c.open(&uri(d, "main.bas"), "PRINT 1\nPRINT 2\n'$INCLUDE: 'a.bi'\n");
+    let (found, _) = will_rename(&mut c, d, ("a.bi", "b.bi"), false);
+    assert_eq!(found, [edit(d, "main.bas", 2, "b.bi")]);
+    c.change(&uri(d, "main.bas"), 2, "PRINT 1\n");
+    let (found, _) = will_rename(&mut c, d, ("a.bi", "b.bi"), false);
+    assert_eq!(found, []);
+    c.shutdown().unwrap();
+}
+
+/// "A moved file's own lines", under the file's old place, and "A folder".
+#[test]
+fn will_rename_of_a_moved_file_and_a_folder() {
+    let dir = temp();
+    let d = dir.path();
+    write(d, "rules/army.bm", "'$INCLUDE: 'leaders.bm'\n");
+    write(d, "rules/leaders.bm", "");
+    write(d, "cws.bas", "'$INCLUDE: 'rules/army.bm'\n");
+    let (mut c, _) = Client::start(d, Value::Null);
+    let (found, _) = will_rename(&mut c, d, ("rules/army.bm", "army.bm"), false);
+    assert_eq!(
+        found,
+        [
+            edit(d, "cws.bas", 0, "army.bm"),
+            edit(d, "rules/army.bm", 0, "rules/leaders.bm"),
+        ]
+    );
+    let (found, _) = will_rename(&mut c, d, ("rules", "law"), false);
+    assert_eq!(found, [edit(d, "cws.bas", 0, "law/army.bm")]);
+    c.shutdown().unwrap();
+}
+
+/// "A module" and "The main file": the server says what it does not change.
+#[test]
+fn will_rename_says_what_still_names_the_file() {
+    let dir = temp();
+    let d = dir.path();
+    write(d, "words.bas", "$EXTENSIONS:MODULES\nMODULE Words\n");
+    write(d, "game.bas", "PRINT 1\n");
+    write(d, "qb64rust.toml", "[project]\nmain = \"game.bas\"\n");
+    let (mut c, _) = Client::start(d, Value::Null);
+    let (found, messages) = will_rename(&mut c, d, ("words.bas", "text.bas"), false);
+    assert_eq!(found, []);
+    assert!(
+        messages.len() == 1 && messages[0].contains("`IMPORT` finds a module") && messages[0].contains("`Words`"),
+        "{messages:?}"
+    );
+    let (_, messages) = will_rename(&mut c, d, ("game.bas", "play.bas"), false);
+    assert!(
+        messages.len() == 1 && messages[0].starts_with("`qb64rust.toml` still names `game.bas`"),
+        "{messages:?}"
+    );
+    c.shutdown().unwrap();
+}
+
+/// "Too many files": the edits found are given, with a message.
+#[test]
+fn will_rename_stops_at_the_limit() {
+    let dir = temp();
+    let d = dir.path();
+    write(d, "a.bi", "");
+    for i in 0..qb64rust_lsp::moved_files::MAX_FILES {
+        std::fs::write(d.join(format!("p{i}.bas")), "").unwrap();
+    }
+    let (mut c, _) = Client::start(d, Value::Null);
+    let (_, messages) = will_rename(&mut c, d, ("a.bi", "b.bi"), false);
+    assert!(
+        messages.len() == 1 && messages[0].contains("first 2000 BASIC files"),
+        "{messages:?}"
+    );
+    c.shutdown().unwrap();
+}
+
+/// "A client that names no folder": the workspace folder that holds the file is looked in.
+#[test]
+fn will_rename_without_search_in() {
+    let dir = temp();
+    let d = dir.path();
+    write(d, "ws/rules/army.bm", "");
+    write(d, "ws/cws.bas", "'$INCLUDE: 'rules/army.bm'\n");
+    write(d, "other.bas", "'$INCLUDE: 'ws/rules/army.bm'\n");
+    let mut c = Client::start_in(d, &d.join("ws"));
+    let (found, _) = will_rename(&mut c, d, ("ws/rules/army.bm", "ws/rules/x.bm"), true);
+    assert_eq!(found, [edit(d, "ws/cws.bas", 0, "rules/x.bm")]);
     c.shutdown().unwrap();
 }

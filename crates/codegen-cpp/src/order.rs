@@ -28,8 +28,8 @@ use qb64rust_builtins::BuiltinId;
 use qb64rust_builtins::passing::plan;
 use qb64rust_ir::builtins::{Rule, Slot, StmtRule, find, slots, stmt_find};
 use qb64rust_ir::{
-    AddressWord, Arg, ArrayRef, BinOp, Event, EventHandler, Expr, ExprKind, KeyForm, MemValue, Op, Place, Program,
-    Reference, StmtArg, Ty, VarId,
+    AddressWord, Arg, ArrayRef, BinOp, Event, EventHandler, Expr, ExprKind, KeyForm, MemValue, Op, Place, ProcId,
+    Program, Reference, StmtArg, Ty, VarId,
 };
 
 /// Whether a part can raise an error, and which.
@@ -44,6 +44,9 @@ pub(crate) enum Raises {
     /// Only error 91, of a field read through `NOTHING` (OpenSpec change `ref-type`, design D8). Two such parts give
     /// the same error and a zero field in either order.
     Nothing,
+    /// Only error 6, of a whole number that does not fit (OpenSpec change `next-numbers`, design D4). Two such parts give
+    /// the same error and 0 in either order.
+    Overflow,
     /// Any other error, or more than one.
     Other,
 }
@@ -93,6 +96,13 @@ impl Class {
         reads: false,
     };
 
+    /// Error 6 of a whole number that does not fit.
+    const OVERFLOW: Class = Class {
+        state: false,
+        raises: Raises::Overflow,
+        reads: false,
+    };
+
     pub(crate) fn join(self, other: Class) -> Class {
         Class {
             state: self.state || other.state,
@@ -107,8 +117,8 @@ impl Class {
 }
 
 /// Whether evaluating `a` and `b` in the other order could change what the program does (design D3): one
-/// changes state and the other is not a constant, or both raise, unless both raise only error 9 from index checks, or
-/// both only error 91.
+/// changes state and the other is not a constant, or both raise, unless both raise only error 9 from index checks, both
+/// only error 91, or both only error 6.
 pub(crate) fn conflict(a: Class, b: Class) -> bool {
     let state = (a.state && b.reads) || (b.state && a.reads);
     let raises =
@@ -381,6 +391,7 @@ impl Ctx<'_> {
                 };
                 all(&mut index.iter()).join(found).join(Class::READS)
             }
+            ExprKind::Convert { how, from } if how.may_raise() => self.expr(from).join(Class::OVERFLOW),
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.expr(from),
             // A lookup that fails raises error 5, as a built-in does.
             ExprKind::EnumLookup { arg, .. } => self.expr(arg).join(Class::RAISES),
@@ -399,9 +410,11 @@ impl Ctx<'_> {
             ExprKind::New { fields, .. } => all(&mut fields.iter().map(|(_, v)| v)).join(Class::RAISES),
             ExprKind::RefCompare { lhs, rhs, .. } => self.expr(lhs).join(self.expr(rhs)),
             ExprKind::Record(from) => self.expr(from).join(Class::NOTHING),
-            ExprKind::Binary { op, lhs, rhs } => {
+            ExprKind::Binary { op, checked, lhs, rhs } => {
                 let own = match op {
                     BinOp::IDiv | BinOp::Mod | BinOp::Pow => Class::RAISES,
+                    BinOp::Div if *checked => Class::RAISES,
+                    BinOp::Add | BinOp::Sub | BinOp::Mul if *checked => Class::OVERFLOW,
                     BinOp::Add
                     | BinOp::Sub
                     | BinOp::Mul
@@ -473,7 +486,7 @@ impl Ctx<'_> {
         }
     }
 
-    fn array(self, array: &ArrayRef) -> Class {
+    pub(crate) fn array(self, array: &ArrayRef) -> Class {
         match array {
             ArrayRef::Var(_) => Class::CONSTANT,
             // A dynamic member array's descriptor is read and guarded (error 9 while it has no storage).
@@ -529,6 +542,9 @@ pub(crate) enum Part<'a> {
     Place(&'a Place),
     Bytes(Class, Bytes<'a>),
     Unheld(Class),
+    /// An argument whose value the procedure copies first, before an argument that calls a procedure (OpenSpec change
+    /// `next-evaluation-order`, design D3): the caller copies it where it stands ([`Emitter::early_copy`]).
+    Copy(&'a Arg, VarId),
 }
 
 /// The bytes a [`Part::Bytes`] stands for.
@@ -556,7 +572,28 @@ impl Part<'_> {
             Part::Expr(e) => cx.expr(e),
             Part::Place(place) => cx.place(place),
             Part::Bytes(c, _) | Part::Unheld(c) => c,
+            Part::Copy(a, _) => cx.arg(a).join(Class::READS),
         }
+    }
+
+    /// Whether evaluating it calls a SUB or FUNCTION of the program. Of a part that is not held, whether it may.
+    fn calls_procedure(self) -> bool {
+        match self {
+            Part::Expr(e) => e.calls_procedure(),
+            Part::Place(place) => place.calls_procedure(),
+            Part::Bytes(c, _) | Part::Unheld(c) => c.state,
+            Part::Copy(a, _) => arg_calls(a),
+        }
+    }
+}
+
+/// Whether an argument calls a SUB or FUNCTION of the program.
+fn arg_calls(a: &Arg) -> bool {
+    match a {
+        Arg::Ref(place) | Arg::Item(place) => place.calls_procedure(),
+        Arg::Temp(v, _) | Arg::Value(v) => v.calls_procedure(),
+        Arg::Array(array) => array.indexes().iter().any(|i| i.calls_procedure()),
+        Arg::Null => false,
     }
 }
 
@@ -571,9 +608,20 @@ fn expr_part<'a>(cx: Ctx<'_>, e: &'a Expr) -> Part<'a> {
     }
 }
 
-/// The parts of the arguments of a call of a procedure, as [`Emitter::arg`] and `library_args` write them.
-fn arg_parts<'a>(cx: Ctx<'_>, args: &'a [Arg], parts: &mut Vec<Part<'a>>) {
-    for a in args {
+/// The parts of the arguments of a call of `proc`, as [`Emitter::arg`] and `library_args` write them.
+fn arg_parts<'a>(cx: Ctx<'_>, proc: ProcId, args: &'a [Arg], parts: &mut Vec<Part<'a>>) {
+    let proc = cx.p.proc(proc);
+    for (k, a) in args.iter().enumerate() {
+        // The procedure copies this one after every argument is evaluated; a later one may change it before that. A
+        // string, list or map that is no place is a value of its own, held as any other.
+        if cx.p.settings.source_order
+            && let Some(param) = proc.params.get(k).filter(|v| proc.copied.contains(v))
+            && (!matches!(a, Arg::Temp(..)) || matches!(a, Arg::Temp(v, _) if matches!(v.ty, Ty::User(_))))
+            && args[k + 1..].iter().any(arg_calls)
+        {
+            parts.push(Part::Copy(a, *param));
+            continue;
+        }
         match a {
             Arg::Ref(place) => parts.push(Part::Place(place)),
             // An item is found twice, before the call and after it, so its keys are held, not its place.
@@ -646,7 +694,7 @@ pub(crate) fn expr_parts<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
         // order.
         ExprKind::Choice { .. } | ExprKind::ListLit { .. } | ExprKind::New { .. } => {}
         ExprKind::Call { builtin, args } => call_parts(cx, *builtin, args, &mut parts),
-        ExprKind::CallProc { args, .. } => arg_parts(cx, args, &mut parts),
+        ExprKind::CallProc { proc, args } => arg_parts(cx, *proc, args, &mut parts),
         ExprKind::Text { text, at, .. } => {
             parts.push(expr_part(cx, text));
             if let Some(at) = at {
@@ -765,6 +813,7 @@ pub(crate) fn acting_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> Option<Vec<Part<'a>>>
         | Op::Allocate { .. }
         | Op::Clear { .. }
         | Op::Release { .. }
+        | Op::Reset { .. }
         | Op::EraseParam { .. }
         | Op::CopyArray { .. }
         | Op::ArrayCopy { .. }
@@ -800,7 +849,11 @@ pub(crate) fn acting_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> Option<Vec<Part<'a>>>
         | Op::TryState { .. }
         | Op::TryEnd
         | Op::Catch { .. }
+        | Op::Leave { .. }
+        | Op::Finally { .. }
+        | Op::FinallyEnd { .. }
         | Op::AssignAll(_)
+        | Op::NextCount { .. }
         | Op::Gosub(_)
         | Op::Return(_)
         | Op::Key(_) => false,
@@ -833,6 +886,9 @@ fn op_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         | Op::TryState { .. }
         | Op::TryEnd
         | Op::Catch { .. }
+        | Op::Leave { .. }
+        | Op::Finally { .. }
+        | Op::FinallyEnd { .. }
         | Op::Jump(_)
         | Op::Branch { .. }
         | Op::Gosub(_)
@@ -843,10 +899,12 @@ fn op_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         // Separate C++ statements: each store, each copy, each bound, each item, each target, each argument's
         // offset before the call.
         | Op::AssignAll(_)
+        | Op::NextCount { .. }
         | Op::CopyWhole { .. }
         | Op::Allocate { .. }
         | Op::Clear { .. }
         | Op::Release { .. }
+        | Op::Reset { .. }
         | Op::EraseParam { .. }
         | Op::CopyArray { .. }
         | Op::ArrayCopy { .. }
@@ -856,13 +914,34 @@ fn op_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         | Op::Input { .. }
         | Op::Read { .. }
         | Op::CallAbsolute { .. }
-        // The offset into `tmp_long` first, then the copy; unchecked, an assignment, whose value C++ evaluates first.
-        | Op::MemGet { .. }
-        | Op::MemPut { .. }
         // Each index and argument into a temporary of its own, in order (`stmt.rs`, `coll_op_stmt`).
         | Op::CollOp { .. }
         // The indexes into the list as `CollOp`'s, then the copy (`collections.rs`, `list_array`).
         | Op::ListArray { .. } => {}
+        // The offset into `tmp_long` first, then the copy; unchecked, an assignment, whose value C++ evaluates first. The
+        // edition `next` finds the block before the offset, and the variable or the value after it.
+        Op::MemGet { block, offset, target } => {
+            if cx.p.settings.source_order {
+                if cx.checking {
+                    parts.push(Part::Place(block));
+                }
+                parts.push(expr_part(cx, offset));
+                parts.push(Part::Unheld(cx.reference(target)));
+            }
+        }
+        Op::MemPut { block, offset, value } => {
+            if cx.p.settings.source_order {
+                if cx.checking {
+                    parts.push(Part::Place(block));
+                }
+                parts.push(expr_part(cx, offset));
+                match value {
+                    MemValue::Typed { value, .. } => parts.push(expr_part(cx, crate::mem::stored_expr(value))),
+                    MemValue::Bytes(of) => parts.push(Part::Unheld(cx.reference(of))),
+                    MemValue::Str(s) => parts.push(expr_part(cx, s)),
+                }
+            }
+        }
         // Into an element, a number or a string: the index is a statement of its own, written first
         // (`verification\v69_j_assign`). Through a member with an index on the way: a string runs the index first
         // too; a number is one C++ assignment, whose value C++20 evaluates first on both platforms, and the indexes
@@ -876,7 +955,7 @@ fn op_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
                 parts.push(expr_part(cx, value));
             }
         }
-        Op::Call { args, .. } => arg_parts(cx, args, &mut parts),
+        Op::Call { proc, args } => arg_parts(cx, *proc, args, &mut parts),
         Op::Builtin { id, args } => builtin_stmt_parts(cx, *id, args, &mut parts),
         Op::Field { .. } => return OpGroup::PerCall,
         Op::Lset { target, value, .. } => {
@@ -908,7 +987,8 @@ fn op_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
             }
             KeyForm::On | KeyForm::Off | KeyForm::List => {}
         },
-        // `sub__memfill(block,offset,count,value)`: a string value is held in `tmp_long` before it.
+        // `sub__memfill(block,offset,count,value)`: a string value is held in `tmp_long` before it, in the edition
+        // `next` after the others are evaluated.
         Op::MemFill {
             block,
             offset,
@@ -923,6 +1003,7 @@ fn op_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
             match value {
                 MemValue::Typed { value, .. } => parts.push(expr_part(cx, crate::mem::stored_expr(value))),
                 MemValue::Bytes(of) => parts.push(Part::Unheld(cx.reference(of))),
+                MemValue::Str(s) if cx.p.settings.source_order => parts.push(expr_part(cx, s)),
                 MemValue::Str(_) => {}
             }
         }
@@ -955,10 +1036,10 @@ fn builtin_stmt_parts<'a>(cx: Ctx<'_>, id: BuiltinId, args: &'a [StmtArg], parts
         }
         // The file number, the position and the variable (`file_get_put`).
         StmtRule::File => parts.extend(args.iter().filter_map(stmt_part)),
-        // `swap_32(&a,&b)`; a whole `TYPE` passes the second place first.
+        // `swap_32(&a,&b)`; a whole `TYPE` passes the second place first, which the edition `next` finds second.
         StmtRule::Swap => {
             if let [StmtArg::Place(a), StmtArg::Place(b)] = args {
-                if let Ty::User(_) = cx.p.place_ty(a) {
+                if let (Ty::User(_), false) = (cx.p.place_ty(a), cx.p.settings.source_order) {
                     parts.extend([Part::Place(b), Part::Place(a)]);
                 } else {
                     parts.extend([Part::Place(a), Part::Place(b)]);
@@ -972,9 +1053,15 @@ fn builtin_stmt_parts<'a>(cx: Ctx<'_>, id: BuiltinId, args: &'a [StmtArg], parts
     }
 }
 
-/// The group of one part of `FIELD`: `field_add(string,width)`. The file number is a call of its own before them.
+/// The group of one part of `FIELD`: `field_add(string,width)`. The file number is a call of its own before them. The
+/// edition `next` finds the width first, which stands before `AS`.
 pub(crate) fn field_group<'a>(cx: Ctx<'_>, place: &'a Place, width: &'a Expr) -> Vec<Part<'a>> {
-    vec![Part::Place(place), expr_part(cx, width)]
+    let (place, width) = (Part::Place(place), expr_part(cx, width));
+    if cx.p.settings.source_order {
+        vec![width, place]
+    } else {
+        vec![place, width]
+    }
 }
 
 /// A held place: an element of an array variable by its flat position, anything else by the address of its bytes
@@ -993,6 +1080,13 @@ pub(crate) struct Hold<T> {
 }
 
 impl<'a> Emitter<'a> {
+    /// Whether a store of `value` into `place` finds the place first by the rule of the edition `next`, where another
+    /// order could be seen (OpenSpec change `next-evaluation-order`, design D4).
+    pub(crate) fn place_before(&self, place: &Place, value: &Expr) -> bool {
+        let cx = self.order_ctx();
+        self.p.settings.source_order && !place.indexes().is_empty() && conflict(cx.place(place), cx.expr(value))
+    }
+
     pub(crate) fn order_ctx(&self) -> Ctx<'a> {
         Ctx {
             p: self.p,
@@ -1035,7 +1129,7 @@ impl<'a> Emitter<'a> {
                     // A string in an item is copied whatever follows: the procedure it is passed to may remove the
                     // item.
                     } else if classes[k + 1..].iter().any(|c| c.state) || (is_qbs(e.ty) && in_item(e)) {
-                        self.value_kept(e)
+                        self.value_read(e, parts[k + 1..].iter().any(|part| part.calls_procedure()))
                     } else {
                         self.value(e)
                     };
@@ -1058,6 +1152,7 @@ impl<'a> Emitter<'a> {
                             index,
                         } => {
                             let flat = self.flat_index(*array, index);
+                            let flat = self.lending(place, flat);
                             let name = self.seq_temp("int64");
                             out.push(format!("{name}={flat}"));
                             HeldPlace::Flat(name)
@@ -1065,6 +1160,7 @@ impl<'a> Emitter<'a> {
                         Place::Var(_) => unreachable!("a variable is found without evaluating anything"),
                         Place::Element { .. } | Place::Member { .. } | Place::Item { .. } | Place::Field { .. } => {
                             let bytes = self.keeping(place.in_record(), |e| e.bytes_of(place));
+                            let bytes = self.lending(place, bytes);
                             let name = self.seq_temp("char*");
                             out.push(format!("{name}={bytes}"));
                             HeldPlace::Bytes(name)
@@ -1097,6 +1193,18 @@ impl<'a> Emitter<'a> {
                 }
                 // Not held (see `Part`): it keeps the C++ compiler's order.
                 Part::Unheld(_) => {}
+                Part::Copy(a, param) => {
+                    let (ty, text) = self.early_copy(a, param);
+                    let name = self.seq_temp(ty);
+                    out.push(format!("{name}={text}"));
+                    self.held_args.insert(
+                        std::ptr::from_ref(a),
+                        Hold {
+                            what: name,
+                            used: false,
+                        },
+                    );
+                }
             }
         }
         out
@@ -1111,6 +1219,7 @@ impl<'a> Emitter<'a> {
                 Part::Place(place) => self.held_places.remove(&std::ptr::from_ref(place)).map(|h| h.used),
                 Part::Bytes(_, bytes) => self.held_bytes.remove(&bytes.key()).map(|h| h.used),
                 Part::Unheld(_) => None,
+                Part::Copy(a, _) => self.held_args.remove(&std::ptr::from_ref(a)).map(|h| h.used),
             };
             assert!(used != Some(false), "a held part was not found by its writer: {part:?}");
         }
@@ -1129,19 +1238,23 @@ impl<'a> Emitter<'a> {
     }
 
     /// Each of `exprs` that is not held yet into a temporary of its own, in order: the assignments. Those it holds
-    /// are added to `own`, for [`Self::release_expr`].
+    /// are added to `own`, for [`Self::release_expr`]. `after`: a procedure runs before the last of them is used
+    /// ([`Self::value_read`]).
     pub(crate) fn hold_each<'e>(
         &mut self,
         exprs: impl IntoIterator<Item = &'e Expr>,
+        after: bool,
         own: &mut Vec<&'e Expr>,
     ) -> Vec<String> {
         let mut out = Vec::new();
-        for e in exprs {
+        let exprs: Vec<&Expr> = exprs.into_iter().collect();
+        for (k, &e) in exprs.iter().enumerate() {
             if self.held_expr(e).is_some() {
                 continue;
             }
             let t = self.seq_temp(if is_qbs(e.ty) { "qbs*" } else { c_type(e.ty) });
-            out.push(format!("{t}={}", self.value_kept(e)));
+            let after = after || exprs[k + 1..].iter().any(|e| e.calls_procedure());
+            out.push(format!("{t}={}", self.value_read(e, after)));
             self.hold_expr_as(e, t);
             own.push(e);
         }
@@ -1156,6 +1269,13 @@ impl<'a> Emitter<'a> {
     /// The temporary that holds `e`, when it is held.
     pub(crate) fn held_expr(&mut self, e: &Expr) -> Option<String> {
         let h = self.held_exprs.get_mut(&std::ptr::from_ref(e))?;
+        h.used = true;
+        Some(h.what.clone())
+    }
+
+    /// The temporary that holds the early copy of argument `a` ([`Self::early_copy`]), when there is one.
+    pub(crate) fn held_arg(&mut self, a: &Arg) -> Option<String> {
+        let h = self.held_args.get_mut(&std::ptr::from_ref(a))?;
         h.used = true;
         Some(h.what.clone())
     }
@@ -1219,7 +1339,7 @@ pub(crate) fn sequenced(holds: &[String], text: String) -> String {
 mod tests {
     use super::*;
     use qb64rust_base::{FileId, Span};
-    use qb64rust_ir::{Body, Proc, ProcId, ProcKind, Shape, Storage, Var, VarId};
+    use qb64rust_ir::{Body, Proc, ProcKind, Shape, Storage, Var};
 
     fn e(ty: Ty, kind: ExprKind) -> Expr {
         Expr {
@@ -1261,6 +1381,7 @@ mod tests {
             Ty::I32,
             ExprKind::Binary {
                 op,
+                checked: false,
                 lhs: Box::new(a),
                 rhs: Box::new(b),
             },
@@ -1281,6 +1402,7 @@ mod tests {
             shape,
             conventional: false,
             instance: 0,
+            sizing: qb64rust_ir::Sizing::Old,
         };
         let array = || Shape::Static { bounds: vec![(0, 9)] };
         Program {
@@ -1294,6 +1416,7 @@ mod tests {
                 name: "F".into(),
                 kind: ProcKind::Function(Ty::I32),
                 params: vec![VarId(3)],
+                copied: Vec::new(),
                 result: None,
                 body: Body::default(),
                 file: FileId(0),

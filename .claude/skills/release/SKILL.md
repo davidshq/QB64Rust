@@ -83,6 +83,14 @@ After the user commits and pushes:
 
    *Why:* for 0.8.0, `just merge` ran for 3¼ hours, and then the review's fixes changed the compiler, so
    every step ran again for another 3¼ hours. None of the first run's three failures was in the code.
+4. **When no review will come, never hold the merge run to ask about it** (user, 2026-12-26). CodeRabbit
+   skips a pull request of more than 100 files, or says that its rate limit is reached. Then the code counts
+   as final. Once `just quick` has passed, start the merge run on GitHub and the release candidate at once.
+   Say in the same message that both run and that the review was skipped, and offer a review by Claude
+   beside them. Section 6's question (GitHub or locally) keeps its 60 seconds and never waits longer.
+
+   *Why:* for 0.11.0, CodeRabbit skipped the review (966 files). Claude ended its turn with a question
+   about a review of its own, and no merge run had been started.
 
 ## 5. The release candidate and its files
 
@@ -105,6 +113,9 @@ Skipped when the answer was "no new version". Otherwise (user, 2026-12-01):
    (user, 2026-12-06). On macOS, which the project has no machine for, a person with a Mac on Apple
    silicon does the same (OpenSpec change `m8-macos`, design D9). When a check is skipped, the release
    notes say so.
+4. **The tests on Linux and macOS**, started with the candidate and green before the tag (user, 2026-12-29):
+   `gh workflow run rust.yml --ref <branch>`. `just merge` never runs on macOS, and skips the tests of the
+   real debugger on Linux.
 
 ## 6. `just merge`, then the merge
 

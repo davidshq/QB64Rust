@@ -1,7 +1,7 @@
 // Tests of fix_error (libqb/internal/c/libqb/src/error_handle.cpp) for an error the program does not handle, with
 // QB64PE_NOPROMPT=continue, so that it reports on standard error and goes on instead of asking in a message box. The
 // call the test makes is the one generated code makes after a statement that failed. Also ERROR with a message
-// (src/qb64rust-error-message.cpp): how long it may be, and how long it holds.
+// (src/qb64rust-error-message.cpp): how long it may be, how long it holds, and a message kept while a FINALLY part runs.
 
 #include "check.h"
 #include "qb64rust-error-message.h"
@@ -70,10 +70,37 @@ void message() {
     CHECK_INT("a pending error stays, without the message", kept("late", 4), -1);
 }
 
+// The message and the line of an error that waits while other errors are raised.
+void waiting() {
+    new_error = 0;
+    CHECK_INT("an error without a message keeps none", qb64rust_error_message_keep(100) == NULL, 1);
+    CHECK_INT("the error is raised with one", kept("No level file", 13), 13);
+    void *message = qb64rust_error_message_keep(100);
+    CHECK_INT("it is kept", message != NULL, 1);
+    CHECK_INT("another number's is not", qb64rust_error_message_keep(53) == NULL, 1);
+    CHECK_INT("another error has its own", kept("Other", 5), 5);
+    qb64rust_error_message_restore(100, message);
+    int32_t length = -1;
+    const char *text = qb64rust_error_message(100, &length);
+    CHECK_INT("it is back, with its length", length, 13);
+    CHECK_INT("and its text, ended by a 0", text && strcmp(text, "No level file") == 0, 1);
+    qb64rust_error_message_restore(53, NULL);
+    CHECK_INT("without a message the last one is forgotten", qb64rust_error_message(100, &length) == NULL, 1);
+    CHECK_INT("and the error has none", qb64rust_error_message(53, &length) == NULL, 1);
+
+    static const char *file = "army.bm";
+    error_set_line(7, 12, file);
+    CHECK_INT("the file of the line", error_included_file() == file, 1);
+    error_set_line(7, 0, NULL);
+    CHECK_INT("no file in the main file", error_included_file() == NULL, 1);
+    CHECK_INT("a program of the edition qb64pe asks", qb64rust_errors_end, 0);
+}
+
 } // namespace error_handle_test
 
 int32_t error_handle_tests() {
     error_handle_test::unhandled();
     error_handle_test::message();
+    error_handle_test::waiting();
     return libqb_test::finish("error_handle");
 }

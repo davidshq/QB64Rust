@@ -167,6 +167,49 @@ pub fn run(cmd: &mut Command, input: Option<&[u8]>, limit: Duration, phase: &str
     result.unwrap_or_else(|timeout| panic!("{phase}: {timeout}"))
 }
 
+/// The compiler, given the objects' lock ([`objects_lock`]).
+pub fn compiler() -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
+    cmd.env(OBJECTS_LOCK_ENV, objects_lock());
+    cmd
+}
+
+/// A run of the compiler in `dir`.
+pub fn qb64rust(dir: &Path, args: &[&str]) -> Output {
+    run(compiler().current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
+}
+
+/// Writes a file, making its folder first.
+pub fn write<T: AsRef<[u8]> + ?Sized>(path: &Path, content: &T) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, content).unwrap();
+}
+
+/// The programs `tests/corpus/slice.list` names, each once: an entry `<group>/<name>`, or `<group>/<name>.<script>`
+/// for a script of a screen program, which runs `<group>/<name>.bas` (`tools/legacy_tests/README.md`, "Scripts of a
+/// screen program").
+pub fn slice_programs() -> Vec<String> {
+    #[expect(clippy::disallowed_methods, reason = "a list of file names, not BASIC source")]
+    let list = std::fs::read_to_string(repo().join("tests/corpus/slice.list")).unwrap();
+    let mut out: Vec<String> = Vec::new();
+    for line in list.lines() {
+        let line = line.split('#').next().unwrap().trim();
+        if line.is_empty() {
+            continue;
+        }
+        let (folder, file) = line.rsplit_once('/').unwrap_or(("", line));
+        let program = match file.split_once('.') {
+            Some((name, _script)) if folder.is_empty() => name.to_string(),
+            Some((name, _script)) => format!("{folder}/{name}"),
+            None => line.to_string(),
+        };
+        if !out.contains(&program) {
+            out.push(program);
+        }
+    }
+    out
+}
+
 /// A generated program, to be run unattended: a runtime error is written to stderr and ends the program, with no
 /// dialog that waits for a person (`QB64PE_NOPROMPT=y`). A test of another mode sets the variable again.
 pub fn unattended(exe: &Path) -> Command {

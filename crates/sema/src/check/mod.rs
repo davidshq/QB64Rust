@@ -14,6 +14,7 @@ mod byref;
 mod collections;
 mod compound;
 mod constants;
+mod constants_next;
 mod decl;
 mod embed;
 mod enums;
@@ -25,12 +26,14 @@ mod io;
 mod library;
 mod mem;
 mod modules;
+mod numbers;
 mod opengl;
 mod ops;
 mod places;
 mod proc;
 mod refs;
 mod results;
+mod scopes;
 mod tested;
 mod walk;
 mod whole;
@@ -40,7 +43,8 @@ use expr::Use;
 use whole::{without_parens, written_whole};
 
 use crate::{
-    ConstId, LabelId, Place, ProcId, Program, Shape, Stmt, StmtKind, Storage, SymbolKind, Ty, TypeId, Var, VarId,
+    ConstId, LabelId, Place, ProcId, Program, Shape, Sizing, Stmt, StmtKind, Storage, SymbolKind, Ty, TypeId, Var,
+    VarId,
 };
 use qb64rust_base::cp437::{self, BadChar};
 use qb64rust_base::extensions::Feature;
@@ -154,7 +158,11 @@ fn check_once(
         label_of_def: HashMap::new(),
         jumps_into: HashMap::new(),
         jumps_into_try: HashMap::new(),
+        jumps_out_of_finally: HashMap::new(),
         try_depth: 0,
+        around: Vec::new(),
+        loop_test_of: None,
+        resumes: Vec::new(),
         jump_words: HashSet::new(),
         doubt_words: HashSet::new(),
         sub_call_lines: HashMap::new(),
@@ -217,10 +225,14 @@ fn check_once(
         embed_parents: HashMap::new(),
         color_file: program.colors.map(|t| program.tree(t).file),
         color_consts: HashSet::new(),
+        plain_consts: HashSet::new(),
+        marks: HashMap::new(),
+        in_next_const: false,
         color_set: None,
         first_color: None,
         redim_locals,
         redim_found: Vec::new(),
+        common_arrays: Vec::new(),
         call_args: Vec::new(),
         coll_hint: None,
         whole_result: None,
@@ -343,6 +355,7 @@ fn check_once(
         .count();
     c.prog.stmts[..module_stmts + lead].rotate_left(module_stmts);
     c.solve_dims();
+    c.check_common_arrays();
     c.clone_array_params();
     c.check_enum_array_resizes();
     c.prog.array_enums = c.array_enums.clone();
@@ -380,6 +393,8 @@ fn check_once(
         version_info: c.settings.version_info.take(),
         embedded: c.embedded_files(),
         error_location: c.settle_error_location(),
+        errors_end: c.settings.no_old_forms,
+        source_order: c.settings.next_forms,
         fixes: c.settings.fixes,
     };
     c.prog.shared = std::mem::take(&mut c.dim_shared);
@@ -760,23 +775,17 @@ struct Scope {
     arrays: HashMap<(String, Ty), VarId>,
     /// Element type of an array's plain name after `DIM name(…) AS type`.
     array_plain: HashMap<String, Ty>,
-    /// The counters declared by the `FOR` lines of the loops open here, outermost first (design 8 of
+    /// The variables declared by the lines of the loops open here, outermost first (design 8 of
     /// `declare-with-value`).
-    loops: Vec<LoopCounter>,
-    /// Each name a `FOR` line declared in a loop that has ended, with that `FOR`'s line: the name means nothing
-    /// outside such a loop (spec `language/control-flow`, "The scope of a declared FOR counter").
-    loop_names: HashMap<String, u32>,
-    /// How many loops here have declared each name and type in their `FOR` lines: the next such counter's
-    /// [`crate::Var::instance`].
-    loop_vars: HashMap<(String, Ty), u32>,
-}
-
-/// A counter declared in an open loop's `FOR` line.
-#[derive(Clone)]
-struct LoopCounter {
-    name: String,
-    ty: Ty,
-    line: u32,
+    loops: Vec<scopes::LoopCounter>,
+    /// The blocks open here, outermost first: only in the edition `next` ([`Checker::walk_block`]).
+    blocks: Vec<scopes::OpenBlock>,
+    /// Each name that a loop's line, or a block of the edition `next`, declared here and that has ended with it.
+    /// Those that ended inside an open block are the block's.
+    ended: HashMap<String, scopes::Ended>,
+    /// How many variables here were declared under each name: the next one's [`crate::Var::instance`]
+    /// ([`Checker::number_instance`]).
+    made: HashMap<(String, bool, Option<Ty>), u32>,
 }
 
 /// An argument that is a place, kept for [`Checker::conventional_args`].
@@ -793,6 +802,8 @@ struct Checker<'a> {
     /// starts, and those this check finds.
     redim_locals: Vec<RedimLocal>,
     redim_found: Vec<RedimLocal>,
+    /// The arrays `COMMON` lists, each with its name's place ([`Checker::check_common_arrays`]).
+    common_arrays: Vec<(VarId, Span)>,
     /// The arguments of every call that are places ([`Checker::conventional_args`]).
     call_args: Vec<CallArg>,
     /// The operand whose whole list or map gets a hint of its own in the error ([`Checker::load`]): an item of
@@ -856,8 +867,18 @@ struct Checker<'a> {
     /// The target of each jump that goes into a part of a `TRY` block, with the line of the `TRY`: an error in every
     /// edition (spec `language/try-blocks`, "Leaving a TRY block").
     jumps_into_try: HashMap<Span, u32>,
+    /// The target of each `GOTO` and `ON … GOTO` that leaves a `FINALLY` part, with the line of the `FINALLY`: an error
+    /// (spec `language/try-blocks`, "Leaving the FINALLY part").
+    jumps_out_of_finally: HashMap<Span, u32>,
     /// How many `TRY` blocks stand around the statement being checked.
     try_depth: usize,
+    /// The blocks around the statement being checked that `EXIT` and `_CONTINUE` leave, and the `FINALLY` parts, which
+    /// they may not leave; the outermost first.
+    around: Vec<blocks::Around>,
+    /// The line of the `DO` whose test after `LOOP` is being checked, which stands outside the loop's body.
+    loop_test_of: Option<u32>,
+    /// The `RESUME`s in the `TRY` blocks open here, for the error of a block with a `FINALLY` part.
+    resumes: Vec<Span>,
     /// The words the jumps of the whole program name as their targets, in upper case ([`Self::collect_jump_words`]).
     jump_words: HashSet<String>,
     /// The words on lines the parser could not read: one of them may be a jump's target.
@@ -1005,6 +1026,13 @@ struct Checker<'a> {
     /// `CONST` being checked).
     color_file: Option<FileId>,
     color_consts: HashSet<ConstId>,
+    /// The constants without a type, which count as written numbers in the edition `next` ([`numbers::Mark`]).
+    plain_consts: HashSet<ConstId>,
+    /// In the edition `next`, what is known of the literal nodes at these places from how they are written: written
+    /// numbers, with the parentheses and signs around them, and colors.
+    marks: HashMap<Span, numbers::Mark>,
+    /// The expression being checked is a constant's value in the edition `next` ([`Self::next_constant`]).
+    in_next_const: bool,
     color_set: Option<u8>,
     first_color: Option<u32>,
 }
@@ -1377,7 +1405,12 @@ impl Checker<'_> {
     /// "Forms the next edition leaves out"): in every file of the program, but not in QB64pe's own files, which the
     /// compiler adds.
     fn no_old_forms(&self, span: Span) -> bool {
-        self.settings.no_old_forms && self.auto_file != Some(span.file) && self.color_file != Some(span.file)
+        self.settings.no_old_forms && !self.own_file(span)
+    }
+
+    /// Whether `span` lies in one of QB64pe's own files, which the compiler adds.
+    fn own_file(&self, span: Span) -> bool {
+        self.auto_file == Some(span.file) || self.color_file == Some(span.file)
     }
 
     /// Reports `msg` for an older form at `span`, where the edition `next` leaves it out. The check goes on as if the
@@ -1606,6 +1639,7 @@ impl<'a> Checker<'a> {
             self.prog.vars.push(Var {
                 conventional: false,
                 instance: 0,
+                sizing: Sizing::Old,
                 implicit: false,
                 name: r.name.clone(),
                 ty: r.ty,
@@ -1847,6 +1881,13 @@ impl Checker<'_> {
                 }
             }
         }
+        // A resizable array of `next` that nothing gives a number has one, and so has every array it is passed to.
+        for (i, var) in self.prog.vars.iter().enumerate() {
+            let open = matches!(var.shape, Shape::Dynamic { dims: None, .. });
+            if open && var.sizing == Sizing::Resizable && !matches!(var.storage, Storage::Param(_)) {
+                number.entry(root(&parent, VarId(to_u32(i)))).or_insert(1);
+            }
+        }
         let members: Vec<VarId> = parent.keys().chain(number.keys()).copied().collect();
         for v in members {
             let var = &mut self.prog.vars[v.0 as usize];
@@ -1976,8 +2017,7 @@ impl Checker<'_> {
         } else if ast::ExitStmt::cast(node).is_some() {
             self.exit(node)
         } else if ast::ContinueStmt::cast(node).is_some() {
-            self.push(node, StmtKind::Continue);
-            Ok(())
+            self.continue_loop(node)
         } else if let Some(d) = ast::DeclareStmt::cast(node)
             && self.no_old_forms(node.span())
         {
@@ -2079,7 +2119,9 @@ impl Checker<'_> {
                     let word = show_bytes(&self.text(first_token_span(node)).to_ascii_uppercase());
                     return Err(self.error(e.span, format!("the exit code of `{word}` must be a number")));
                 }
-                Some(if e.ty.is_float() {
+                Some(if self.next_numbers(e.span) {
+                    self.next_store(e, Ty::I32, None)
+                } else if e.ty.is_float() {
                     expr::conv(e, Ty::I32, crate::ConvKind::RoundEven)
                 } else {
                     e
@@ -2468,6 +2510,11 @@ impl Checker<'_> {
         match comment_directives(self.text(tok.span)) {
             Err(msg) => Err(self.error(tok.span, msg)),
             Ok(d) => {
+                if d.memory.is_some() {
+                    let msg = "`$DYNAMIC` and `$STATIC` are left out: `DIM a(9)` declares a fixed array, and `DIM a()` one \
+                               that `REDIM` may resize";
+                    self.old_form(tok.span, msg);
+                }
                 match d.memory {
                     Some(MemoryMode::Static) => self.at.dynamic_mode = false,
                     Some(MemoryMode::Dynamic) => self.at.dynamic_mode = true,
@@ -2651,7 +2698,7 @@ impl Checker<'_> {
                     ),
                 ))
             }
-            _ => self.store(value, ty),
+            _ => self.store_at(value, ty, Some(target)),
         }
     }
 

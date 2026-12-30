@@ -38,6 +38,11 @@ A `_BIT` value prints as an `_INTEGER64`, so an `_UNSIGNED _BIT * 64` above 2^63
 An array may be of a `_BIT` type of up to 63 bits, signed or unsigned: `DIM a(3) AS _BIT`.
 <!-- src: language/arrays-and-types "Static arrays"; verification\v21_x27_bit_array_64 -->
 
+In the edition `next`, a value outside the range raises error 6 and is not stored. A plain `_BIT` holds 0 and -1, so `t = 1` is
+a compile error that names `_UNSIGNED _BIT`. In arithmetic a `_BIT * n` is the whole number it holds, computed in 64 bits
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\generated_stores.bas; crates\driver\tests\it\numbers\generated_operators.bas; tests\frontend\next_numbers_errors.bas -->
+
 ## Errors
 
 These are compile errors:

@@ -21,6 +21,10 @@ SYSTEM [exitcode]
 handled before the code is stored.
 <!-- src: language/control-flow "END and SYSTEM with an exit code" -->
 
+In the edition `next`, the code is stored as in a LONG. One that a LONG does not hold, as in `SYSTEM q` with `q` at
+4294967299, raises error 6 and does not end the program. A code that may be a fraction is a compile error.
+<!-- src: crates\driver\tests\it\numbers\bits.bas; tests\frontend\next_bits_errors.bas -->
+
 ## Errors
 
 - A string as the exit code is a compile error: "the exit code of `SYSTEM` must be a number".

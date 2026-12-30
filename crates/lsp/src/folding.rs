@@ -55,7 +55,10 @@ fn closer(node: Node) -> Option<Option<Node>> {
         b.end().map(|e| e.node())
     } else if let Some(b) = DefFnBlock::cast(node) {
         b.end().map(|e| e.node())
-    } else if matches!(node.kind(), SyntaxKind::CaseClause | SyntaxKind::CatchPart) {
+    } else if matches!(
+        node.kind(),
+        SyntaxKind::CaseClause | SyntaxKind::CatchPart | SyntaxKind::FinallyPart
+    ) {
         None
     } else {
         return None;

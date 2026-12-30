@@ -177,6 +177,68 @@ fn stop_on_entry_steps_to_the_first_statement() {
     assert_eq!(s["body"]["threadId"], THREAD);
 }
 
+/// `lldb`'s line entries of `QBMAIN`: the setup's, then those of line 1 (a metacommand), 10 (two), 11, and one past
+/// the file's end.
+fn entries(l: &Launched) -> String {
+    let b = bas(l);
+    [
+        "Lines found in module `kinds.exe".to_string(),
+        "[0x0a00-0x0a10): build\\qbx.cpp:1545".to_string(),
+        format!("[0x0a10-0x0a20): {b}:1:1"),
+        format!("[0x0a20-0x0a30): {b}:999:1"),
+        format!("[0x0a30-0x0a40): {b}:10:1"),
+        format!("[0x0a40-0x0a50): {b}:10:9"),
+        format!("[0x0a50-0x0a60): {b}:11"),
+    ]
+    .join("\n")
+}
+
+#[test]
+fn stop_on_entry_runs_past_the_setup_at_once() {
+    let mut l = launched(true);
+    l.fake.said = vec![("source info -n QBMAIN", entries(&l))];
+    for said in [
+        "`source info -n QBMAIN",
+        "`thread select -t 7",
+        "`thread until -a 0xa30 -a 0xa50",
+    ] {
+        let m = l.fake.through(&mut l.backend, "evaluate");
+        assert_eq!(m["arguments"]["expression"], said);
+    }
+    l.fake.frames = vec![frame(1, "QBMAIN(void*)", &bas(&l), 10, 1)];
+    l.backend.send(stopped("step", &[]));
+    assert_eq!(client_stop(&mut l)["body"]["reason"], "entry");
+    assert!(l.backend.try_recv().is_none(), "no step after it");
+}
+
+#[test]
+fn a_breakpoint_before_the_first_line_is_reached_ends_the_run_to_it() {
+    let mut l = launched(true);
+    l.fake.said = vec![("source info -n QBMAIN", entries(&l))];
+    for _ in 0..3 {
+        l.fake.through(&mut l.backend, "evaluate");
+    }
+    l.backend.send(stopped("breakpoint", &[99]));
+    for said in ["`thread select -t 7", "`thread plan discard 1"] {
+        let m = l.fake.through(&mut l.backend, "evaluate");
+        assert_eq!(m["arguments"]["expression"], said);
+    }
+    assert_eq!(client_stop(&mut l)["body"]["reason"], "breakpoint");
+}
+
+#[test]
+fn stop_on_entry_steps_when_lldb_cannot_run_to_the_line() {
+    let mut l = launched(true);
+    l.fake.said = vec![
+        ("source info", entries(&l)),
+        ("thread until", "error: no such address".into()),
+    ];
+    l.fake.through(&mut l.backend, "next");
+    l.fake.frames = vec![frame(1, "QBMAIN(void*)", &bas(&l), 10, 1)];
+    l.backend.send(stopped("step", &[]));
+    assert_eq!(client_stop(&mut l)["body"]["reason"], "entry");
+}
+
 #[test]
 fn the_stack_of_a_sub_under_a_sub_under_the_main_module() {
     let mut l = launched(false);
@@ -342,6 +404,106 @@ fn a_pause_on_another_thread_is_the_programs() {
         l.client.recv()["body"]["threads"],
         json!([{"id": THREAD, "name": "Program"}])
     );
+}
+
+/// The program paused in the wait of a `_LIMIT` on line 10 of the main module, with the stack `lldb` finds.
+fn paused_in_a_wait(l: &mut Launched) -> Vec<Value> {
+    let wait = vec![
+        frame(1, "NtDelayExecution", "", 0, 0),
+        frame(2, "sub__limit(double)", "build\\libqb.cpp", 60, 1),
+        frame(3, "QBMAIN(void*)", &bas(l), 10, 1),
+    ];
+    l.fake.frames.clone_from(&wait);
+    l.request("pause", json!({"threadId": THREAD}));
+    l.backend.send(json!({"seq": 50, "type": "event", "event": "stopped",
+                          "body": {"reason": "exception", "threadId": 99}}));
+    assert_eq!(client_stop(l)["body"]["reason"], "pause");
+    wait
+}
+
+#[test]
+fn a_step_from_a_wait_goes_back_to_the_line_and_then_on() {
+    for (command, line, depth) in [("next", 11, 1), ("stepIn", 22, 2)] {
+        let mut l = launched(false);
+        let wait = paused_in_a_wait(&mut l);
+        l.client
+            .send(json!({"seq": 20, "type": "request", "command": command, "arguments": {"threadId": THREAD}}));
+        // Out of the last frame before the BASIC line, not of each.
+        for said in ["`thread select -t 7", "`frame select 1", "`thread step-out"] {
+            let m = l.fake.through(&mut l.backend, "evaluate");
+            assert_eq!(m["arguments"]["expression"], said);
+        }
+        // Back on the line of the wait, which is not where the step ends.
+        l.fake.frames = wait[2..].to_vec();
+        l.backend.send(stopped("step", &[]));
+        l.fake.through(&mut l.backend, command);
+        let b = bas(&l);
+        l.fake.frames = vec![frame(1, "QBMAIN(void*)", &b, line, 1); depth];
+        l.backend.send(stopped("step", &[]));
+        assert_eq!(client_stop(&mut l)["body"]["reason"], "step", "{command}");
+        assert!(l.backend.try_recv().is_none(), "{command}: no further step");
+    }
+}
+
+#[test]
+fn a_step_out_of_a_sub_from_a_wait_passes_the_rest_of_the_call() {
+    for command in ["stepOut", "stepIn", "next"] {
+        let mut l = launched(false);
+        let b = bas(&l);
+        let main = |line, column| frame(4, "QBMAIN(void*)", &b, line, column);
+        let sub = frame(3, "SUB_SHOW(int*)", &b, 22, 1);
+        paused_in_a_wait(&mut l);
+        l.fake.frames.splice(2.., [sub.clone(), main(11, 1)]);
+        l.client
+            .send(json!({"seq": 20, "type": "request", "command": command, "arguments": {"threadId": THREAD}}));
+        l.fake.settle(&mut l.backend);
+        l.fake.frames = vec![sub, main(11, 1)];
+        l.backend.send(stopped("step", &[]));
+        l.fake.through(&mut l.backend, command);
+        // Back in the caller, in the middle of its `CALL`.
+        l.fake.frames = vec![main(11, 17)];
+        l.backend.send(stopped("step", &[]));
+        l.fake
+            .through(&mut l.backend, if command == "stepIn" { "stepIn" } else { "next" });
+        l.fake.frames = vec![main(12, 1)];
+        l.backend.send(stopped("step", &[]));
+        assert_eq!(client_stop(&mut l)["body"]["reason"], "step", "{command}");
+    }
+}
+
+#[test]
+fn a_step_typed_as_a_command_of_lldbs_stops() {
+    let mut l = launched(false);
+    l.fake.through(&mut l.backend, "continue");
+    l.backend.send(stopped("breakpoint", &[99]));
+    client_stop(&mut l);
+    // `thread step-over` in the Debug Console: the adapter knows of no step.
+    l.backend.send(stopped("step", &[]));
+    assert_eq!(client_stop(&mut l)["body"]["reason"], "step");
+}
+
+#[test]
+fn a_pause_with_no_line_asks_for_the_dlls_once() {
+    let mut l = launched(false);
+    let asked = |l: &Launched| {
+        let of = |m: &&Value| {
+            let e = m["arguments"]["expression"].as_str().unwrap_or("");
+            e.contains("qXfer:libraries:read")
+        };
+        l.fake.seen.iter().filter(of).count()
+    };
+    // With the line there is nothing to ask.
+    paused_in_a_wait(&mut l);
+    assert_eq!(asked(&l), 0);
+    for _ in 0..2 {
+        l.request("continue", json!({"threadId": THREAD}));
+        l.fake.frames = vec![frame(1, "0x00007ffa52696a74", "", 0, 0)];
+        l.request("pause", json!({"threadId": THREAD}));
+        l.backend.send(json!({"seq": 50, "type": "event", "event": "stopped",
+                              "body": {"reason": "exception", "threadId": 99}}));
+        assert_eq!(client_stop(&mut l)["body"]["reason"], "pause");
+        assert_eq!(asked(&l), 1);
+    }
 }
 
 /// Sends the client's step, answers the backend's step, and plays `stops` one by one: each is the top frame of a

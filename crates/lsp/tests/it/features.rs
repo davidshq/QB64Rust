@@ -116,6 +116,20 @@ fn a_try_block_folds_with_its_catch_part() {
     assert_eq!(ranges, [(1, 5), (3, 5)]);
 }
 
+/// A `FINALLY` part folds as a `CATCH` part does (OpenSpec change `try-finally`).
+#[test]
+fn a_finally_part_folds() {
+    let a = parse_text(
+        "$EXTENSIONS:TRYCATCH\nTRY\n  ERROR 100\nCATCH\n  PRINT ERR\n  PRINT 1\nFINALLY\n  PRINT 2\n  PRINT 3\nEND TRY\n",
+    );
+    let mut ranges: Vec<_> = folding::folding_ranges(&a)
+        .iter()
+        .map(|r| (r.start_line, r.end_line))
+        .collect();
+    ranges.sort_unstable();
+    assert_eq!(ranges, [(1, 8), (3, 5), (6, 8)]);
+}
+
 #[test]
 fn outline_of_spec_scenario() {
     // `SUB a`, a label `top:` in the main module and `again:` inside `a`: `a` (with child `again`) and `top`.

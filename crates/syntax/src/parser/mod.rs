@@ -98,6 +98,7 @@ pub(crate) fn parse_tree_with(
         past_head: false,
         module_line: None,
         allow_feature_word: false,
+        type_ends_at_in: false,
         inc,
         tree: id,
         included,
@@ -198,6 +199,8 @@ pub(crate) struct Parser<'a, 'h> {
     /// The next feature word bumped is the form's own (an `ENUM` block's opener or closer, the word of a
     /// `MODULE`, `EXPORT` or `IMPORT` statement), not a reserved name ([`Self::check_feature_word`]).
     allow_feature_word: bool,
+    /// The type being read is that of a `FOR EACH` line's variable, whose words stop at `IN`.
+    type_ends_at_in: bool,
     /// Loads and parses included files (`meta.rs`).
     inc: &'a mut Includer<'h>,
     /// This file's tree.
@@ -436,7 +439,7 @@ impl<'a> Parser<'a, '_> {
         }
         if let Some(spelling) = self.extensions.spelling(Feature::TryCatch) {
             let under = spelling == Spelling::Underscore;
-            if reserved_part(text, &["TRY", "CATCH"], under).is_some() {
+            if reserved_part(text, &["TRY", "CATCH", "FINALLY"], under).is_some() {
                 if whole && std::mem::take(&mut self.allow_feature_word) {
                     return;
                 }
@@ -519,6 +522,12 @@ impl<'a> Parser<'a, '_> {
             .iter()
             .copied()
             .find(|k| k.as_bytes()[0] == b'_' && k.as_bytes()[1..].eq_ignore_ascii_case(text))
+    }
+
+    /// Whether the current token is a keyword that is no operator, so that it can only start a statement or stand in
+    /// one: `PRINT`, `TO`.
+    fn at_statement_word(&self) -> bool {
+        self.at(Ident) && !self.at_word("NOT") && self.unhandled_token().is_some_and(|what| what.starts_with("word"))
     }
 
     /// `operator `MOD``, `word `TO``, `` `#` ``... when the current token is a known BASIC word or operator.
@@ -783,7 +792,7 @@ impl<'a> Parser<'a, '_> {
             && (self.enum_word().is_some() || self.extensions.is_on(qb64rust_base::extensions::Feature::Collections))
             && self.nth_is_word(1, "EACH")
             && self.nth(2) == Some(Ident)
-            && self.nth_is_word(3, "IN")
+            && (self.nth_is_word(3, "IN") || self.nth_is_word(3, "AS"))
         {
             // `FOR EACH c IN Hue` (design D5 of `extensions-switch-enum`), and with `COLLECTIONS` on `FOR EACH n IN
             // names` (design D9 of `lists-and-maps`). `FOR each = 1 TO 3` is still a `FOR`.
@@ -807,10 +816,6 @@ impl<'a> Parser<'a, '_> {
         } else if try_block {
             blocks::try_block(self);
             return true;
-        } else if self.at_try_word("FINALLY") && self.ends_at(1) && self.inside(blocks::Block::Try) {
-            self.error("a `TRY` block has no `FINALLY`: write the statements after `END TRY`, where both parts go on");
-            self.rest_into_error_node();
-            return false;
         } else if self.at_word("DEF") {
             return blocks::def_stmt(self);
         } else if self.at_word("DECLARE") {
@@ -930,6 +935,13 @@ impl<'a> Parser<'a, '_> {
                 && self.parens_then_eq()
                 && !self.comma_outside_parens())
         {
+            if self.at_proc_start() {
+                // Only in a single-line `IF` or after a label: elsewhere the word starts a procedure.
+                let word = qb64rust_base::show_bytes(self.nth_text(0));
+                self.error(format!("name already in use: `{word}`"));
+                self.recover();
+                return;
+            }
             assign::assign_stmt(self)
         } else if keywords::is_keyword_in(name_part(self.nth_text(0)), self.extensions)
             && name_part(self.nth_text(0)) == self.nth_text(0)

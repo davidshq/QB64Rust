@@ -3,21 +3,15 @@
 //! `cli.rs`, and are `#[ignore]`d. Most programs run with `QB64PE_NOPROMPT=continue`, so that one build holds
 //! several errors, each reported with its own call stack.
 
-use crate::support::{self, COMPILER_LIMIT, PROGRAM_LIMIT, run, unattended};
+use crate::support::{PROGRAM_LIMIT, qb64rust, run, unattended};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
 
 fn scratch(name: &str) -> tempfile::TempDir {
     tempfile::Builder::new()
         .prefix(&format!("qb64rust-ct-{name}-"))
         .tempdir()
         .unwrap()
-}
-
-fn compiler(dir: &Path, args: &[&str]) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
-    run(cmd.current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
 }
 
 #[expect(clippy::disallowed_methods, reason = "the compiler's and the program's own messages")]
@@ -35,7 +29,7 @@ fn build(d: &Path, files: &[(&str, &str)], args: &[&str]) -> PathBuf {
     let exe = d.join(format!("p{}", std::env::consts::EXE_SUFFIX));
     let mut all = vec!["-q", "-x", "p.bas", "-o", exe.to_str().unwrap()];
     all.extend_from_slice(args);
-    let o = compiler(d, &all);
+    let o = qb64rust(d, &all);
     assert!(o.status.success(), "{}", text(&o.stdout));
     exe
 }
@@ -110,6 +104,42 @@ fn the_call_stack_of_each_error() {
     assert_eq!(code, Some(0));
 }
 
+/// "After a FINALLY part": the call stack is the one of the moment the error was raised, though the procedures are left
+/// when the program reports it, and neither what a part calls nor an error it takes itself changes it. An error that
+/// passes no part is reported where it was raised, as before (OpenSpec change `try-finally`, design D4).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn after_a_finally_part() {
+    let program = "$CONSOLE:ONLY\nIF COMMAND$ = \"plain\" THEN inner2\nouter\nSYSTEM\n\
+                   SUB outer\ninner\nEND SUB\n\
+                   SUB inner\nTRY\nERROR 5\nFINALLY\ntidy\nEND TRY\nEND SUB\n\
+                   SUB tidy\nTRY\nERROR 7\nCATCH\nPRINT \"tidy\"; ERR\nEND TRY\nEND SUB\n\
+                   SUB inner2\nERROR 6\nEND SUB\n";
+    let d = scratch("finally");
+    let exe = build(d.path(), &[("p.bas", program)], &["--call-trace", "--edition", "next"]);
+    let expected = report(
+        "Line: 10 (in main module)",
+        "Illegal function call (error 5)",
+        &["SUB inner (p.bas:10)", "SUB outer (p.bas:6)", "Main module (p.bas:3)"],
+    );
+    assert_eq!(errors(d.path(), &exe, "y"), (expected, Some(1)));
+    let o = run(
+        unattended(&exe)
+            .current_dir(d.path())
+            .arg("plain")
+            .env("QB64PE_NOPROMPT", "continue"),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    let expected = report(
+        "Line: 23 (in main module)",
+        "Overflow (error 6)",
+        &["SUB inner2 (p.bas:23)", "Main module (p.bas:2)"],
+    );
+    assert_eq!((text(&o.stderr), o.status.code()), (expected, Some(1)));
+}
+
 /// Spec `compiler/cli`, "Call-trace build", "A wasm build": the same program built for the wasm target and run by
 /// Node gives the same reports as the desktop build. Needs the Emscripten SDK, as `cli::wasm_builds_and_runs`;
 /// without it the test says so and passes.
@@ -125,7 +155,7 @@ fn the_same_call_stack_on_the_wasm_target() {
     };
     let d = scratch("wasm");
     std::fs::write(d.path().join("p.bas"), NESTED).unwrap();
-    let o = compiler(
+    let o = qb64rust(
         d.path(),
         &["-q", "-x", "--target", "wasm", "--call-trace", "p.bas", "-o", "p.js"],
     );
@@ -413,7 +443,7 @@ fn a_key_of_its_own_in_the_build_cache() {
     let key = |args: &[&str]| {
         let mut all = vec!["-q", "--print-build-inputs", "p.bas", "-o", "p.exe"];
         all.extend_from_slice(args);
-        let o = compiler(d.path(), &all);
+        let o = qb64rust(d.path(), &all);
         assert!(o.status.success(), "{}", text(&o.stdout));
         text(&o.stdout)
     };
@@ -424,7 +454,7 @@ fn a_key_of_its_own_in_the_build_cache() {
 fn traced(d: &Path, args: &[&str]) -> bool {
     let mut all = vec!["--dump", "cpp", "p.bas"];
     all.extend_from_slice(args);
-    let o = compiler(d, &all);
+    let o = qb64rust(d, &all);
     assert!(o.status.success(), "{args:?}: {}", text(&o.stdout));
     text(&o.stdout).contains("qbr_ct_push_to(qbr_ct_s,")
 }
@@ -454,7 +484,7 @@ fn when_a_build_has_the_call_trace() {
     std::fs::write(&toml, "[build]\ncall_trace = false\n").unwrap();
     assert!(!traced(d.path(), &["--debug"]), "the settings file over --debug");
     std::fs::write(&toml, "[build]\ncall_trace = \"yes\"\n").unwrap();
-    let o = compiler(d.path(), &["--dump", "cpp", "p.bas"]);
+    let o = qb64rust(d.path(), &["--dump", "cpp", "p.bas"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
         text(&o.stdout).contains("the value of `call_trace` must be `true` or `false`"),
@@ -469,7 +499,7 @@ fn print_paths_takes_no_call_trace_option() {
     let d = scratch("paths");
     std::fs::write(d.path().join("p.bas"), NESTED).unwrap();
     for option in ["--call-trace", "--no-call-trace"] {
-        let o = compiler(d.path(), &["--print-paths", "p.bas", option]);
+        let o = qb64rust(d.path(), &["--print-paths", "p.bas", option]);
         assert_eq!(o.status.code(), Some(1), "{option}");
         assert!(text(&o.stdout).contains("--call-trace"), "{}", text(&o.stdout));
     }

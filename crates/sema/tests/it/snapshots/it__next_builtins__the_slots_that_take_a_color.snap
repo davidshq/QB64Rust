@@ -1,0 +1,390 @@
+---
+source: crates/sema/tests/it/next_builtins.rs
+expression: out
+---
+func_instr: 0 start%
+    INSTR([start%,] baseString$, searchString$)
+func__instrrev: 0 start%
+    _INSTRREV([start%,] baseString$, searchString$)
+func_chr: 0 code%
+    CHR$(code%)
+qbs_left: 1 numberOfCharacters%
+    LEFT$(stringValue$, numberOfCharacters%)
+qbs_right: 1 numberOfCharacters%
+    RIGHT$(stringValue$, numberOfCharacters%)
+func_mid: 1 startPosition%, 2 bytes%
+    MID$(stringValue$, startPosition%[, bytes%])
+func_space: 0 count&
+    SPACE$(count&)
+func_string: 0 count&, 1 character$
+    STRING$(count&, {character$ | ASCIIcode%})
+qbs__tostr: 1 digits
+    _TOSTR$(number[,digits])
+qbs_asc: 1 position%
+    ASC(text$[, position%])
+: 1 dimension%
+    LBOUND(arrayName[, dimension%])
+: 1 dimension%
+    UBOUND(arrayName[, dimension%])
+func__errormessage: 0 errorCode&
+    _ERRORMESSAGE$[(errorCode&)]
+func_eof: 0 fileNumber&
+    EOF(fileNumber&)
+func_lof: 0 fileNumber&
+    LOF(fileNumber&)
+func_loc: 0 fileOrPortNumber%
+    LOC(fileOrPortNumber%)
+func_seek: 0 filenumber&
+    SEEK(filenumber&)
+func_command: 0 index%
+    COMMAND$[(index%)]
+func_environ: 0 ?
+    ENVIRON$(listIndex%) or ENVIRON$(systemID$)
+func__newimage: 0 width&, 1 height&, 2 mode
+    _NEWIMAGE(width&, height&, mode)
+func__windowhandle: 0 handleType&
+    _WINDOWHANDLE[(handleType&)]
+func_pos: 0 ?
+    POS(0)
+func_screen: 0 x, 1 y, 2 colorflag%
+    SCREEN(x, y[, colorflag%])
+func_tab: 0 column%
+    TAB(column%)
+func_spc: 0 count%
+    SPC(count%)
+func_peek: 0 segment_offset
+    PEEK(segment_offset)
+func__rgb32: 0 ?, 1 ?, 2 ?, 3 ?
+    _RGB32(red&, green&, blue&[, alpha&]) or _RGB32(intensity&[, alpha&])
+func__rgba32: 0 red&, 1 green&, 2 blue&, 3 alpha&
+    _RGBA32(red&, green&, blue&, alpha&)
+func_play: 0 voice&
+    PLAY [voice&]
+func__sndcopy: 0 handle&
+    _SNDCOPY(handle&)
+func__sndlen: 0 handle&
+    _SNDLEN(handle&)
+func__sndgetpos: 0 handle&
+    _SNDGETPOS(handle&)
+func__sndplaying: 0 handle&
+    _SNDPLAYING(handle&)
+func__sndpaused: 0 handle&
+    _SNDPAUSED(handle&)
+func__sndrawlen: 0 pipeHandle&
+    _SNDRAWLEN [pipeHandle&]
+func__sndnew: 0 frames&, 1 channels&, 2 bits&, 3 sampleRate&
+    _SNDNEW(frames&[, channels&][, bits&][, sampleRate&])
+func__shl: 1 numericalValue
+    _SHL(numericalVariable, numericalValue)
+func__shr: 1 numericalValue
+    _SHR(numericalVariable, numericalValue)
+func__rgb: 0 red&, 1 green&, 2 blue&, 3 imageHandle&
+    _RGB(red&, green&, blue&[, imageHandle&])
+func__rgba: 0 red&, 1 green&, 2 blue&, 3 alpha&, 4 imageHandle&
+    _RGBA(red&, green&, blue&, alpha&[, imageHandle&])
+func__red: 0 rgbaColorIndex& COLOR, 1 imageHandle&
+    _RED(rgbaColorIndex&[, imageHandle&])
+func__green: 0 rgbaColorIndex& COLOR, 1 imageHandle&
+    _GREEN(rgbaColorIndex&[, imageHandle&])
+func__blue: 0 rgbaColorIndex& COLOR, 1 imageHandle&
+    _BLUE(rgbaColorIndex&[, imageHandle&])
+func__alpha: 0 color~& COLOR, 1 imageHandle&
+    _ALPHA(color~&[, imageHandle&])
+func__red32: 0 rgbaColor& COLOR
+    _RED32(rgbaColor&)
+func__green32: 0 rgbaColor& COLOR
+    _GREEN32(rgbaColor&)
+func__blue32: 0 rgbaColor& COLOR
+    _BLUE32(rgbaColor&)
+func__alpha32: 0 rgbaColor& COLOR
+    _ALPHA32(rgbaColor&)
+func__hue32: 0 rgbaColor& COLOR
+    _HUE32(rgbaColor&)
+func__sat32: 0 rgbaColor& COLOR
+    _SATURATION32(rgbaColor&)
+func__bri32: 0 rgbaColor& COLOR
+    _BRIGHTNESS32(rgbaColor&)
+func__loadimage: 1 mode&
+    _LOADIMAGE(fileName$[, [mode&][, requirements$]])
+func__copyimage: 0 imageHandle&, 1 mode
+    _COPYIMAGE(imageHandle&[, mode])
+func__width: 0 imageHandle&
+    _WIDTH(imageHandle&)
+func__height: 0 imageHandle&
+    _HEIGHT(imageHandle&)
+func__pixelsize: 0 imageHandle&
+    _PIXELSIZE[(imageHandle&)]
+func__clearcolor: 0 sourceHandle&
+    _CLEARCOLOR[(sourceHandle&)]
+func__blend: 0 imageHandle&
+    _BLEND[(imageHandle&)]
+func__palettecolor: 0 attributeNumber%, 1 imgHandle&
+    _PALETTECOLOR(attributeNumber%, imgHandle&)
+func_pmap: 1 function_number%
+    PMAP(coordinate, function_number%)
+func__loadfont: 1 ?, 3 ?
+    _LOADFONT(fileName$, size&[, {MONOSPACE|, UNICODE|, DONTBLEND|, MEMORY|, AUTOMONO}][, fontIndex])
+func__font: 0 imageHandle&
+    _FONT[(imageHandle&)]
+func__fontwidth: 0 fontHandle&
+    _FONTWIDTH[(fontHandle&)]
+func__fontheight: 0 fontHandle&
+    _FONTHEIGHT[(fontHandle&)]
+func__printwidth: 1 destinationHandle&
+    _PRINTWIDTH(textToPrint$[, destinationHandle&])
+func__printmode: 0 imageHandle&
+    _PRINTMODE[(imageHandle&)]
+func__UFontHeight: 0 fontHandle&
+    _UFONTHEIGHT&[(fontHandle&)]
+func__ULineSpacing: 0 fontHandle&
+    _ULINESPACING&[(fontHandle&)]
+func__UPrintWidth: 1 utfEncoding&, 2 fontHandle&
+    _UPRINTWIDTH&(text$[, utfEncoding&][, fontHandle&])
+func__UCharPos: 2 ?, 3 ?
+    _UCHARPOS&(text$[, posArray&([index&])][, utfEncoding&][, fontHandle&])
+func__mapunicode: 0 asciiCode%
+    _MAPUNICODE(asciiCode%)
+func__mousebutton: 0 buttonNumber
+    _MOUSEBUTTON(buttonNumber)
+func__mousewheel: 0 axis
+    _MOUSEWHEEL [axis]
+func__device: 0 device_number
+    _DEVICE$(device_number)
+func__deviceinput: 0 device_number&
+    _DEVICEINPUT[(device_number&)]
+func__lastbutton: 0 deviceNumber
+    _LASTBUTTON(deviceNumber)
+func__lastaxis: 0 deviceNumber
+    _LASTAXIS(deviceNumber)
+func__lastwheel: 0 deviceNumber
+    _LASTWHEEL(deviceNumber)
+func__button: 0 button_number%
+    _BUTTON(button_number%)
+func__buttonchange: 0 button_number%
+    _BUTTONCHANGE(button_number%)
+func__axis: 0 axis_number%
+    _AXIS(axis_number%)
+func__wheel: 0 wheelNumber%
+    _WHEEL(wheelNumber%)
+func_stick: 0 ?, 1 ?
+    STICK(direction%) or STICK(direction%, axis_number%)
+func_strig: 0 ?, 1 ?
+    STRIG(button_function%) or STRIG(button_function%, device_number%)
+func__screenimage: 0 column1, 1 row1, 2 column2, 3 row2
+    _SCREENIMAGE(column1, row1, column2, row2)
+func__memimage: 0 imageHandle&
+    _MEMIMAGE[(imageHandle&)]
+func__memsound: 0 ?, 1 ?
+    _MEMSOUND(soundHandle&)
+func__deflate: 1 compressionLevel&
+    _DEFLATE$(stringToCompress$[, compressionLevel&])
+func__openconnection: 0 hostHandle
+    _OPENCONNECTION(hostHandle)
+func__connected: 0 connectionHandle&
+    _CONNECTED(connectionHandle&)
+func__statusCode: 0 httpHandle&
+    _STATUSCODE(httpHandle&)
+func__connectionaddress: 0 connectionHandle&
+    _CONNECTIONADDRESS(connectionHandle&)
+func__keydown: 0 code&
+    _KEYDOWN(code&)
+func__droppedfile: 0 index&
+    _DROPPEDFILE$[(index&)]
+func__guiMessageBox: 4 defaultButton&
+    _MESSAGEBOX&([title$][, message$][, dialogType$][, iconType$][, defaultButton&])
+func__guiOpenFileDialog: 4 allowMultipleSelects&
+    _OPENFILEDIALOG$([title$][, defaultPathAndFile$][, filterPatterns$][, singleFilterDescription$][, allowMultipleSelects&])
+func__defaultcolor: 0 imageHandle&
+    _DEFAULTCOLOR[(imageHandle&)]
+func__backgroundcolor: 0 imageHandle&
+    _BACKGROUNDCOLOR(imageHandle&)]
+func__readbit: 1 numericalValue
+    _READBIT(numericalVariable, numericalValue)
+func__setbit: 1 numericalValue
+    _SETBIT(numericalVariable, numericalValue)
+func__resetbit: 1 numericalValue
+    _RESETBIT(numericalVariable, numericalValue)
+func__togglebit: 1 numericalValue
+    _TOGGLEBIT(numericalVariable, numericalValue)
+func_lpos: 0 index%
+    LPOS(index%)
+func_inp: 0 address
+    INP(address)
+func_input: 0 numberOfBytes%, 1 fileOrPortNumber
+    INPUT$(numberOfBytes%[, fileOrPortNumber])
+func__cinp: 0 ?
+    _CINP
+func__guiColorChooserDialog: 1 defaultRGB& COLOR
+    _COLORCHOOSERDIALOG&([title$][, defaultRGB&])
+sub_open: 1 ?, 2 ?
+    OPEN fileName$ [FOR mode] [ACCESS|LOCK|SHARED [{READ|WRITE}] AS [#]fileNumber& [LEN = recordLength]
+sub_open_gwbasic: 1 fileNumber&, 3 recordLength
+    OPEN modeLetter$, [#]fileNumber&, fileName$[, recordLength]
+sub_seek: 0 filenumber&
+    SEEK filenumber&, position
+sub__dest: 0 imageHandle&
+    _DEST imageHandle&
+sub__source: 0 handle&
+    _SOURCE handle&
+sub__icon: 0 mainImageHandle&, 1 smallImageHandle&
+    _ICON [mainImageHandle&[, smallImageHandle&]]
+sub__mousecursor: 0 imageHandle&, 1 hotspotX&, 2 hotspotY&
+    _MOUSECURSOR imageHandle& [, (hotspotX&, hotspotY&)]
+sub__windowsizelimit: 0 minWidth, 1 minHeight, 2 maxWidth, 3 maxHeight
+    _WINDOWSIZELIMIT [(minWidth, minHeight)] [- (maxWidth, maxHeight)]
+sub__freeimage: 0 handle&
+    _FREEIMAGE handle&
+qbg_screen: 0 ?, 1 ?, 2 ?, 3 ?, 4 ?
+    SCREEN {mode%|imagehandle&} [, , active_page, visual_page]
+sub_clsDest: 0 method%, 1 bgColor& COLOR, 2 dest&
+    CLS [method%][, bgColor&][, dest&]
+qbg_sub_color: 0 ? COLOR, 1 ? COLOR, 2 ? COLOR, 3 ?
+    COLOR [foreground&][, background&][, , destHandle&]
+qbg_sub_locate: 0 row%, 1 column%, 2 cursor%, 3 cursorStart%, 4 cursorStop%
+    LOCATE [row%][, column%] [, cursor%][, cursorStart%, cursorStop%]
+qbsub_width: 0 ?, 1 ?, 2 ?, 3 ?
+    WIDTH [columns%][, rows%] or WIDTH {file_number|device}, columnwidth%
+qbg_sub_view: 0 column1, 1 row1, 2 column2, 3 row2, 4 color COLOR, 5 border COLOR
+    VIEW [SCREEN] (column1, row1)-(column2, row2)[, color][, border]
+qbg_sub_view_print: 0 topRow%, 1 bottomRow%
+    VIEW PRINT [topRow% TO bottomRow%]
+sub_pset: 2 colorAttribute COLOR
+    PSET [STEP](column%, row%)[, colorAttribute]
+sub_preset: 2 colorAttribute COLOR
+    PRESET [STEP](column%, row%)[, colorAttribute]
+sub_line: 4 color COLOR, 5 style%
+    LINE [STEP] [(column1, row1)]-[STEP] (column2, row2), color[, [{B|BF}], style%]
+sub_circle: 3 color& COLOR
+    CIRCLE [STEP] (x!, y!), radius![, [color&] [, [start!] [, [end!] [, aspect!]]]]
+sub_paint: 2 fillColor& COLOR, 3 bordercolor& COLOR
+    PAINT [STEP] (x!, y!)[,[fillColor&] [,[bordercolor&] [,pattern$]]]
+qbg_palette: 0 ?, 1 ? COLOR
+    PALETTE [attribute%, red% + (green% * 256) + (blue% * 65536)] or PALETTE [existingAttribute%, newAttribute%]
+sub_pcopy: 0 sourcePage%, 1 destinationPage%
+    PCOPY sourcePage%, destinationPage%
+sub_sleep: 0 seconds%
+    SLEEP seconds%
+sub_defseg: 0 ?
+    DEF SEG [=][{segment|VARSEG(variable}]
+sub_poke: 0 segment_offset, 1 offset_value
+    POKE segment_offset, offset_value
+sub_bload: 1 ?
+    BLOAD fileName$, VARPTR(imageArray%(index))
+sub_bsave: 1 ?, 2 ?
+    BSAVE saveFile$, VARPTR(array(index)), fileSize&
+sub_graphics_get: 5 ? COLOR
+    GET [STEP] (column1, row1)-[STEP](column2, row2), array([index])[, offscreenColor]
+sub_graphics_get: 5 ? COLOR
+    GET [STEP] (column1, row1)-[STEP](column2, row2), array([index])[, offscreenColor]
+sub_get: 0 position
+    GET #fileNumber&, [position][, targetVariable|targetArray()}]
+sub_graphics_put: 3 omitcolor COLOR
+    PUT [STEP](column, row), Array([index])[,] [_CLIP]  [{PSET|PRESET|AND|OR|XOR}]][, omitcolor]
+sub_graphics_put: 3 omitcolor COLOR
+    PUT [STEP](column, row), Array([index])[,] [_CLIP]  [{PSET|PRESET|AND|OR|XOR}]][, omitcolor]
+sub_put: 0 position
+    PUT #filenumber&, [position][, {holdingvariable|holdingarray()}]
+sub_graphics_get: 5 ? COLOR
+    GET [STEP] (column1, row1)-[STEP](column2, row2), array([index])[, offscreenColor]
+sub_graphics_get: 5 ? COLOR
+    GET [STEP] (column1, row1)-[STEP](column2, row2), array([index])[, offscreenColor]
+sub_get: 0 position
+    GET #fileNumber&, [position][, targetVariable|targetArray()}]
+sub_graphics_put: 3 omitcolor COLOR
+    PUT [STEP](column, row), Array([index])[,] [_CLIP]  [{PSET|PRESET|AND|OR|XOR}]][, omitcolor]
+sub_graphics_put: 3 omitcolor COLOR
+    PUT [STEP](column, row), Array([index])[,] [_CLIP]  [{PSET|PRESET|AND|OR|XOR}]][, omitcolor]
+sub_put: 0 position
+    PUT #filenumber&, [position][, {holdingvariable|holdingarray()}]
+sub_lock: 0 ?
+    LOCK #fileNumber%, record& or LOCK #fileNumber% firstRecord& TO lastRecord&
+sub_unlock: 0 ?
+    UNLOCK #fileNumber%, record& or UNLOCK #fileNumber% firstRecord& TO lastRecord&
+sub_sound: 4 waveform&, 6 voice&
+    SOUND [frequency!, duration![, volume!][, panPosition!][, waveform&][, waveformParameters!][, voice&]] [{Wait|Resume}]
+sub_timer: 0 number%
+    TIMER[(number%)] {On|Off|Stop|Free}
+sub_key: 0 number
+    KEY(number) {On|Off|Stop}
+sub_strig: 0 ?, 1 ?
+    STRIG(button%) {On|Off|Stop}
+sub__sndclose: 0 handle&
+    _SNDCLOSE handle&
+sub__sndplay: 0 handle&
+    _SNDPLAY handle&
+sub__sndplaycopy: 0 handle&
+    _SNDPLAYCOPY handle&[, volume!][, x!][, y!][, z!]
+sub__sndplayfile: 1 ?
+    _SNDPLAYFILE fileName$[, , volume!]
+sub__sndpause: 0 handle&
+    _SNDPAUSE handle&
+sub__sndstop: 0 handle&
+    _SNDSTOP handle&
+sub__sndloop: 0 handle&
+    _SNDLOOP handle&
+sub__sndvol: 0 handle&
+    _SNDVOL handle&, volume!
+sub__sndbal: 0 ?, 4 ?
+    _SNDBAL handle&[, x!][, y!][, z!]
+sub__sndsetpos: 0 handle&
+    _SNDSETPOS handle&, position#
+sub__sndlimit: 0 handle&
+    _SNDLIMIT handle&, numberOfSeconds#
+sub__sndraw: 2 pipeHandle&
+    _SNDRAW leftSample[, rightSample][, pipeHandle&]
+sub__sndrawbatch: 1 ?, 2 ?, 3 ?
+    _SNDRAWBATCH sampleFrameArray!([index&])[, channels&][, pipeHandle&][, frameCount&]
+sub__sndrawdone: 0 pipeHandle&
+    _SNDRAWDONE [pipeHandle&]
+sub__wave: 0 ?, 2 ?
+    _WAVE voice&, waveDefinition%%([index&])[, frameCount&]
+sub__saveimage: 1 imageHandle&
+    _SAVEIMAGE fileName$[, imageHandle&][, requirements$])
+sub__putimage: 4 sourceHandle&, 5 destHandle&
+    _PUTIMAGE [STEP] [(dx1, dy1)-[STEP][(dx2, dy2)]][, sourceHandle&][, destHandle&][, ][STEP][(sx1, sy1)[-STEP][(sx2, sy2)]][_SMOOTH]
+sub__maptriangle: 6 ?, 16 ?
+    _MAPTRIANGLE [{_SEAMLESS}] (sx1, sy1)-(sx2, sy2)-(sx3, sy3), source& TO (dx1, dy1)-(dx2, dy2)-(dx3, dy3)[, destination&][{_SMOOTH|_SMOOTHSHRUNK|_SMOOTHSTRETCHED}]]
+sub__clearcolor: 0 color& COLOR, 1 dest_handle&
+    _CLEARCOLOR {color&|_None}[,dest_handle&]
+sub__setalpha: 0 ?, 1 ? COLOR, 2 ? COLOR, 3 ?
+    _SETALPHA alpha& or _SETALPHA color1& TO color2&[, imageHandle&]
+sub__blend: 0 imageHandle&
+    _BLEND [imageHandle&]
+sub__dontblend: 0 imageHandle&
+    _DONTBLEND [imageHandle&]
+sub__palettecolor: 0 attribute%, 1 newColor& COLOR, 2 imgHandle&
+    _PALETTECOLOR attribute%, newColor&[, imgHandle&]
+sub__copypalette: 0 sourceImageHandle&, 1 destinationImageHandle&
+    _COPYPALETTE [sourceImageHandle&[, destinationImageHandle&]]
+sub__font: 0 fontHandle&, 1 imageHandle&
+    _FONT fontHandle&[, imageHandle&]
+sub__freefont: 0 fontHandle&
+    _FREEFONT fontHandle&
+sub__printstring: 3 imageHandle&
+    _PRINTSTRING(x, y), text$[, imageHandle&]
+sub__printmode: 0 imageHandle&
+    _PRINTMODE {_FillBackground|_KeepBackground|_OnlyBackground}[, imageHandle&]
+sub__UPrintString: 0 x&, 1 y&, 3 maxWidth&, 4 utfEncoding&, 5 fontHandle&, 6 imageHandle&
+    _UPRINTSTRING (x&, y&), text$[, maxWidth&][, utfEncoding&][, fontHandle&][, imageHandle&]
+sub__mapunicode: 0 unicode&, 1 asciiCode%
+    _MAPUNICODE unicode& TO asciiCode%
+sub__clipboardimage: 0 existingImageHandle&
+    _CLIPBOARDIMAGE = existingImageHandle&
+sub__printimage: 0 imageHandle&
+    _PRINTIMAGE imageHandle&
+sub__depthbuffer: 0 handle&
+    _DEPTHBUFFER {On|Off|Lock|_Clear}[,handle&]
+sub_clear: 0 ?, 1 ?, 2 ?
+    CLEAR
+sub__keyclear: 0 buffer&
+    _KEYCLEAR buffer&
+sub__screenmove: 0 ?, 1 ?
+    _SCREENMOVE x, y or _SCREENMOVE _Middle
+sub_out: 0 registerAddress%, 1 value%
+    OUT registerAddress%, value%
+sub_wait: 0 port%, 1 andMask%, 2 xorMask%
+    WAIT port%, andMask%[, xorMask%]
+sub__console_cursor: 0 size%
+    _CONSOLECURSOR {_Show|_Hide}[, size%]
+sub__screenclick: 0 x, 1 y, 2 button%
+    _SCREENCLICK x, y[, button%]

@@ -23,7 +23,7 @@ handler.
 In a file with the language extension `TRYCATCH` on, `ERROR n, message$` gives the error a text of its own:
 `ERROR 100, "The save file is from a newer version"`. [`_ERRORMESSAGE$`](_errormessage-str.md) gives that text, in the
 `CATCH` part of a [`TRY`](try.md) block and in a handler of `ON ERROR`. When nothing takes the error, the program's report
-shows the text in place of the error's own.
+shows the text in place of the error's own, in the edition `next` with the number after it: `No level file (error 100)`.
 <!-- src: crates\driver\tests\it\tries.rs; verification\v105_d1_error_message -->
 
 A text of more than 1,024 bytes is cut to that length, in a UTF-8 program after a whole character. When the text itself

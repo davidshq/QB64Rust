@@ -676,7 +676,9 @@ impl Checker<'_> {
                 // `x106`).
                 return Err(self.error(e.span, format!("`{name}` needs a number")));
             }
-            if held.is_float() {
+            if self.next_numbers(e.span) {
+                self.store(e, held)?
+            } else if held.is_float() {
                 e
             } else if e.ty.is_float() && held.int_bits().is_some_and(|b| b <= 16) {
                 let rounded = conv(e, Ty::I32, crate::ConvKind::RoundEven);

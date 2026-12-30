@@ -6,20 +6,24 @@
 //! - `check-fail`: at least one error; the diagnostics are a snapshot;
 //! - `typed`, `ir`, `cpp`: no errors; the typed tree, the IR or the emitted fragments are a snapshot;
 //! - `cpp-linux`: as `cpp`, for a build on Linux (design D3 of `m7-linux`);
+//! - `check-ok-next`, `check-fail-next`, `ir-next`, `cpp-next`: as the mode without `-next`, for a program held to the
+//!   rules of the edition `next`; the file turns on its extensions itself (OpenSpec change `try-finally`);
 //! - `coverage`: no errors; the fragments of a `--coverage` build are a snapshot (design D1 of `cws-whole-game`);
 //! - `trace`: no errors; the fragments of a `--trace-values` build are a snapshot (OpenSpec change `value-trace`);
 //! - `call-trace`: no errors; the fragments of a `--call-trace` build are a snapshot (OpenSpec change `call-trace`);
 //! - `debug-info`: no errors; the debug symbol file of a debug build is a snapshot (design D3 of
 //!   `m5-debug-build-symbols`), the files' paths relative to the test folder;
-//! - `warnings`: no errors; the warnings, as `-w` prints them, are a snapshot (design D10 of `lints`).
+//! - `warnings`, `warnings-next`: no errors; the warnings, as `-w` prints them, are a snapshot (design D10 of `lints`).
 //!
 //! Snapshots live in `tests/it/snapshots/` beside this file, named after the `.bas` file; review changes with
 //! `cargo insta review`. `QB64RUST_FRONTEND_DIR` points the harness at another folder (used once to check that
 //! the harness itself fails bad files).
 
+use qb64rust_base::edition::Edition;
+use qb64rust_base::fixes::Fixes;
 use qb64rust_driver::{
     FileLoader, Instrument, Linkage, Resolved, ResolvedLibrary, dump_cpp, dump_debug_info, dump_ir, frontend,
-    frontend_with,
+    frontend_strict,
 };
 use qb64rust_syntax::tree::print;
 use std::path::{Path, PathBuf};
@@ -32,11 +36,16 @@ const MODES: &[&str] = &[
     "ir",
     "cpp",
     "cpp-linux",
+    "check-ok-next",
+    "check-fail-next",
+    "ir-next",
+    "cpp-next",
     "coverage",
     "trace",
     "call-trace",
     "debug-info",
     "warnings",
+    "warnings-next",
 ];
 
 fn frontend_dir() -> PathBuf {
@@ -59,7 +68,20 @@ fn run(name: &str, path: &Path, bytes: Vec<u8>, mode: &str) -> Result<Option<Str
     // its own, so that a file next to the main file is not found through the root); diagnostics name them
     // relative to the test file.
     let root = frontend_dir().join("inc/root");
-    let mut fe = frontend_with(name, bytes.clone(), |file| Box::new(FileLoader::new(&root, file, path)));
+    let edition = if mode.ends_with("-next") {
+        Edition::Next
+    } else {
+        Edition::Qb64pe
+    };
+    let mut fe = frontend_strict(
+        qb64rust_base::Platform::Windows,
+        edition.defaults().strict(),
+        name,
+        bytes.clone(),
+        |file| Box::new(FileLoader::new(&root, file, path)),
+        None,
+        Fixes::OFF,
+    );
     // The icon checked as for a Windows build, whatever the host, so that a snapshot holds on both (`m7-linux`).
     let windows = qb64rust_base::Platform::Windows;
     qb64rust_driver::check_exe_icon_on(windows, &fe.program, &mut fe.diagnostics, path, &root);
@@ -74,7 +96,7 @@ fn run(name: &str, path: &Path, bytes: Vec<u8>, mode: &str) -> Result<Option<Str
             }
             Ok(None)
         }
-        "check-fail" => {
+        "check-fail" | "check-fail-next" => {
             if !fe.has_errors() {
                 return Err("expected at least one error, got none".into());
             }
@@ -85,16 +107,16 @@ fn run(name: &str, path: &Path, bytes: Vec<u8>, mode: &str) -> Result<Option<Str
                 return Err(format!("unexpected errors:\n{}", fe.render_diagnostics()));
             }
             Ok(match mode {
-                "check-ok" => None,
+                "check-ok" | "check-ok-next" => None,
                 "typed" => Some(qb64rust_sema::dump_typed(&fe.program)),
-                "ir" => Some(dump_ir(&fe)),
-                "cpp" => Some(dump_cpp(&fe, &fixed_libraries(&fe.program), Instrument::NONE)),
+                "ir" | "ir-next" => Some(dump_ir(&fe)),
+                "cpp" | "cpp-next" => Some(dump_cpp(&fe, &fixed_libraries(&fe.program), Instrument::NONE)),
                 "cpp-linux" => Some(dump_cpp(&fe, &fixed_linux_libraries(&fe.program), Instrument::NONE)),
                 "coverage" => Some(dump_cpp(&fe, &fixed_libraries(&fe.program), Instrument::COVERAGE)),
                 "trace" => Some(dump_cpp(&fe, &fixed_libraries(&fe.program), Instrument::TRACE)),
                 "call-trace" => Some(dump_cpp(&fe, &fixed_libraries(&fe.program), Instrument::CALL_TRACE)),
                 "debug-info" => Some(dump_debug_info(&fe, &fixed_libraries(&fe.program))),
-                "warnings" => Some(fe.render_with_warnings()),
+                "warnings" | "warnings-next" => Some(fe.render_with_warnings()),
                 _ => unreachable!(),
             }
             .map(|text| host_neutral(&text)))

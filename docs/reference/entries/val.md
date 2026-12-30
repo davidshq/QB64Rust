@@ -43,6 +43,10 @@ narrowed to it: `VAL("40000", INTEGER)` is 40000, and a fraction is dropped: `VA
 With an unsigned type, a minus sign is dropped: `VAL("-1", _UNSIGNED LONG)` is 1.
 <!-- src: language/builtin-functions "Supported built-in functions" -->
 
+In the edition `next`, `VAL` gives a DOUBLE, and with `_FLOAT` as the type a `_FLOAT`. It may be a fraction, so `n = VAL(s)` with
+`n` a LONG is a compile error. `n = CLNG(VAL(s))` rounds, and `n = VAL(s, LONG)` drops the fraction: "2.7" gives 3 and 2.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; tests\frontend\next_fractions_errors.bas -->
+
 ## Errors
 
 These are compile errors:

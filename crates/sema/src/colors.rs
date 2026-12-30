@@ -4,7 +4,7 @@
 //! (`restorepalette`) and its nearest-colour search (`matchcol`, `func__rgb`, `func__red`, … in `libqb.cpp`).
 //! Measured: `verification\v45_b_colors32`, `v45_b_colors_m*`, `v45_x60`–`x66`.
 
-use crate::consteval::{R, Value, as_i64, as_u64, error};
+use crate::consteval::{Problem, R, Value, as_i64, as_u64, error};
 use qb64rust_builtins::palettes::{PALETTE_64, PALETTE_256};
 
 /// A screen mode's image: its palette (256 entries, as libqb allocates them, unused ones 0), the number of
@@ -121,9 +121,9 @@ fn mode_image(mode: u64) -> R<Image> {
 }
 
 fn inside(name: &str) -> R<Value> {
-    error(&format!(
+    Err(Problem::OldRunTime(format!(
         "`{name}` of a colour outside the mode's palette is an error of the old compiler's own run time, which stops it"
-    ))
+    )))
 }
 
 pub fn function(name: &str, args: &[Value]) -> R<Value> {

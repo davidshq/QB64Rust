@@ -20,6 +20,7 @@ mod help_table;
 mod hover;
 pub mod index;
 pub mod links;
+pub mod moved_files;
 pub mod owner;
 pub mod rename;
 pub mod selection;

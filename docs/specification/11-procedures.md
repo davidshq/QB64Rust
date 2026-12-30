@@ -11,7 +11,7 @@ A procedure is a piece of a program with a name, variables of its own and parame
 ```ebnf
 Procedure          = ( "SUB" | "FUNCTION" ) ProcedureHeader Separator Body "END" ( "SUB" | "FUNCTION" ) .
 ProcedureHeader    = DeclaredName [ "(" [ Parameter { "," Parameter } ] ")" ] [ "STATIC" | Results ] .
-Parameter          = [ "BYREF" ] ParameterName | "BYVAL" ParameterRest | "BYREF" ModeAsName .
+Parameter          = [ "BYREF" [ "REDIM" ] ] ParameterName | "BYVAL" ParameterRest | "BYREF" ModeAsName .
 ParameterName      = parameter_name ParameterRest .
 ParameterRest      = [ "(" { array_mark } ")" ] [ "AS" Type ] .
 ModeAsName         = [ "(" { array_mark } ")" [ "AS" Type ] ] .
@@ -46,12 +46,12 @@ END FUNCTION
   <!-- test: tests\corpus\slice\s24_proc_names; tests\frontend\proc_lowering -->
 - `proc.def.3` No two procedures have one name, whether a SUB, a FUNCTION or a library's procedure.
   <!-- src: language/procedures "Procedure definitions"; compiler/editions "Forms the next edition leaves out" -->
-  <!-- test: tests\frontend\proc_errors; crates\driver\tests\it\editions.rs -->
+  <!-- test: tests\frontend\proc_errors; crates\driver\tests\it\editions.rs; tests\frontend\next_left_out_errors -->
 - `proc.def.4` A FUNCTION's result has the type that the header names after `RETURNS`, or that of the type suffix on its
   name. Both together are an error, and so is neither. `AS` before the result's type is an error in `next`. The type
   may be any that a variable has, and no array.
   <!-- src: language/procedures "A FUNCTION header with RETURNS"; language/collections "A FUNCTION's result written with RETURNS"; compiler/editions "Forms the next edition leaves out" -->
-  <!-- test: tests\frontend\coll_returns_as_errors; tests\frontend\returnvalue_header_errors; verification\v96_a1_return_value; crates\driver\tests\it\editions.rs -->
+  <!-- test: tests\frontend\coll_returns_as_errors; tests\frontend\returnvalue_header_errors; verification\v96_a1_return_value; crates\driver\tests\it\editions.rs; tests\frontend\next_left_out_errors -->
 - `proc.def.5` A FUNCTION with several results names each, with its type, in parentheses after `RETURNS`. The FUNCTION's
   own name then has no suffix.
   <!-- src: language/procedures "A FUNCTION header with RETURNS" -->
@@ -131,7 +131,7 @@ Greet "Cy"          ' an error: the parentheses are missing
 - `proc.call.1` A SUB is called by its name and its arguments in parentheses, as a statement. With no arguments, the
   parentheses may be left out. `CALL` before the name changes nothing. Arguments without parentheses are an error.
   <!-- src: language/procedures "A SUB call with parentheses"; language/procedures "A call without parentheses where they are required" -->
-  <!-- test: verification\v86_b1_call_forms; tests\frontend\callparens_old_form_errors -->
+  <!-- test: verification\v86_b1_call_forms; tests\frontend\callparens_old_form_errors; crates\driver\tests\it\editions.rs -->
 - `proc.call.2` A built-in statement keeps the form of its page in the reference: `COLOR 4`, not `COLOR(4)`.
   <!-- src: language/procedures "Built-in statements keep their forms" -->
   <!-- test: tests\frontend\callparens_forms_check -->
@@ -143,12 +143,11 @@ Greet "Cy"          ' an error: the parentheses are missing
   parameter's (section 6.1).
   <!-- src: language/procedures "Calls" -->
   <!-- test: tests\frontend\proc_args; tests\frontend\proc_errors -->
-- `proc.call.5` (open: Q6) The arguments are evaluated from left to right, and then the procedure starts. A number in a variable is
-  read in that order. A string, a record, a list, a map or an array in a variable is copied when the procedure starts,
-  so a FUNCTION called in a later argument may change it first.
-  <!-- open: Q6 -->
-  <!-- src: language/procedures "The copy is made at every call"; language/evaluation-order "Parts are evaluated in the Windows build's order on every platform" -->
-  <!-- test: verification\v69_c_procedure_args; verification\v97_a1_copies -->
+- `proc.call.5` The arguments are evaluated from left to right, and then the procedure starts. A parameter holds the value its
+  argument had when its turn came, so a FUNCTION called in a later argument does not change it. This holds for a number, a
+  string, a record, a list, a map and an array. A `BYREF` argument passes the variable, and the procedure sees such a change.
+  <!-- src: language/procedures "The copy is made at every call"; crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\values.bas; verification\v97_a1_copies -->
 
 ### Exceptions
 
@@ -176,12 +175,12 @@ END SUB
   arrays, lists and maps. What the procedure does to it changes nothing of the caller's. Of a shared record the
   parameter gets the reference, so what the procedure does to the record's members is done to the caller's record.
   <!-- src: language/procedures "Arguments are copies where PARAMS is on"; language/shared-records "Passing a shared record" -->
-  <!-- test: verification\v97_a1_copies; verification\v97_c1_collections; verification\v97_e1_arrays; verification\v98_a1_share -->
+  <!-- test: verification\v97_a1_copies; verification\v97_c1_collections; verification\v97_e1_arrays; verification\v98_a1_share; crates\driver\tests\it\numbers\features.bas -->
 - `proc.copy.2` A parameter with `BYREF` is the caller's variable under another name: a store into one shows in the other
-  at once. `REDIM` and `ERASE` of an array parameter with `BYREF` change the caller's array. An item of a list or a
+  at once. `ERASE` of an array parameter with `BYREF` changes the caller's array. An item of a list or a
   map is the exception (`array.item.5`).
   <!-- src: language/procedures "BYREF parameters and arguments" -->
-  <!-- test: verification\v97_b1_byref; verification\v97_e1_arrays -->
+  <!-- test: verification\v97_b1_byref; verification\v97_e1_arrays; crates\driver\tests\it\numbers\features.bas -->
 - `proc.copy.3` The header and the call both say `BYREF`. One without the other is an error.
   <!-- src: language/procedures "The header and the call agree on BYREF" -->
   <!-- test: tests\frontend\params_errors -->
@@ -190,12 +189,15 @@ END SUB
   `STRING`, and what the procedure stores is then cut or filled up to n bytes.
   <!-- src: language/procedures "What a BYREF argument may be"; language/procedures "A fixed-length string as a BYREF argument"; language/collections "An item as an argument" -->
   <!-- test: verification\v97_b1_byref; verification\v85_e5_item_args; tests\frontend\params_errors -->
-- `proc.copy.5` (open: Q32) An argument for an array parameter is a whole array, `name()`, whose elements have the parameter's type.
-  `_UNSIGNED` is not compared: an `_UNSIGNED LONG` array goes to a `LONG` parameter, which reads 4000000000 as
-  -294967296.
-  <!-- open: Q32 -->
-  <!-- src: language/procedures "Array parameters" -->
-  <!-- test: tests\frontend\array_params_typed; tests\frontend\array_params_errors -->
+- `proc.copy.5` An argument for an array parameter is a whole array, `name()`, whose elements have exactly the parameter's
+  type: an `_UNSIGNED LONG` array does not go to a `LONG` parameter.
+  <!-- src: language/procedures "Array parameters"; crates\sema\src\check\proc.rs -->
+  <!-- test: tests\frontend\next_arrays_errors; tests\frontend\array_params_errors -->
+- `proc.copy.7` A parameter written `BYREF REDIM name()` is the caller's array, and the procedure may give it other bounds.
+  The argument is a resizable array (chapter 12), a parameter of this kind, or a member array marked `_DYNAMIC`. `REDIM`
+  before a parameter that is no array is an error.
+  <!-- src: crates\sema\src\check\proc.rs -->
+  <!-- test: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors -->
 
 ### Exceptions
 
@@ -229,7 +231,7 @@ END FUNCTION
 - `proc.result.1` `RETURN value` in a FUNCTION converts the value to the result's type, makes it the result, and leaves the
   FUNCTION. A `RETURN` without a value is an error there.
   <!-- src: language/procedures "RETURN with a value in a FUNCTION" -->
-  <!-- test: verification\v96_a1_return_value; tests\frontend\returnvalue_errors -->
+  <!-- test: verification\v96_a1_return_value; tests\frontend\returnvalue_errors; crates\driver\tests\it\numbers\features.bas -->
 - `proc.result.2` An assignment to the FUNCTION's name sets the result and goes on. Elsewhere in an expression the name
   is a call of the FUNCTION.
   <!-- src: language/procedures "Calls" -->

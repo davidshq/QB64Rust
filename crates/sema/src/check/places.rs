@@ -6,7 +6,7 @@ use super::decl::{AsPlace, Declarer, name_end};
 use super::expr::{Use, is_builtin_function};
 use super::{Checker, DimFact, Failed, NoJoin, Placing, R, Scope, Skips, split_unsigned};
 use crate::{AddressWord, MEM_TYPE, ProcId, ProcKind, Program, Var, VarId, mem_type};
-use crate::{AllocMode, BinOp, ConvKind, Join, StartBounds, StmtKind, UnOp};
+use crate::{AllocMode, BinOp, ConvKind, Join, Sizing, StartBounds, StmtKind, UnOp};
 use crate::{ArrayRef, Expr, ExprKind, Member, MemberId, Place, Shape, Storage, SymbolKind, Ty, TypeId, UserType};
 use qb64rust_base::fixes::Fix;
 use qb64rust_base::{Span, show_bytes, to_u32};
@@ -788,6 +788,17 @@ impl Checker<'_> {
             return Err(self.in_use(name_tok));
         }
         self.reserved(name_tok, &name, suffix)?;
+        // In the edition `next` each array is declared once in its scope, and the declaration says whether `REDIM` may
+        // resize it (spec `language/arrays-and-types`, "Fixed and resizable arrays in the edition next").
+        let next = self.no_old_forms(name_tok.span);
+        if next && !redim {
+            let scope = self.scope();
+            let known = suffix.is_none() && scope.array_plain.contains_key(&name);
+            if known || scope.arrays.contains_key(&(name.clone(), ty)) {
+                let msg = format!("the array `{shown}` is already declared here");
+                return Err(self.error(name_tok.span, msg));
+            }
+        }
         if let Ty::Bit { width, .. } = ty
             && width > 63
         {
@@ -863,7 +874,9 @@ impl Checker<'_> {
             return Err(self.unsupported(name_tok.span, format!("an array named with `$n`: `{shown}`")));
         }
         let key = (name.clone(), ty);
-        let mut existing = self.array_of(&key);
+        // In `next` a procedure's own declaration hides a shared array of the name.
+        let shared_here = next && !redim && self.array_of(&key).is_some();
+        let mut existing = self.array_of(&key).filter(|_| !shared_here);
         let bounds_span = bounds.node().span();
         let mut beside_shared = by == Declarer::Static && self.static_array_free(existing, name_tok, &shown, listed)?;
         // Beside a shared static array, `STATIC a(n)` declares an array of the procedure's own, as QuickBASIC 4.5 does
@@ -928,7 +941,7 @@ impl Checker<'_> {
         let lives = matches!(storage, Storage::Main | Storage::Static(_));
         let static_bounds = constant
             .clone()
-            .filter(|_| by == Declarer::Dim && lives && !self.at.dynamic_mode);
+            .filter(|_| by == Declarer::Dim && !listed && lives && !self.at.dynamic_mode);
         // `STATIC a(bounds)` is no static array: a dynamic one that is allocated when the program starts, below
         // `$DYNAMIC` or not ([`Shape::Dynamic`], `at_start`; read from the old compiler's C++ and measured,
         // `verification\v24_x278`, `v24_b_metacommand_sub`, slice `s56_proc_arrays`).
@@ -994,6 +1007,9 @@ impl Checker<'_> {
             self.stmt.names.push((SymbolKind::Var(id), name_tok.span));
             return Ok(());
         }
+        // In the edition `next` a `DIM` that runs again makes the array anew.
+        let again = by == Declarer::Dim && self.runs_again(name_tok.span);
+        let mode = if again { AllocMode::Redim } else { mode };
         let allocate = |array| StmtKind::Allocate {
             array: ArrayRef::Var(array),
             bounds: dims.iter().map(|d| (d.lower.clone(), d.upper.clone())).collect(),
@@ -1078,7 +1094,8 @@ impl Checker<'_> {
         let hides = self.cur.is_some()
             && suffix.is_none()
             && matches!(by, Declarer::Dim | Declarer::Redim { .. })
-            && self.dim_shared_array_plain.contains_key(&name);
+            && self.dim_shared_array_plain.contains_key(&name)
+            || shared_here;
         let id = VarId(to_u32(self.prog.vars.len()));
         if hides {
             self.prog.hidden_shared.push((name_tok.span, id));
@@ -1091,18 +1108,26 @@ impl Checker<'_> {
             ty,
             storage,
             shape,
+            sizing: match (next, listed || redim) {
+                (false, _) => Sizing::Old,
+                (true, true) => Sizing::Resizable,
+                (true, false) => Sizing::Fixed,
+            },
         });
         if by == Declarer::Common {
             self.prog.not_reported_unused.insert(id);
+            self.prog.commons.push(id);
+            self.common_arrays.push((id, name_tok.span));
         }
-        self.scope().arrays.insert(key, id);
+        self.number_instance(id, false);
+        self.scope().declare_array(key, id);
         if suffix.is_none() && typed {
-            self.scope().array_plain.insert(name.clone(), ty);
+            self.scope().declare_array_plain(name.clone(), ty);
             if shared {
                 self.dim_shared_array_plain.insert(name, ty);
             }
         } else if takes_plain {
-            self.scope().array_plain.insert(name, ty);
+            self.scope().declare_array_plain(name, ty);
         }
         if shared {
             self.dim_shared.insert(id);
@@ -1113,7 +1138,54 @@ impl Checker<'_> {
         self.stmt.names.push((SymbolKind::Var(id), name_tok.span));
         if dynamic {
             self.push(stmt, allocate(id));
+        } else if again {
+            let array = ArrayRef::Var(id);
+            let join = Join::None;
+            let kind = if listed {
+                StmtKind::Release { array, join }
+            } else {
+                StmtKind::Clear { array, join }
+            };
+            self.push(stmt, kind);
         }
+        Ok(())
+    }
+
+    /// The statement that gives the resizable array `id`, named at `t`, new bounds (`REDIM` in the edition `next`).
+    pub(super) fn resize_array(
+        &mut self,
+        id: VarId,
+        bounds: ast::ArrayBounds,
+        t: Tok,
+        mode: AllocMode,
+        stmt: Node,
+    ) -> R<()> {
+        let shown = show_bytes(self.text(t.span));
+        let span = bounds.node().span();
+        let dims = self.unjoined(NoJoin::RedimBound(mode), |c| c.dim_bounds(bounds, &shown))?;
+        self.same_array_enums(id, &dims, &shown)?;
+        self.note_param_resize(id, stmt.span());
+        let known = self.prog.var(id).dim_count();
+        if let Some(n) = known.filter(|&n| n != dims.len()) {
+            let plural = if n == 1 { "" } else { "s" };
+            let msg = format!("`{shown}` has {n} dimension{plural}, not {}", dims.len());
+            return Err(self.error(span, msg));
+        }
+        if known.is_none() {
+            self.settle_dims(id, dims.len(), t, span);
+            let enums: Vec<Option<crate::EnumId>> = dims.iter().map(|d| d.index_enum).collect();
+            if enums.iter().any(Option::is_some) {
+                self.array_enums.insert(id, enums);
+            }
+        }
+        self.stmt.names.push((SymbolKind::Var(id), t.span));
+        let kind = StmtKind::Allocate {
+            array: ArrayRef::Var(id),
+            bounds: dims.into_iter().map(|d| (d.lower, d.upper)).collect(),
+            mode,
+            join: Join::None,
+        };
+        self.push(stmt, kind);
         Ok(())
     }
 
@@ -1496,6 +1568,7 @@ impl Checker<'_> {
             return Err(self.unsupported(at.span(), format!("the whole array `{shown}()` as a place")));
         }
         let dims = dims.max(1);
+        self.used_after_block(t, name)?;
         self.reserved(t, name, suffix)?;
         let ty = self.array_key_ty(name, suffix);
         if self.settings.explicit_array {
@@ -1579,6 +1652,11 @@ impl Checker<'_> {
             ty,
             storage,
             shape,
+            sizing: if self.no_old_forms(t.span) {
+                Sizing::Fixed
+            } else {
+                Sizing::Old
+            },
         });
         self.scope().arrays.insert((name.to_string(), ty), id);
         if allocated_here {
@@ -3272,6 +3350,15 @@ enum Num {
     Float(f64),
 }
 
+impl Num {
+    fn int(self) -> Option<i64> {
+        match self {
+            Num::Int(v) => Some(v),
+            Num::Float(_) => None,
+        }
+    }
+}
+
 /// 2^53: integers up to this size are exact in `f64`.
 const EXACT: f64 = 9_007_199_254_740_992.0;
 
@@ -3342,7 +3429,18 @@ fn constant(e: &Expr) -> Option<Num> {
                 (ConvKind::Nearest, Num::Float(f)) => whole(f).then_some(Num::Float(f)),
                 (ConvKind::RoundEven, Num::Int(_))
                 | (ConvKind::Truncate, Num::Float(_))
-                | (ConvKind::Cast | ConvKind::Copy, _) => None,
+                | (
+                    ConvKind::Cast
+                    | ConvKind::Copy
+                    | ConvKind::FitColor
+                    | ConvKind::RoundFit
+                    | ConvKind::FloorFit
+                    | ConvKind::CeilFit
+                    | ConvKind::ChopFit
+                    | ConvKind::Finite,
+                    _,
+                ) => None,
+                (ConvKind::Fit, v) => super::numbers::constant_fit(v.int()?, from.ty, e).map(Num::Int),
             }
         }
         ExprKind::Address { .. }
@@ -3366,7 +3464,16 @@ fn constant(e: &Expr) -> Option<Num> {
             (op, Num::Int(i)) => Some(Num::Int(super::ops::fold_unary(*op, i, e.ty))),
             (UnOp::Not | UnOp::Negate, Num::Float(_)) => None,
         },
-        ExprKind::Binary { op, lhs, rhs } => match (constant(lhs)?, constant(rhs)?) {
+        ExprKind::Binary {
+            op,
+            checked: true,
+            lhs,
+            rhs,
+        } => {
+            let (a, b) = (constant(lhs)?.int()?, constant(rhs)?.int()?);
+            super::numbers::fold_exact(*op, (a, lhs.ty), (b, rhs.ty), e.ty).map(Num::Int)
+        }
+        ExprKind::Binary { op, lhs, rhs, .. } => match (constant(lhs)?, constant(rhs)?) {
             (Num::Int(a), Num::Int(b)) => super::ops::fold_binary(*op, (a, lhs.ty), (b, rhs.ty), e.ty).map(Num::Int),
             (Num::Float(a), Num::Float(b)) if whole(a) && whole(b) => {
                 let r = match op {
@@ -3443,6 +3550,7 @@ mod tests {
             ty,
             ExprKind::Binary {
                 op,
+                checked: false,
                 lhs: Box::new(a),
                 rhs: Box::new(b),
             },

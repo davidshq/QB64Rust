@@ -101,6 +101,7 @@ indent-size = 2          # 1 to 64
 one-statement-per-line = true   # x = 0: y = 0 becomes two lines
 block-if = true                 # IF a THEN x = 1 becomes a block IF
 call-parens = true              # Show 3, 4 becomes Show(3, 4)
+call-keyword = true             # with call-parens: CALL Show(3, 4)
 
 [lints]
 unused-label = false     # or all = false, then turn single lints on
@@ -117,13 +118,13 @@ and lines of a `$IF` branch that is not taken are left as they are. Nothing is r
 
 `call-parens`, also off by default, writes each call of a SUB with its arguments in parentheses and no `CALL`,
 the form the language extension `CALLPARENS` asks for. It does not turn the extension on; the compiler's manual,
-"The settings file", says how to move a project.
+"The settings file", says how to move a project. With `call-keyword` as well, the calls are written with `CALL`.
 
 A key in `[format]` overrides the matching `qb64rust.format.*` setting, so everyone who opens the project gets the
 same layout; a key that is not there leaves the setting as it is. This holds for the language server and for
 `qb64rust -y`, not for `qb64pe -y`, which does not read the file. An include file takes the file of its program.
 The lint codes are `used-once`, `unused-procedure`, `unused-label`, `hides-shared`, `unreachable`,
-`undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127`, `hides-standard-module`, `gosub-no-return`, `unused-variable`, `empty-select`, `duplicate-const` and `debug-incompatible`; a lint that is off gives no warning
+`undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127`, `hides-standard-module`, `gosub-no-return`, `power-chain`, `computed-equality`, `unused-variable`, `empty-select`, `duplicate-const` and `debug-incompatible`; a lint that is off gives no warning
 in Problems. A mistake in the file (a misspelled key, a value of the wrong kind) stops Format Document with a message
 that names the file and the line, and shows in Problems on line 1 of the program at the next check.
 

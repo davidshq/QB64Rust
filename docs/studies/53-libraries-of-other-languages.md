@@ -6,19 +6,20 @@ to do other languages as well and which would be most valuable to do".
 
 It is a review. The user answered §8 on 2026-12-06 (`DECISIONS.md`): a Python folder beside a program is
 acceptable when its project asks for one, the probe waits, C interop comes first, and a foreign-object type is
-the last of the planned extensions. Their rows are in `SOMEDAY.md`, group `foreign-libraries`. Nothing here was
+the last of the planned extensions. Their rows are in `SOMEDAY.md`, group `foreign-libraries`. No bridge was
 built or tested. Every statement about what "would work" is a reading of the
-documents named, not a measurement.
+documents named, not a measurement. What QB64Rust has was checked in the repository on 2026-12-27.
 
-The companion note is `..\language-history\notes\basicifying-an-existing-language.md`. It asks the opposite
+The companion note is `..\basic-renaissance\02-basicifying-an-existing-language.md`. It asks the opposite
 question: whether to drop BASIC and restrict an existing language. Its answer is to keep BASIC and borrow other
 languages' libraries, which is what this study looks at.
 
-**Sources.** All read on 2026-11-17 through a fetch tool's extract (`AGENTS.md` working rule 17). §9 lists what
-was not checked.
+**Sources.** The web pages were read on 2026-11-17 through a fetch tool's extract (`AGENTS.md` working rule 17).
+§9 lists what was not checked.
 
 - **QB64Rust**: `docs\reference\entries\declare-library.md`, `docs\reference\chapters\external-libraries.md`,
-  `studies\48` §4, `studies\50`, `studies\51`, `studies\52`.
+  `docs\reference\chapters\wasm-target.md`, `openspec\specs\language\shared-records\spec.md`,
+  `studies\48` §4 and §5, `studies\50`, `studies\51`, `studies\52`.
 - **Python**: [Embedding Python in Another Application](https://docs.python.org/3/extending/embedding.html),
   [C API Stability](https://docs.python.org/3/c-api/stable.html),
   [Buffer Protocol](https://docs.python.org/3/c-api/buffer.html),
@@ -52,17 +53,21 @@ was not checked.
 ## 2. What QB64Rust can call today
 
 A `DECLARE LIBRARY` block calls C and C++ functions from a header, a static library or a DLL
-(`docs\reference\entries\declare-library.md`).
+(`docs\reference\entries\declare-library.md`). A module may hold the block and export its procedures, and a header
+is found beside the module's file (extension `MODULES`). The web target takes a header alone: it refuses a
+`DYNAMIC` block and a prebuilt library file (`docs\reference\chapters\wasm-target.md`).
 
 | It can pass | It cannot pass |
 |---|---|
-| Numbers, by value or by address | An array: an array parameter is a compile error |
-| A `STRING`, as a pointer to its bytes | A procedure for C to call back: BASIC has no procedures as values (`studies\48` §4.2) |
-| A `TYPE`, as a pointer to the value | A value with a lifetime: nothing runs when a handle goes out of scope |
-| A `char*` result, copied into a new string | |
+| Numbers, by value or by address | An array by its name: an array parameter is a compile error |
+| A `STRING`, as a pointer to its bytes | A procedure for C to call back: BASIC has no procedures as values. References to named procedures are second in the order of new features (`studies\48` §5) |
+| A `TYPE`, as a pointer to the value | A `TYPE` by value, or as a FUNCTION's result |
+| A `char*` result, copied into a new string | A value with a lifetime: nothing runs when a handle goes out of scope |
+| | A list, a map or a `REF TYPE` record: each is a compile error |
 
-Whether a single array element passed by address can stand in for the array, as QB64 programs commonly do, was
-not checked here.
+A numeric array can be passed by its first element: `sum_longs&(a(1), 5)` gives C the element's address, and the
+others follow it. A C function read and changed a `LONG` array of 5 elements this way, with `DIM` and with `REDIM`
+(tried on Windows, 2026-12-27). The program passes the length itself, and nothing checks it.
 
 ## 3. Three kinds of foreign library
 
@@ -104,9 +109,12 @@ Every one of these needs the same five things from QB64Rust:
 
 ### 3.3 The host itself, and one later route
 
-- **JavaScript on the web target.** A program built with Emscripten (`studies\51`, route A) runs inside a
+- **JavaScript on the web target.** A program built with `--target wasm` (Emscripten, `studies\51`) runs inside a
   JavaScript engine. C++ calls JavaScript with `EM_JS`, `EM_ASM` or `emscripten_run_script()`. Nothing is
-  embedded and nothing is shipped.
+  embedded and nothing is shipped. A `DECLARE LIBRARY` header is compiled with the program there, so a header that
+  holds such calls may be all a program needs. That was not tried. The program runs on a thread of its own, so a
+  call that touches the page has to go to the main thread, as libqb's own do with `MAIN_THREAD_EM_ASM`
+  (`glut-emu.cpp`).
 - **WebAssembly components.** The Component Model is "a broad-reaching architecture for building interoperable
   WebAssembly libraries". Its documentation lists C/C++, C#, Go, JavaScript, Python, Rust and MoonBit as able to
   build components. It could become one bridge to many languages. It was not examined further.
@@ -139,10 +147,15 @@ PyRelease df: PyRelease pd
 - **Arrays without copying.** The buffer protocol gives a pointer to an object's memory, "directly and without
   intermediate copying". `PyObject_GetBuffer` is in the stable ABI since 3.11. So a NumPy array's numbers can be
   read into, or shared with, a BASIC array.
-- **It may build with QB64pe too**, as a `$USELIBRARY` library, since it uses only `DECLARE LIBRARY`.
+- **It can be a module** with its header beside it, which a project names in `[dependencies]` and a program brings
+  in with `IMPORT`. If all of its C++ is in the header, it does not need a dependency's C or C++ part, which is not
+  built (`studies\50` §6.3).
 - **What it proves:** that the llvm-mingw toolchain links against python.org's DLL, that pandas loads inside a
   QB64Rust program, and what the program's folder must hold. All three are unknown today.
-- **What it lacks:** the caller releases every handle by hand, and a Python exception is an error code to test.
+- **Errors:** the module can turn a Python exception into `ERROR n, message$`, which the program takes with
+  `TRY … CATCH` (extension `TRYCATCH`).
+- **What it lacks:** the caller releases every handle by hand. `FINALLY`, being built in the OpenSpec change
+  `try-finally`, gives the release a place that also runs after an error.
 - **When:** not now. It waits until a project asks for a Python library (user, `DECISIONS.md` 2026-12-06).
 
 ### Stage 2: Python per project
@@ -151,8 +164,9 @@ PyRelease df: PyRelease pd
   "intended for acting as part of another application". Pip is not supported in it; packages "should be
   installed by the application installer alongside the embedded distribution".
 - **The settings.** A `[python]` table in `qb64rust.toml` names the Python version and the pinned packages. The
-  compiler fetches them, as it fetches its C++ toolchain, and copies them beside the built program. This is the
-  dependencies per project of `studies\50` §6, for a second kind of dependency.
+  compiler fetches them, as it fetches its C++ toolchain, and copies them beside the built program. It would be
+  a second kind of dependency beside the `[dependencies]` table, which brings BASIC libraries and has a lock file
+  and `qb64rust fetch` (`studies\50` §6.3).
 - **The cost.** A built program is an executable plus a Python folder. It is no longer one file. The folder's
   size with pandas and NumPy was not measured. The user accepts this when the project asks for a Python library:
   the ruling of 2026-11-16, "a BASIC program should not need another language to be written", is about writing
@@ -161,15 +175,18 @@ PyRelease df: PyRelease pd
 
 ### Stage 3: language support, behind the extension switch
 
-Pandas is objects, methods, attributes, keyword arguments, `df["column"]` and exceptions. BASIC has none of
-these. Each bridge in the table above leans on its own language's dynamic features. BASIC would need:
+Pandas is objects, methods, attributes, keyword arguments, `df["column"]` and exceptions. BASIC has near
+forms of two: `ages["Ann"]` on a map (`COLLECTIONS`), and errors that `TRY … CATCH` takes (`TRYCATCH`). Each bridge
+in the table above leans on its own language's dynamic features. BASIC would need:
 
-- **One foreign-object type.** A variable of this type holds a handle, and the runtime releases it when the
-  variable dies. This is new: no BASIC value has a lifetime today.
+- **One foreign-object type.** A variable of this type holds a handle, and the runtime releases it when
+  nothing refers to it any more. A `REF TYPE` record already lives this way (extension `REFTYPES`). What is new is a
+  call into the other runtime at that moment.
 - **Dot calls resolved at run time**, on that type only: `df.describe()`.
-- **Named arguments**: `pd.read_csv("sales.csv", sep := ";")` or a form like it.
-- **Conversions** to and from numbers, strings, arrays, and the lists and maps of `studies\48` §4.2.
-- **`TRY`/`CATCH`** (`studies\48` §4.2), so that a Python exception can be handled where it happens.
+- **Named arguments**: `pd.read_csv("sales.csv", sep := ";")` or a form like it. BASIC's own procedures are to
+  get arguments by name first (`studies\48` §5, step 1).
+- **Conversions** to and from numbers, strings, arrays, lists and maps.
+- **Python's exceptions as BASIC errors**, so that `TRY … CATCH` can take one where it happens.
 
 A sketch of the same program, with no syntax decided:
 
@@ -180,10 +197,10 @@ df = pd.read_csv("sales.csv")
 PRINT df.describe()
 ```
 
-Three of these five items are already on `studies\48`'s list for their own sake. Lists and maps
-are built (`COLLECTIONS`). The foreign-object type is the last of the planned extensions: after methods,
-`TRY`/`CATCH`, the C interop of §6 item 1 and the probe (user, `DECISIONS.md` 2026-12-06). `IMPORT` brings in a
-BASIC module (`MODULES`), so the sketch's `IMPORT PYTHON` would have to fit beside it.
+Lists, maps and `TRY … CATCH` are built. The foreign-object type is the last of the planned extensions: after the
+six features of `studies\48` §5, which end with methods, the C interop of §6 item 1 and the probe (user,
+`DECISIONS.md` 2026-12-06 and 2026-12-27). `IMPORT` brings in a BASIC module (`MODULES`). The sketch's form is kept
+free: `IMPORT PYTHON "pandas"` is the compile error "importing a library of another language is not supported".
 
 ### Costs that stay
 
@@ -221,7 +238,8 @@ so what weighs is the cost that stays, the risk, and the user's time.
    C. The gaps of §2 limit all of them: arrays, callbacks and handle lifetimes. A second part is a tool that
    reads a C header and writes the `DECLARE LIBRARY` block, so that nobody copies declarations by hand. Whether
    such a tool exists for QB64 was not checked. The user chose this first: arrays, callbacks and the header
-   tool come before any language support for Python objects (`DECISIONS.md` 2026-12-06).
+   tool come before any language support for Python objects (`DECISIONS.md` 2026-12-06). Callbacks wait for
+   references to named procedures (`studies\48` §5, step 2). None of the three is built.
 2. **Python.** It has the largest gain that BASIC cannot get any other way. Nobody will rewrite pandas or NumPy
    in BASIC, and Python holds the classroom
    (`..\language-history\chapters\08-scripting-languages.md`). Four other languages have built this bridge, so
@@ -229,7 +247,8 @@ so what weighs is the cost that stays, the risk, and the user's time.
 3. **JavaScript, on the web target only.** There it costs almost nothing, since the program already runs inside
    a JavaScript engine. It belongs to `studies\51`. On the desktop it is worth little: QuickJS brings the language
    but not Node's packages, and embedding Node itself is an interface that breaks at each major release.
-4. **Rust and Go.** Nothing to build. A library with C exports already works. A `qb64rust.toml` build step that
+4. **Rust and Go.** Nothing to build for the desktop: a library with C exports already works. The web target
+   refuses a prebuilt library file. A `qb64rust.toml` build step that
    runs `cargo` or `go build` first would be a convenience, with a staying cost of two more toolchains to find.
 5. **.NET and Java.** Not now. Each needs a large installed runtime, allows one runtime per process, and brings
    libraries that the audiences of `..\language-history\QUESTIONS.md` rarely need. .NET has one special reason
@@ -246,14 +265,14 @@ designed once for all of §3.2 and built for Python first.
 
 - **Pragmatic engineer:** build stage 1 as a probe before any design. It settles the linking and shipping
   questions, and it is useful by itself for a script that wants one pandas call.
-- **QB64 engineer:** stage 1 as a `$USELIBRARY` library changes nothing for existing programs and may build with
-  QB64pe. Stage 3 goes behind the extension switch (`DECISIONS.md` 2026-11-11).
+- **QB64 engineer:** stage 1 as a module changes nothing for existing programs. Stage 3 goes behind the
+  extension switch (`DECISIONS.md` 2026-11-11).
 - **Compiler/languages engineer:** stage 3 puts a dynamically typed island in a statically typed language. Keep
-  it to one type, so that the checker's rules for everything else do not change. Build it after methods, maps and
-  `TRY`/`CATCH`.
+  it to one type, so that the checker's rules for everything else do not change. Build it after named
+  arguments and methods.
 - **Rust engineer:** stage 1 touches no compiler crate. Stage 2 is settings and fetch code of the kind
-  `toolchain install` already has. The handle lifetime of stage 3 is the first value in the runtime that needs
-  code run when it dies, and that reaches code generation.
+  `toolchain install` and `qb64rust fetch` already have. The runtime already frees `REF TYPE` records by itself. The
+  handle of stage 3 adds a release that calls foreign code, and that reaches code generation.
 - **Test engineer:** expected outputs are written by hand. Python and every package must be pinned, or recorded
   outputs drift when pandas changes its formatting. The suites VM needs Python, as it now has Node.js
   (`DECISIONS.md` 2026-11-17).
@@ -272,8 +291,9 @@ are worked into §4 (stage 1's timing, stage 2's Python folder, stage 3's place)
 
 ## 9. Not checked
 
-- Nothing was built. Whether a program linked by llvm-mingw loads `python3.dll` and then pandas is the first
+- No bridge was built. Whether a program linked by llvm-mingw loads `python3.dll` and then pandas is the first
   thing stage 1 would show.
+- Calling JavaScript from a `DECLARE LIBRARY` header on the web target.
 - The size of an embeddable Python with pandas and NumPy.
 - What to ship on Linux in place of the Windows embeddable package.
 - How a BASIC array's memory is offered to NumPy. The buffer page covers reading an object's memory; the

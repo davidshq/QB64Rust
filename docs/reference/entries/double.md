@@ -26,6 +26,11 @@ A literal with 8 to 16 significant digits, or one outside SINGLE's range with at
 A DOUBLE compared with a SINGLE is compared at SINGLE's precision.
 <!-- src: language/numeric-semantics "Comparisons"; verification\v17_g_ops -->
 
+In the edition `next`, a number written with a fraction is a DOUBLE except beside a SINGLE or a `_FLOAT`, and `/` of two whole
+numbers computes in DOUBLE. A DOUBLE compared with a SINGLE is compared as a DOUBLE: a DOUBLE of 2.1 is not equal to a SINGLE
+of 2.1 ([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\written.bas; crates\sema\src\check\numbers.rs -->
+
 ## Differences
 
 From QuickBASIC 4.5: an unsuffixed decimal literal of up to 7 digits is a SINGLE there, so `x# = 1.1` stores

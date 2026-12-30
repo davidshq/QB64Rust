@@ -1,0 +1,51 @@
+Place 1 
+end: 1 try try-ends finally rest selected after 2 try try-ends finally rest selected after looped gives 2 
+RETURN 5: 1 try finally gives 5 
+EXIT FUNCTION: 1 try finally gives 1 
+EXIT FOR: 1 try finally looped gives 2 
+_CONTINUE: 1 try finally 2 try finally looped gives 2 
+EXIT CASE: 1 try finally selected after 2 try finally selected after looped gives 2 
+EXIT SELECT: 1 try finally selected after 2 try finally selected after looped gives 2 
+GOTO after: 1 try finally after 2 try finally after looped gives 2 
+ERROR: 1 try catch 100 catch-ends finally rest selected after 2 try catch 100 catch-ends finally rest selected after looped gives 2 
+Place 2 
+end: 1 try catch 50 catch-ends finally rest selected after 2 try catch 50 catch-ends finally rest selected after looped gives 2 
+RETURN 5: 1 try catch 50  finally gives 5 
+EXIT FUNCTION: 1 try catch 50  finally gives 1 
+EXIT FOR: 1 try catch 50  finally looped gives 2 
+_CONTINUE: 1 try catch 50  finally 2 try catch 50  finally looped gives 2 
+EXIT CASE: 1 try catch 50  finally selected after 2 try catch 50  finally selected after looped gives 2 
+EXIT SELECT: 1 try catch 50  finally selected after 2 try catch 50  finally selected after looped gives 2 
+GOTO after: 1 try catch 50  finally after 2 try catch 50  finally after looped gives 2 
+ERROR: 1 try catch 50  finally raises 100 
+Place 3 
+end: 1 try inner inner-finally try-ends finally rest selected after 2 try inner inner-finally try-ends finally rest selected after looped gives 2 
+RETURN 5: 1 try inner inner-finally finally gives 5 
+EXIT FUNCTION: 1 try inner inner-finally finally gives 1 
+EXIT FOR: 1 try inner inner-finally finally looped gives 2 
+_CONTINUE: 1 try inner inner-finally finally 2 try inner inner-finally finally looped gives 2 
+EXIT CASE: 1 try inner inner-finally finally selected after 2 try inner inner-finally finally selected after looped gives 2 
+EXIT SELECT: 1 try inner inner-finally finally selected after 2 try inner inner-finally finally selected after looped gives 2 
+GOTO after: 1 try inner inner-finally finally after 2 try inner inner-finally finally after looped gives 2 
+ERROR: 1 try inner inner-catch 100  inner-finally try-ends finally rest selected after 2 try inner inner-catch 100  inner-finally try-ends finally rest selected after looped gives 2 
+Place 4 
+end: 1 try inner inner-catch 51  inner-finally try-ends finally rest selected after 2 try inner inner-catch 51  inner-finally try-ends finally rest selected after looped gives 2 
+RETURN 5: 1 try inner inner-catch 51  inner-finally finally gives 5 
+EXIT FUNCTION: 1 try inner inner-catch 51  inner-finally finally gives 1 
+EXIT FOR: 1 try inner inner-catch 51  inner-finally finally looped gives 2 
+_CONTINUE: 1 try inner inner-catch 51  inner-finally finally 2 try inner inner-catch 51  inner-finally finally looped gives 2 
+EXIT CASE: 1 try inner inner-catch 51  inner-finally finally selected after 2 try inner inner-catch 51  inner-finally finally selected after looped gives 2 
+EXIT SELECT: 1 try inner inner-catch 51  inner-finally finally selected after 2 try inner inner-catch 51  inner-finally finally selected after looped gives 2 
+GOTO after: 1 try inner inner-catch 51  inner-finally finally after 2 try inner inner-catch 51  inner-finally finally after looped gives 2 
+ERROR: 1 try inner inner-catch 51  inner-finally catch 100 catch-ends finally rest selected after 2 try inner inner-catch 51  inner-finally catch 100 catch-ends finally rest selected after looped gives 2 
+Place 5 
+end: 1 try inner inner-finally try-ends finally rest selected after 2 try inner inner-finally try-ends finally rest selected after looped gives 2 
+RETURN 5: 1 try inner inner-finally finally gives 5 
+EXIT FUNCTION: 1 try inner inner-finally finally gives 1 
+EXIT FOR: 1 try inner inner-finally finally looped gives 2 
+_CONTINUE: 1 try inner inner-finally finally 2 try inner inner-finally finally looped gives 2 
+EXIT CASE: 1 try inner inner-finally finally selected after 2 try inner inner-finally finally selected after looped gives 2 
+EXIT SELECT: 1 try inner inner-finally finally selected after 2 try inner inner-finally finally selected after looped gives 2 
+GOTO after: 1 try inner inner-finally finally after 2 try inner inner-finally finally after looped gives 2 
+ERROR: 1 try inner inner-finally catch 100 catch-ends finally rest selected after 2 try inner inner-finally catch 100 catch-ends finally rest selected after looped gives 2 
+exit=0

@@ -71,6 +71,11 @@ FUNCTION's list result, which is called once. The loop goes over the items the l
 variable holds a copy of each ([`LIST`](list.md), [`MAP`](map.md)).
 <!-- src: language/collections "FOR EACH over a list or a map"; verification\v85_e8_for_each; verification\v85_f1_function_results -->
 
+With `DIMINIT` on as well, a `FOR EACH` line may declare its variable: `FOR EACH n AS LONG IN [3, 1, 2]`. The variable is
+then known only in the loop, as a declared counter is, and the type is one that the loop takes for a variable declared
+above it.
+<!-- src: crates\driver\tests\it\declarations.rs; tests\frontend\next_for_each_declared_errors.bas -->
+
 With `COLLECTIONS` on, `FOR EACH c IN s$ … NEXT` also runs its body once for each character of a string, with
 `c` holding the character's code point: in a UTF-8 program `FOR EACH c IN "Zü"` gives 90 and 252. After `IN`
 may stand any string expression, evaluated once. In a code page 437 program each byte is one character, the
@@ -78,6 +83,21 @@ code point of its code page 437 character. In a UTF-8 program a byte that is par
 character, 65533. The variable is a `LONG`, `_UNSIGNED LONG`, `_INTEGER64`, `_UNSIGNED _INTEGER64`, `SINGLE`,
 `DOUBLE` or `_FLOAT` ([Unicode strings](../chapters/unicode-strings.md)).
 <!-- src: language/unicode-strings "FOR EACH over a string's characters"; language/unicode-strings "Bytes that are no character"; verification\v88_c1_for_each_chars; verification\v88_c4_invalid_bytes -->
+
+In the edition `next`, a loop with a whole-number counter compares by value
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)):
+
+- `end` may be a fraction and is not rounded: `FOR i = 1 TO 7 / 2` runs for 1, 2 and 3. It may also lie outside the range
+  of the counter's type.
+  <!-- src: crates\driver\tests\it\numbers\for.bas -->
+- `start` and `step` are whole numbers. One that may be a fraction is a compile error.
+  <!-- src: tests\frontend\next_fractions_errors.bas -->
+- The loop ends when the next value does not fit the counter, which keeps its last one: with an `_UNSIGNED _BYTE`,
+  `FOR b = 250 TO 255` leaves `b` at 255. This holds for a counter of any type.
+  A `start` that does not fit the counter raises error 6.
+  <!-- src: crates\driver\tests\it\numbers\for.bas -->
+- A `step` of 0 raises error 5, with a counter of any type, and the body does not run.
+  <!-- src: crates\driver\tests\it\numbers\for.bas -->
 
 ## Errors
 
@@ -95,6 +115,10 @@ These are compile errors:
   a new name, so drop `AS` to count in it". A `STRING` type, a type suffix, a dot or indexes on the name are
   errors too.
   <!-- src: language/control-flow "The scope of a declared FOR counter"; language/control-flow "Names a declared FOR counter cannot take"; tests\frontend\diminit_for_errors.bas -->
+- A variable that a `FOR EACH` line declares, used after its loop: "`n` is the variable of the `FOR EACH` loop of line 2
+  and is known only inside it". With `DIMINIT` off, the type itself: "a `FOR EACH` line that declares its variable needs
+  `$EXTENSIONS:DIMINIT`".
+  <!-- src: tests\frontend\next_for_each_declared_errors.bas; tests\frontend\for_each_declared_off_errors.bas -->
 - A `FOR` with no `NEXT`: "`FOR` without `NEXT`". A `NEXT` with no `FOR`: "`NEXT` without `FOR`".
   <!-- src: compiler/pipeline "Block structure" -->
 - A `NEXT` naming another loop's variable, as `NEXT i, j` for loops of `i` and `j` in that order: "`NEXT i` does not

@@ -4,6 +4,82 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## 0.12.0
+
+- **A `TRY` block can have a `FINALLY` part**, which runs last, whether or not something went wrong: close a file or free an
+  image there. It also runs when `RETURN`, `EXIT` or `GOTO` leaves the block. A block with a `FINALLY` part needs no `CATCH`; the
+  error then goes on to the caller, after the part has run.
+- **Breaking in the edition `next`: an error that nothing takes ends the program.** It no longer asks "Continue?": the message
+  box has only an "OK", and the exit code is 1. `QB64PE_NOPROMPT=continue` ends such a program too. The edition `qb64pe` keeps
+  the question.
+- **Breaking in the edition `next`: `FINALLY` is a reserved word.** A program that uses it as a name sets
+  `trycatch = "underscore"` under `[extensions]` in `qb64rust.toml`; the word is then `_FINALLY`.
+- **In the edition `next`, the message of such an error shows its number**, as `Subscript out of range (error 9)`.
+- **Breaking in the edition `next`: each part of a statement is computed once, from left to right, and the store comes
+  last.** `a(F(1)).n = F(2)` calls `F(1)` first. In `t + Change()` and `Show(t, Change())`, `t` is what it was before `Change`
+  ran, also when it is a string, a record or an array. A `BYREF` argument still passes the variable itself.
+- **Breaking in the edition `next`: `SELECT CASE` and `SELECT EVERYCASE` read their selector once**, also when it is a
+  variable. A body of `SELECT EVERYCASE` that changes the variable no longer leads to a later `CASE`. In a recursive
+  procedure each call has its own value.
+- **Breaking in the edition `next`: a `CASE` compares as an `IF` does.** With an `INTEGER` of 2, `CASE 1.6` no longer matches,
+  and `CASE IS > 1.6` does.
+- **In the edition `next`, a value that makes its target's array smaller no longer writes outside it.** `a(5) = Shrink()` raises
+  error 9 when `Shrink` leaves `a` without an element 5. Such a program could crash.
+- **Breaking in the edition `next`: a variable belongs to the block that declares it.** A `DIM` in a loop, in a part of an `IF`,
+  in a `CASE` or in a part of a `TRY` is known only there, and two blocks may use one name. The error for a use below the block
+  names the block: move the `DIM` above it. `DIM SHARED` and `COMMON` in a block are errors.
+- **Breaking in the edition `next`: a `DIM` that runs again starts fresh.** `DIM n AS LONG` in a loop is 0 at each pass, and an
+  array has new elements, with the bounds that hold then. It kept its value before, and `DIM a(n)` raised error 10. Declare a
+  variable that adds up over the passes above the loop.
+- **Breaking in the edition `next`: the `DIM` says whether an array can be resized.** `DIM a(9)` and `DIM a(n)` are fixed.
+  `DIM names() AS STRING` declares an array without elements that `REDIM names(9)` resizes; it declared a string before. A
+  `REDIM` of any other array, or of a misspelled name, is a compile error that shows the `DIM` to write. `ERASE` of a fixed
+  array clears it and keeps its bounds. `REDIM SHARED`, `'$DYNAMIC` and `'$STATIC` are errors.
+- **Breaking in the edition `next`: a procedure that resizes its caller's array says so**:
+  `SUB Grow (BYREF REDIM a() AS LONG)`. The elements of an array argument have exactly the parameter's type, so an
+  `_UNSIGNED LONG` array no longer goes to a `LONG` parameter.
+- **In the edition `next`, an array cannot be resized while one of its elements is passed `BYREF`.** The `REDIM` raises error 10.
+  The procedure's parameter named memory that was already freed. A member array marked `_DYNAMIC` is not covered yet.
+- **`FOR EACH n AS LONG IN items` declares its variable**, which is then known only in the loop, with `DIMINIT` on.
+- **Breaking in the edition `next`: after a `FOR EACH` over an enum, the variable holds what the body left in it**, as after one
+  over a list. It held the last member again.
+- **Breaking in the edition `next`: whole numbers compute in 64 bits, and none is silently wrong.** `days * 24 * 60 * 60 * 1000`
+  is 2592000000 for 30 days. A result or a stored value that does not fit raises error 6, where it lost its high bits before;
+  `_CAST` still gives the low bits. Whole numbers compare by value, so -2 is less than an `_UNSIGNED LONG` of 1. A tight loop
+  of additions takes up to 4 times as long in a default build, a whole game about 2% longer.
+- **Breaking in the edition `next`: a fraction becomes a whole number only when the program says how.** `avg = sum / n` with
+  `avg` a `LONG` is a compile error that offers `\`, `CLNG`, `INT` and `FIX`. The same holds for an argument, an index, and the
+  operands of `\`, `MOD`, `AND`, `OR`, `XOR`, `EQV`, `IMP` and `NOT`: write `IF d <> 0 OR ready`, and `_SHL(1, k)` for `2 ^ k`.
+- **Breaking in the edition `next`: fractions compute in `DOUBLE`**, and two `SINGLE`s in `SINGLE`. A written number takes the
+  type beside it, so `s = 2.1` is true after `s = 2.1`. `/` by 0 raises error 11, and an infinite result error 6.
+- **Breaking in the edition `next`: `&HFFFF` is 65535**, not -1. A written number that does not fit its place, as `i = 70000`
+  with an `INTEGER`, is a compile error, and so is a 32-bit color in a `LONG`: declare it `AS _UNSIGNED LONG`.
+- **Breaking in the edition `next`: a `FOR` does not round.** `FOR i = 1 TO 7 / 2` stops at 3, a step that may be a fraction is a
+  compile error for a whole-number counter, and a step of 0 raises error 5.
+- **Breaking in the edition `next`: a `CONST` computes as a statement does.** `CONST c = 2 ^ 3 ^ 2` is 64; it was 512.
+  `CONST n% = 2.5` and `CONST b%% = 200` are compile errors, and so are such first values of a `STATIC`.
+- **In the edition `next`, `PRINT +5` is allowed**, and a `+` or `-` before a string is an error.
+- **Breaking in the edition `next`: an exit code that a `LONG` does not hold raises error 6.** `SYSTEM 4294967299` ended the
+  program with 3.
+- **Two new lints for the edition `next`:** `power-chain` asks for parentheses in `2 ^ 3 ^ 2`, and `computed-equality` warns of
+  `=` and `<>` on a computed fraction, such as `x + y = .3`.
+- **`CHAIN` passes the variables and arrays in `COMMON` to the program it starts**, as in QB64pe, on Windows. They
+  arrived as zeros and empty strings. A `_BIT`, or a `TYPE` with a `STRING` member, in `COMMON` is now a compile error,
+  as in QB64pe.
+- **`qb64rust --check game.bas` checks a program and writes no file.** `-z` still writes the program's C++, in a folder
+  `game.exe.qb64rust` beside it.
+- **`-z` no longer deletes the built program when the source has an error.** Only a build removes an earlier one.
+- **An `IF` without its `THEN` says so.** `IF x PRINT 3` was reported as "not supported yet: word `PRINT`".
+- **`Show(3, 4)` or `Refresh()` without the extension `CALLPARENS` says what is missing**: the extension, or `CALL`.
+  It was reported as "cannot read the arguments".
+- **The formatter can write every SUB call with `CALL`**: `call-keyword = true` beside `call-parens = true` under
+  `[format]` in `qb64rust.toml` (or `-f:CallKeyword=true`) gives `CALL Show(3, 4)`.
+- **The formatter's `call-parens` writes a call with no arguments as `Refresh()`**, where it left `Refresh`.
+- **The formatter no longer changes the case of single letters in a program with an error** where `call-parens` is on:
+  `CALL save_game` became `CaLL save_game`.
+- **A skill for AI coding agents**, `skills/qb64rust`, teaches them this compiler's language. The manual's "Using an AI
+  assistant" says where to put it.
+
 ## 0.11.0
 
 - **`TRY … CATCH … END TRY` takes run-time errors**, behind the new extension `TRYCATCH`, which the edition `next` turns

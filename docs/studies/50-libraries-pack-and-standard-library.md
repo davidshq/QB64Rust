@@ -8,12 +8,12 @@ Written 2026-11-15, in answer to the user's questions:
 - "Take a look at these as well": Steve McNeill's QB64-Phoenix-Edition-Toolbox, grymmjack's QB64_GJ_LIB, the
   official Libraries Pack and a740g's Toolbox64.
 
-It is a review. The user answered §7 on 2026-12-06 (`DECISIONS.md`): §6.4 step 1 is built after modules, and
-`IMPORT` is added as the module's form beside `$USELIBRARY` and `$INCLUDE`. Modules and `IMPORT` are built (the
-extension `MODULES`), and so is step 1 (OpenSpec change `project-dependencies`). It stays active for step 2, the
-editor's part. The standard library (§4, §5 and questions 1–2) moved to `studies\52` on 2026-11-16. The two bugs it
-found, both fixed, and the answered question 5 moved to `archive\50-libraries-pack-and-standard-library-completed.md`
-on 2026-11-29.
+It is a review. The user answered §7 on 2026-12-06 (`DECISIONS.md`). Modules and `IMPORT` are built (release 0.6.0,
+the extension `MODULES`), and so are dependencies per project (release 0.10.0, OpenSpec change
+`project-dependencies`). The study stays active for the steps of §6.4 that are left: the editor's part, a
+dependency's C or C++ part, one file per library, and unused SUBs. The standard library (§4, §5 and questions 1–2)
+is in `studies\52`. The bugs it found, all fixed, the answered questions and the finished steps are in
+`archive\50-libraries-pack-and-standard-library-completed.md`.
 
 **Sources.**
 - **The four collections**, read through the GitHub API on 2026-11-15:
@@ -21,8 +21,8 @@ on 2026-11-29.
   - `a740g/Toolbox64`;
   - `grymmjack/QB64_GJ_LIB`, also cloned at its latest commit `2086607` (2026-11-14);
   - `SteveMcNeill/QB64-Phoenix-Edition-Toolbox`.
-- **Our results**: the community clones at their pinned commits (`python tools\community\community.py fetch`) and
-  `target\community\results.json` of the community run of 2026-11-13.
+- **Our results**: the community clones at their pinned commits (`python tools\community\community.py fetch`), and
+  the counts of `tests\community\pass.list` on 2026-12-27.
 - **The old compiler**: its library lookup in `..\QB64pe\source\qb64pe.bas` (lines 4488–5204), and `qb64pe.exe`
   at `16f629784e` run with `-z` on the programs §3 names, one at a time on the host.
 - **Other languages**: what Python, Go, Rust and JavaScript do comes from Claude's general knowledge, as in
@@ -64,13 +64,9 @@ or LGPL.
 QB64Rust has everything the pack relies on: `$USELIBRARY` (the `v58` family), `$INCLUDEONCE`, `ON ERROR GOTO
 _NEWHANDLER` and `_LASTHANDLER` (the `v50` family), and `$IF VERSION < 4.3.0 THEN $ERROR`.
 
-**One bug, fixed on 2026-11-15:** a `DECLARE LIBRARY` header beside a `$USELIBRARY` file was found only when the
-compiler was started from the library root (`verification\v58_u27_header_beside`).
-
-**Now 78 of the pack's 79 programs compile** (community run of 2026-11-16 in the suites VM). The one left is not a
+**78 of the pack's 79 programs compile.** The one left is not a
 program: `libraries\includes\a740g\Catch\Catch.bas` is the `IncAfterMain` part of a library. Compiled alone it
-fails with "cannot store a string in a number variable" at line 12. `Demo_05_moving_over_fullscreen_animated_background.bas`
-timed out at 120 s in the run of 2026-11-13, compiled alone in 2 s, and passed in the run of 2026-11-16.
+fails with "cannot store a string in a number variable" at line 12.
 
 **The fork's Keyhit Library** is not worth adding to the corpus. Its example cannot compile with either compiler:
 it includes `Keyboard Library.bi` with `$INCLUDE`, but that file is in another folder. The library works around key
@@ -103,9 +99,9 @@ None of the three uses `$USELIBRARY`. Each is a folder of include files that a p
 - **Our results**: 8 of its 9 programs compile, among them those with a SUB and a FUNCTION of one name in a
   `DECLARE LIBRARY` block (a bug fixed 2026-11-22, `DECISIONS.md`). The one left, `Audio/MIDIPlayer.bas`, fails
   with QB64pe too ("File ../IO/File.bas not found").
-- **Four other projects of the corpus use it, each at another commit**: `vga-font-editor` at `7133ae5`,
-  `spaceshooter2k` at `04f1e36`, `particle-life` at `04eeaa9` and `mplayer64` at `21e26d0`. A submodule is how a
-  QB64 project pins a library today.
+- **Five other projects of the corpus use it, each at another commit**: `vga-font-editor` at `7133ae5`,
+  `spaceshooter2k` at `04f1e36`, `particle-life` at `04eeaa9`, `mplayer64` at `21e26d0` and `ansi-print-64` at
+  `528e433`. A submodule is how a QB64 project pins a library today.
 
 ### 3.2 grymmjack's QB64_GJ_LIB
 
@@ -119,24 +115,21 @@ None of the three uses `$USELIBRARY`. Each is a folder of include files that a p
   the manner of PHP's `print_r`), `CONSOLE`, `SYS`, `VECT2D`. The rest is mostly for graphics programs and
   editors: ANSI text, Aseprite and Photoshop files, color pickers, file and message dialogs, text input, a flexbox
   layout solver, GLSL shaders, pen pressure, and Steam achievements.
-- **Our results**: it is in the corpus only as the submodule `includes/QB64_GJ_LIB` of grymmjack's DRAW, at commit
-  `2651577`. 39 of its 128 programs compile there. Two errors account for most of the rest:
-  - 27 programs stop at `IMGADJ.BI` line 83, `DECLARE FUNCTION GJ_IMGADJ_CloneImage (sourceImg AS LONG) AS LONG`.
-    QB64Rust says "a FUNCTION's type is given by a suffix on its name, not by `AS`". **QB64pe gets past that line**
-    and stops later, at `IMGADJ.BM` line 634, so this is a divergence. The `SOMEDAY.md` row of group `community`
-    named it "not measured"; it is half measured now. At the latest commit the line is still there.
-  - `QB64_GJ_SAFE_FREE_IMAGE` "is no statement and no SUB", in 5 programs. QB64pe fails at the same lines with a
-    syntax error, both at DRAW's commit and at the latest one: the examples do not include `_GJ_LIB_COMMON.BI`,
-    which defines the SUB. Not the compiler's.
-- **At its latest commit, as a corpus entry of its own** (`qb64_gj_lib`, added 2026-11-16, §7 question 5): 40 of
-  its 129 programs compile, in the community run of 2026-11-16 in the suites VM. Every other error is QB64pe's too,
-  or the `AS LONG` divergence above (27 programs):
+- **Our results**: the corpus holds it three times, at three commits. 41 of its 128 programs compile as the
+  submodule of grymmjack's DRAW (`2651577`), and 58 programs as the submodule of `img2ans` (`4400d3a`).
+- **As a corpus entry of its own** (`qb64_gj_lib`, at `2086607`, the commit of 2026-11-14): 42 of its 129 programs
+  compile. The other 87 stop at errors that QB64pe gives too:
+  - The 25 programs under `IMGADJ\` call `QB64_GJ_SAFE_FREE_IMAGE`, which "is no statement and no SUB"
+    (`IMGADJ.BM` line 634; three of them run with `-z` on 2026-12-27). QB64pe stops at the same line with a syntax
+    error. The programs do not include `_GJ_LIB_COMMON.BI`, which defines the SUB. All 25 compile in `img2ans`'s
+    copy.
+  - 5 more programs stop at the same missing SUB.
   - 47 programs under `ASEPRITE\_\` include `ASEPRITE.BI`, which is in the folder above them. QB64pe: "File
     ASEPRITE.BI not found" (`chunk_debug.bas`, `-z`).
   - 4 test programs reach `TI__is_word_sep% = TRUE` in `TEXT_INPUT\TI-INPUT.BM` line 1148, where `TRUE` is not
     declared. QB64pe: "Variable 'TRUE' (SINGLE) not defined" (`CP-TEST.BAS`, `-z`).
-  - The 5 programs of `QB64_GJ_SAFE_FREE_IMAGE` above, 5 that include `_GJ_LIB.BI` by a path that is not there,
-    and `ARR\ARR_TEMPLATE.BAS`, a template with `{Q}` placeholders that `ARR\generate.sh` fills in.
+  - 5 programs include `_GJ_LIB.BI` by a path that is not there, and `ARR\ARR_TEMPLATE.BAS` is a template with
+    `{Q}` placeholders that `ARR\generate.sh` fills in.
 
 ### 3.3 Steve McNeill's QB64-Phoenix-Edition-Toolbox
 
@@ -158,13 +151,9 @@ None of the three uses `$USELIBRARY`. Each is a folder of include files that a p
   same way ("File ..\Draw Library.BM not found", `Draw Library Demo.bas`, `-z`). QB64Rust reports the first call of
   a missing SUB (`Draw.Circle.Fill`, line 5) where QB64pe reports the missing file (line 35); both reject it.
 
-## 4. The libraries, and which fill a gap
+## 4 and 5. The standard library
 
-Moved to `studies\52` §2 on 2026-11-16, with the standard library it leads to.
-
-## 5. Three ways to provide a standard library
-
-Moved to `studies\52` §3 on 2026-11-16.
+In `studies\52` §2 and §3.
 
 ## 6. A better way to use libraries than `$USELIBRARY`
 
@@ -172,8 +161,7 @@ Moved to `studies\52` §3 on 2026-11-16.
 
 The four collections show four ways, none of them good:
 - **`$USELIBRARY`** (the pack): libraries dropped into the compiler's own folder.
-- **A git submodule** (Toolbox64): pinned per project, but each user needs git's submodule commands, and the four
-  corpus projects that use Toolbox64 pin four different commits.
+- **A git submodule** (Toolbox64): pinned per project, but each user needs git's submodule commands.
 - **"Clone it and point at it"** (QB64_GJ_LIB): an `$INCLUDE` path to wherever the user put it. Nothing pins the
   version.
 - **Copy the file** (Steve McNeill's Toolbox): one `.QLB` per library beside the program.
@@ -186,6 +174,9 @@ And three conventions stand in for what the language lacks:
   the guards of Toolbox64 and QB64_GJ_LIB.
 
 ### 6.2 What is wrong with `$USELIBRARY`
+
+These hold for `$USELIBRARY` alone, as QB64pe has it. A `[dependencies]` table solves the first three (§6.3), and
+a library written as a module has neither the three-file rule nor the one global namespace.
 
 - **One place for every library: the compiler's own folder.** A project cannot have libraries of its own, two
   projects cannot use two versions of a library, and an update of the pack overwrites what a user dropped in. The
@@ -209,29 +200,25 @@ And three conventions stand in for what the language lacks:
 
 ### 6.3 What a better way needs
 
-- **`$USELIBRARY` and `$INCLUDE` keep working exactly as now.** A program QB64pe 4.7.0 accepts behaves the same
+**Built:**
+
+- **`$USELIBRARY` and `$INCLUDE` keep working exactly as in QB64pe.** A program QB64pe 4.7.0 accepts behaves the same
   (`DECISIONS.md` 2026-11-11). Beside them, `IMPORT` names a module, behind the extension `MODULES` (user,
   `DECISIONS.md` 2026-12-06).
-- **Libraries per project, declared and pinned.** For instance a `[dependencies]` table in `qb64rust.toml`, as
-  `studies\48` §4.5 and `studies\43` (Tools item 5) suggest:
+- **Libraries per project, declared and pinned**, in a `[dependencies]` table of `qb64rust.toml`, with a lock file and
+  `qb64rust fetch` (`MANUAL.md`, "Dependencies"; spec `compiler/dependencies`). It replaces the submodule (Toolbox64)
+  and the unpinned clone (QB64_GJ_LIB). A dependency is a folder of include files, a library root in the pack's
+  layout, or a folder of modules. That covers the layouts of all four collections of §1 and §3, but not a C or C++
+  part. A dependency can also replace a standard module (`studies\52` §3).
+- **Private names and namespaces**: a module file's names are hidden unless its `EXPORT` list names them, and the
+  program writes them `Module.Name` (`openspec\specs\language\modules\spec.md`). Library authors need no prefix and
+  no `__`.
 
-  ```toml
-  [dependencies]
-  pack = { git = "https://github.com/QB64-Phoenix-Edition/QB64-PE-LibrariesPack", rev = "fd10ed46" }
-  toolbox64 = { git = "https://github.com/a740g/Toolbox64", rev = "32f2b70" }
-  mylib = { path = "../shared/mylib" }
-  ```
+What is not covered: a dependency's own `[dependencies]` are not read, its git submodules are not followed, and there
+are no version ranges (the change's design, "Non-Goals").
 
-  A lock file records the exact commits. `qb64rust fetch` puts them in a cache, as `toolchain install` and
-  `community.py fetch` already fetch pinned files. This replaces the submodule (Toolbox64) and the unpinned clone
-  (QB64_GJ_LIB).
-- **Two kinds of dependency, found by name:**
-  - **A folder of include files**, the kind of Toolbox64, QB64_GJ_LIB and Steve McNeill's Toolbox.
-    `'$INCLUDE:'toolbox64/DS/HashTable.bi'` finds the file in the dependency named `toolbox64`. These projects
-    then build from a fresh checkout with no submodule step.
-  - **A library root in the pack's layout** (`libraries\descriptors\…`, `libraries\includes\…`).
-    `$USELIBRARY` looks in the project's dependencies first, then beside the compiler. Every library of the pack is
-    then a dependency as it is, with no change by its authors.
+**Not built:**
+
 - **A dependency with a C or C++ part.** The case is QB64_GJ_LIB's forms library UX, added on 2026-12-14
   (read on 2026-12-21 at commit `bdfb6c2`, not built). Its C++ part is RmlUi 6.3 and UX's own nine files,
   about 200 files that each user builds once per checkout with `UX/native/build.sh`, 20 to 40 seconds on a
@@ -240,8 +227,9 @@ And three conventions stand in for what the language lacks:
   the same: "by the path written from the compiler's folder, `./` meaning the source's folder" (the reference
   page `declare-library`). So UX breaks when its folder moves, and QB64_GJ_LIB leaves it out of the unified
   include unless a program sets `$LET GJ_LIB_UX = TRUE`. The design needs two things for it:
-  - **A `DECLARE LIBRARY` path inside a dependency is looked for in the dependency's folder**, as a header
-    already is in the folder of the file that holds the block (`verification\v58_u27_header_beside`).
+  - **A library file (`.a`, `.dll`, `.so`) that a dependency's `DECLARE LIBRARY` names is looked for in the
+    dependency's folder**, as a header already is in the folder of the file that holds the block
+    (`verification\v58_u27_header_beside`).
   - **`qb64rust` builds the native part itself**, with the C++ toolchain it already has, and keeps the
     objects for each platform and toolchain. Three models: Go compiles the `.c` and `.cpp` files in a
     package's folder when the package imports `"C"`, with flags from `#cgo` lines and no script (the `cgo`
@@ -251,69 +239,49 @@ And three conventions stand in for what the language lacks:
     dependency's manifest: a build script is code that runs at fetch time and must be written for three
     systems.
 
-  The OpenSpec change of §6.4 step 1 must say whether it covers this or leaves it to a later step.
-- **A newer version of a standard module** (user, `DECISIONS.md` 2026-12-17). A project can pin one, and `IMPORT`
-  then takes it instead of the one embedded in the compiler (`studies\52` §3). The change's design must settle
-  three points: `IMPORT` searches the dependencies before the standard modules, the lint `hides-standard-module`
-  stays silent for a pinned one, and its errors are still raised at the caller's line.
-- **Optional, behind the extensions switch: one file per library.** The compiler already reads the whole program,
+  The databases of `studies\71` §7 need this too: SQLite is C code.
+- **Optional, behind the extensions switch: one file per library.** A module is one file already. This is for a
+  library that a program includes. The compiler already reads the whole program,
   so it could place a single library file's parts itself: everything at the top except main-module code reached by
   a jump, which goes after the main module. Library authors would no longer split files by the pack's rules.
-- **Optional, later: private names.** For instance a `PRIVATE` SUB or variable that the program cannot see, which
-  is what Toolbox64's `__` prefix means by convention. Full namespaces would remove prefixes altogether, but
-  `studies\48` §4.3 names them the riskiest item, since name resolution holds most of QB64pe's measured behaviors.
-  Modules give both, behind the extension `MODULES`: a module file's names are hidden unless its
-  `EXPORT` list names them, and the program writes them `Module.Name` (`openspec\specs\language\modules\spec.md`).
 - **Optional: unused SUBs left out of the build.** The lint `unused-procedure` already finds them. Leaving them out
   of the C++ would make Steve McNeill's `$LET` tags unnecessary and shorten builds of large libraries such as
-  QB64_GJ_LIB.
-- **The editor knows libraries.** Completion of `$USELIBRARY:'…'` names and of dependency paths, hover showing a
+  QB64_GJ_LIB. The linker leaves out only the parts of libqb that a program does not reach. The program's own C++
+  is not compiled for that (`DECISIONS.md` 2026-12-23).
+- **The editor knows libraries.** The language server reads a dependency's files as a build does, and reports one
+  that is not fetched. Left are completion of `$USELIBRARY:'…'` names and of dependency paths, hover showing a
   library's `ShortDesc` and `FullDocs`, and a command to add a dependency: the work of LibraryExplorer, inside VS
-  Code.
+  Code. Completion after `IMPORT` offers the modules of the document's and the project's folders only, not those of
+  the dependencies nor `Text` (`import_items` in `crates\lsp\src\completion.rs`).
 - **A version check the compiler makes.** A descriptor or manifest key for the lowest compiler version, checked
   once, instead of `$IF VERSION` in every file.
 
 ### 6.4 The order to build it in
 
-1. **`[dependencies]` with both kinds, a lock file and `qb64rust fetch`.** No new syntax, no extensions switch. It
-   touches only programs whose `qb64rust.toml` declares dependencies. It needs an OpenSpec change (working rule 11:
-   a new mechanism, across the driver, the settings and the extension). It is the next change in this area, built
-   after modules (user, `DECISIONS.md` 2026-12-06).
-2. **The editor's part**: completion, hover and an "add library" command.
+The steps keep their numbers, since other documents name them.
+
+1. **`[dependencies]`, the lock file and `qb64rust fetch`**: built (§6.3).
+2. **The editor's part**: completion, hover and an "add library" command. A dependency's C or C++ part is a change of
+   its own, in either order with this one.
 3. **One file per library**, behind the extensions switch, and unused SUBs left out.
 4. **Private names**: built as modules, behind the extension `MODULES`.
 
 ## 7. Questions for the user
 
-1. **The standard library:** moved to `studies\52` §4, question 1 (2026-11-16).
-2. **Others' code:** moved to `studies\52` §4, question 2 (2026-11-16).
-3. and 4. **Answered** (user, `DECISIONS.md` 2026-12-06), and moved to the archive file. Their answers are part of
-   the design: §6.4 step 1 is the next change, after modules, and `IMPORT` stands beside `$USELIBRARY` and
-   `$INCLUDE` (§6.3).
-
-No question is open.
+No question is open. Questions 1 and 2 went to `studies\52` §4. The answered questions 3 to 5 are in the archive
+file, and what they decided is built (§3.2, §3.3, §6.3).
 
 ## 8. The panel's view
 
-- **Pragmatic engineer:** start with dependencies per project and with process capture. These are the two gaps
-  people hit first, and neither changes the language. Fix the SUB-and-FUNCTION bug of §3.1 first; it is small and
-  blocks 12 programs.
-- **QB64 engineer:** support both kinds of dependency, so that every library people already wrote works unchanged.
-  Our own BASIC library should compile with QB64pe too.
-- **Compiler/languages engineer:** lists and maps belong in the language, where the checker knows their element
-  types (`studies\48`). The `DECLARE FUNCTION … AS LONG` divergence of §3.2 needs a verification program before it is
-  changed, since QB64pe may skip such lines rather than check them.
-- **Rust engineer:** the fetch, the cache and the lock file reuse what `toolchain install` and
-  `tools\community\community.py` already do. Toolbox64's `HashTable` shows the shape of built-in maps: a thin layer
-  over C++'s `unordered_map`.
+The panel's advice of 2026-11-15 that is carried out is in the archive file. What still applies:
+
 - **Test engineer:** QB64pe is no oracle for the new parts, so each needs expected outputs written by hand. The
   pack's 78 programs that compile, and the Toolbox64 projects of the corpus, are a ready regression test for the
   dependency mechanism: build them with their libraries as dependencies instead of submodules and include roots.
-- **A package-manager engineer**, added because §6 designs one: pin by commit from the start, and add version
-  ranges only when there is a registry to resolve them. Keep the lock file next to `qb64rust.toml` and commit it.
-  Four projects pinning four commits of Toolbox64 is normal; the lock file makes it visible.
-- **A newcomer from Python or JavaScript**: copying folders into the compiler's install folder, or learning git
-  submodules, is a surprise; `npm install` and `pip install` taught them otherwise.
+  This is not done. The mechanism's tests use small libraries of their own
+  (`crates\driver\tests\it\dependencies.rs`).
+- **A package-manager engineer**, added because §6 designs one: add version ranges only when there is a registry to
+  resolve them.
 
-**Recommendation:** propose §6.4 step 1 as an OpenSpec change. The standard library's
-recommendation is in `studies\52` §5.
+**Recommendation:** propose §6.4 step 2, the editor's part, as the next OpenSpec change in this area. The standard
+library's recommendation is in `studies\52` §5.

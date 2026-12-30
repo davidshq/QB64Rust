@@ -1,0 +1,39 @@
+A string
+error 10 
+seven 3 
+After the call
+seven 10 
+The element and the array
+error 10 
+ 4  3 
+Members
+error 10 
+error 10 
+error 10 
+label 5  6  3 
+ERASE and ToArray
+error 10 
+error 10 
+ 9  3 
+Through an array parameter
+error 10 
+seven 10 
+error 10 
+ 41  3 
+seven 11 
+Another array
+ 12 
+In a FUNCTION
+error 10 
+ 3  3 
+ 4 
+A resize in a later argument
+error 10 
+ 4 
+Left by an error
+error 200 
+ 6 
+Left by RETURN and EXIT SUB
+ 7 
+A copy
+ 15 

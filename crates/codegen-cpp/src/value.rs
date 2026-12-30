@@ -3,7 +3,7 @@
 use crate::Emitter;
 use crate::decl::{dim_slot, is_qbs, lock_slot};
 use crate::names::{bare, c_string, c_type, int_const, proc_name};
-use qb64rust_ir::{Arg, ArrayRef, BinOp, Conv, Expr, ExprKind, MemberId, Place, ProcId, Ty, UnOp, VarId};
+use qb64rust_ir::{Arg, ArrayRef, BinOp, Conv, Expr, ExprKind, MemberId, Place, ProcId, Storage, Ty, UnOp, VarId};
 
 /// `_CAST` from a float to an integer type, as x86-64's conversions give it for a variable (`verification\v62_h1`), in
 /// C++ whose result is defined for every value: the 32-bit conversion (`cvttsd2si`) with -2147483648 out of range and
@@ -18,7 +18,94 @@ static inline uint64 qbr_cast_f_u64(long double x){\n\
 int64 a=qbr_cast_f_i64(x);\nint64 b=qbr_cast_f_i64(x-9223372036854775808.0L);\n\
 return (uint64)a|((uint64)b&(a<0?~0ull:0ull));\n}\n";
 
+/// Written into a program that passes an element of a resizable array `BYREF` (OpenSpec change `next-declarations`,
+/// design D6).
+pub(crate) const LENT_RUNTIME: &str = include_str!("lent_rt.h");
+
+/// Written into a program of the edition `next` that has a whole number which may not fit (OpenSpec change
+/// `next-numbers`, design D4).
+pub(crate) const NUM_RUNTIME: &str = include_str!("num_rt.h");
+
+/// C++'s comparison operator for `op`.
+fn comparison(op: BinOp) -> &'static str {
+    #[expect(clippy::wildcard_enum_match_arm, reason = "the callers have a comparison")]
+    match op {
+        BinOp::Eq => "==",
+        BinOp::Ne => "!=",
+        BinOp::Lt => "<",
+        BinOp::Gt => ">",
+        BinOp::Le => "<=",
+        BinOp::Ge => ">=",
+        _ => unreachable!("{op:?} is no comparison"),
+    }
+}
+
+/// The helper of `num_rt.h` for a checked operator.
+fn checked_helper(op: BinOp) -> &'static str {
+    match op {
+        BinOp::Add => "num_add",
+        BinOp::Sub => "num_sub",
+        BinOp::Mul => "num_mul",
+        BinOp::IDiv => "num_idiv",
+        BinOp::Mod => "num_mod",
+        BinOp::Div => "num_div",
+        BinOp::Pow
+        | BinOp::Eq
+        | BinOp::Ne
+        | BinOp::Lt
+        | BinOp::Gt
+        | BinOp::Le
+        | BinOp::Ge
+        | BinOp::And
+        | BinOp::Or
+        | BinOp::Xor
+        | BinOp::Eqv
+        | BinOp::Imp
+        | BinOp::AndAlso
+        | BinOp::OrElse => unreachable!("{op:?} is never checked"),
+    }
+}
+
 impl Emitter<'_> {
+    /// Each place that a call of `proc` lends, with the array that may be resized it is an element of, or lies in one of: an
+    /// argument passed by reference that the procedure does not copy on entry.
+    fn lent<'a>(&self, proc: ProcId, args: &'a [Arg]) -> Vec<(&'a Place, VarId)> {
+        let q = self.p.proc(proc);
+        if !self.p.lends || q.external.is_some() {
+            return Vec::new();
+        }
+        let shared = args.iter().zip(&q.params).filter(|(_, v)| !q.copied.contains(v));
+        shared
+            .filter_map(|(a, _)| {
+                let array = a.element_of().filter(|&v| {
+                    let var = self.p.var(v);
+                    var.sizing.lends(matches!(var.storage, Storage::Param(_)))
+                })?;
+                match a {
+                    Arg::Ref(place) => Some((place, array)),
+                    Arg::Array(ArrayRef::Member { base, .. }) => Some((&**base, array)),
+                    Arg::Item(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Array(ArrayRef::Var(_)) | Arg::Null => None,
+                }
+            })
+            .collect()
+    }
+
+    /// Notes what a call lends, before its arguments are written: [`Self::lending`] writes each loan once, where the
+    /// place is found, so that a later argument cannot resize the array either.
+    pub(crate) fn note_lent(&mut self, proc: ProcId, args: &[Arg]) {
+        for (place, array) in self.lent(proc, args) {
+            self.lent_places.insert(std::ptr::from_ref(place), array);
+        }
+    }
+
+    /// `text`, a C expression that finds `place`, with the loan of its array before it when the call lends it.
+    pub(crate) fn lending(&mut self, place: &Place, text: String) -> String {
+        match self.lent_places.remove(&std::ptr::from_ref(place)) {
+            Some(array) => format!("(qbr_lend({}),{text})", self.name(array)),
+            None => text,
+        }
+    }
+
     /// Arguments of a call of `proc`: a place's own pointer (cast to the parameter's type when the place has the same
     /// width and the other signedness, as the old compiler passes it), a string temporary as it is, a numeric copy
     /// in a new `passN`, or a whole array's descriptor. With them, what stores the items passed back after the call
@@ -28,12 +115,29 @@ impl Emitter<'_> {
         let params = self.p.proc(proc).params.clone();
         let outer = std::mem::take(&mut self.item_backs);
         let parts: Vec<String> = args.iter().zip(params).map(|(a, param)| self.arg(a, param)).collect();
-        let backs = std::mem::replace(&mut self.item_backs, outer);
+        let mut backs = std::mem::replace(&mut self.item_backs, outer);
+        let lent = self.lent(proc, args).len();
+        if lent > 0 {
+            backs.insert(0, format!("qbr_lent_end({lent})"));
+        }
         (parts.join(","), backs)
     }
 
     /// One argument of a call, to parameter `param`.
     pub(crate) fn arg(&mut self, a: &Arg, param: VarId) -> String {
+        let text = self.arg_text(a, param);
+        match a {
+            Arg::Ref(place) => self.lending(place, text),
+            Arg::Array(ArrayRef::Member { base, .. }) => self.lending(base, text),
+            Arg::Item(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Array(ArrayRef::Var(_)) | Arg::Null => text,
+        }
+    }
+
+    /// [`Self::arg`] without the loan of its array.
+    fn arg_text(&mut self, a: &Arg, param: VarId) -> String {
+        if let Some(held) = self.held_arg(a) {
+            return self.copied_arg(param, held);
+        }
         match a {
             // A list or map: its own pointer, or a copy made for the call (design D8 of `lists-and-maps`).
             Arg::Ref(place) if matches!(self.p.place_ty(place), qb64rust_ir::collection_types!()) => {
@@ -191,6 +295,9 @@ impl Emitter<'_> {
         if let Some(held) = self.held_expr(v) {
             return held;
         }
+        if let ExprKind::CallProc { proc, args } = &v.kind {
+            self.note_lent(*proc, args);
+        }
         // A call that does something is not made while an error is pending, in a file with `TRYCATCH` on (design D6 of
         // `try-catch`): its result is then the empty value, which the statement drops.
         if self.abandons() && !matches!(v.ty, Ty::User(_)) && crate::order::acts(self.p, v) {
@@ -305,6 +412,38 @@ impl Emitter<'_> {
                 };
                 let float = matches!(from.ty, Ty::F32 | Ty::F64 | Ty::F80);
                 match (how, v.ty, cast) {
+                    (Conv::Fit, ty, _) => {
+                        self.nums = true;
+                        if let Ty::Bit { .. } = v.qb {
+                            let (low, high) = qb64rust_ir::int_range(v.qb);
+                            #[expect(clippy::cast_possible_truncation, reason = "kept as its 64 bits")]
+                            let bound = |n: i128| int_const(n as i64, ty);
+                            format!("num_fit_in<{}>({x},{},{})", c_type(ty), bound(low), bound(high))
+                        } else {
+                            format!("num_fit<{}>({x})", c_type(ty))
+                        }
+                    }
+                    (Conv::FitColor, ty, _) => {
+                        self.nums = true;
+                        format!("num_fit_color<{}>({x})", c_type(ty))
+                    }
+                    (Conv::RoundFit | Conv::FloorFit | Conv::CeilFit | Conv::ChopFit, ty, _) => {
+                        self.nums = true;
+                        let rounded = if *how == Conv::RoundFit {
+                            "std::nearbyint"
+                        } else if *how == Conv::FloorFit {
+                            "std::floor"
+                        } else if *how == Conv::CeilFit {
+                            "std::ceil"
+                        } else {
+                            "std::trunc"
+                        };
+                        format!("num_whole<{}>({rounded}({x}))", c_type(ty))
+                    }
+                    (Conv::Finite, ty, _) => {
+                        self.nums = true;
+                        format!("num_finite<{}>({x})", c_type(ty))
+                    }
                     (Conv::RoundEven, Ty::I32, _) => format!("qbr_float_to_long({x})"),
                     (Conv::RoundEven, _, _) => format!("qbr({x})"),
                     (Conv::Cast, _, Some(helper)) if float => {
@@ -316,7 +455,29 @@ impl Emitter<'_> {
                     _ => format!("(({})({x}))", c_type(v.ty)),
                 }
             }
-            ExprKind::Binary { op, lhs, rhs } => {
+            ExprKind::Binary {
+                op,
+                checked: true,
+                lhs,
+                rhs,
+            } => {
+                self.nums = true;
+                let (a, b) = (self.value(lhs), self.value(rhs));
+                format!("{}<{}>({a},{b})", checked_helper(*op), c_type(v.ty))
+            }
+            // A signed and an unsigned whole number, which C++ would compare as two unsigned ones.
+            ExprKind::Binary { op, lhs, rhs, .. }
+                if op.is_comparison()
+                    && lhs.ty.is_int()
+                    && rhs.ty.is_int()
+                    && lhs.ty.is_unsigned() != rhs.ty.is_unsigned()
+                    && lhs.ty != rhs.ty =>
+            {
+                self.nums = true;
+                let (a, b) = (self.value(lhs), self.value(rhs));
+                format!("(-(num_cmp({a},{b}){}0))", comparison(*op))
+            }
+            ExprKind::Binary { op, lhs, rhs, .. } => {
                 let (a, b) = (self.value(lhs), self.value(rhs));
                 // As the old compiler writes them (`studies\02` §1.4); comparisons turn C's 1 into -1. `/` is followed
                 // by a space: `*a/*b` would open a comment.

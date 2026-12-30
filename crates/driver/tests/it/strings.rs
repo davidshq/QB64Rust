@@ -3,28 +3,17 @@
 //! `--no-settings`, the `next` edition, and which files of a UTF-8 program are UTF-8. Each run stops at the IR dump
 //! or an error, so none builds; the IR shows each string constant's bytes.
 
-use crate::support::{self, COMPILER_LIMIT, run};
+use crate::support::{qb64rust, write};
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 /// `é` as the IR writes its UTF-8 bytes, and as its code page 437 byte.
 const E_UTF8: &str = r#"Const "\xC3\xA9""#;
 const E_CP437: &str = r#"Const "\x82""#;
 
-fn qb64rust(dir: &Path, args: &[&str]) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
-    run(cmd.current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
-}
-
 #[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
 fn stdout(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).to_string()
-}
-
-fn write(path: &Path, bytes: &[u8]) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, bytes).unwrap();
 }
 
 /// The exit status and output of `--dump ir` with `args`, run in `dir`.

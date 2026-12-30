@@ -41,7 +41,7 @@ pub(super) enum Block {
     Do,
     While,
     Select,
-    /// A `TRY` block; its `Open::has_else` says whether it had its `CATCH`.
+    /// A `TRY` block; its `Open::has_else` says whether it had its `CATCH`, and `Open::has_finally` its `FINALLY`.
     Try,
     DefFn,
     /// A single-line `IF`: blocks opened inside it must close before the line ends.
@@ -85,6 +85,8 @@ pub(crate) struct Open {
     before_case: bool,
     /// An `IF` that had its `ELSE`, or a `TRY` that had its `CATCH`.
     has_else: bool,
+    /// A `TRY` that had its `FINALLY`.
+    has_finally: bool,
     /// A `DO` with its condition after `DO`.
     test_at_top: bool,
     /// A procedure that is a FUNCTION.
@@ -128,6 +130,7 @@ impl Open {
     pub(crate) fn take_state(&mut self, theirs: &Open) {
         self.before_case = theirs.before_case;
         self.has_else = theirs.has_else;
+        self.has_finally = theirs.has_finally;
     }
 }
 
@@ -143,6 +146,7 @@ pub(super) enum Closer {
     Case,
     EndSelect,
     Catch,
+    Finally,
     EndTry,
     EndProc,
     EndDef,
@@ -160,7 +164,7 @@ impl Closer {
             Closer::Loop => Some(Block::Do),
             Closer::Wend => Some(Block::While),
             Closer::Case | Closer::EndSelect => Some(Block::Select),
-            Closer::Catch | Closer::EndTry => Some(Block::Try),
+            Closer::Catch | Closer::Finally | Closer::EndTry => Some(Block::Try),
             Closer::EndProc => Some(Block::Proc),
             Closer::EndDef => Some(Block::DefFn),
             Closer::EndType | Closer::EndDeclare => None,
@@ -175,7 +179,7 @@ impl Closer {
             Closer::Loop => "DO",
             Closer::Wend => "WHILE",
             Closer::Case | Closer::EndSelect => "SELECT CASE",
-            Closer::Catch | Closer::EndTry => "TRY",
+            Closer::Catch | Closer::Finally | Closer::EndTry => "TRY",
             Closer::EndProc => "SUB",
             Closer::EndDef => "DEF FN",
             Closer::EndType => "TYPE",
@@ -224,6 +228,7 @@ impl Parser<'_, '_> {
             outside: false,
             before_case: kind == Block::Select,
             has_else: false,
+            has_finally: false,
             test_at_top: false,
             function: false,
         });
@@ -507,6 +512,12 @@ impl Parser<'_, '_> {
                 self.catch_word(open);
                 self.finish_node();
             }
+            Closer::Finally => {
+                close = 0;
+                self.start_node(FinallyPart);
+                self.finally_word(open);
+                self.finish_node();
+            }
             Closer::ElseIf => {
                 close = 0;
                 self.start_node(ElseIfBranch);
@@ -560,6 +571,9 @@ impl Parser<'_, '_> {
         }
         if self.at_try_word("CATCH") && !self.at_assign_op(1) {
             return Some(Closer::Catch);
+        }
+        if self.at_try_word("FINALLY") && !self.at_assign_op(1) {
+            return Some(Closer::Finally);
         }
         if self.at_word("END") {
             let second = [
@@ -787,10 +801,16 @@ fn if_header(p: &mut Parser) {
     } else if expr(p) {
         if p.at_word("THEN") {
             p.bump();
-        } else if !is_if {
-            p.syntax_error("expected `THEN`");
-        } else if !p.at_word("GOTO") {
+        } else if is_if && p.at_word("GOTO") {
+            // The branch starts with the `GOTO`.
+        } else if p.at_stmt_end() || p.at_statement_word() {
+            // `IF x PRINT 3`, `IF x` alone.
+            let word = if is_if { "IF" } else { "ELSEIF" };
+            p.error(format!("`THEN` is missing after the condition of this `{word}`"));
+        } else if is_if {
             p.syntax_error("expected `THEN` or `GOTO`");
+        } else {
+            p.syntax_error("expected `THEN`");
         }
     }
     p.finish_node();
@@ -917,6 +937,11 @@ pub(crate) fn for_block(p: &mut Parser) {
     for_header_rest(p);
     p.finish_node();
     p.header_end();
+    for_body(p, span);
+}
+
+/// The body of a `FOR` or `FOR EACH` whose header starts at `span`, and its `NEXT`; ends the `ForBlock`.
+fn for_body(p: &mut Parser, span: Span) {
     p.push_block(Block::For, span);
     match p.body() {
         Stop::Closer(Closer::Next) => {
@@ -936,7 +961,8 @@ pub(crate) fn for_block(p: &mut Parser) {
 
 /// `FOR EACH var IN name`, the body and its `NEXT`, as a `ForBlock` whose header is a `ForEachHeader` (design D5 of
 /// `extensions-switch-enum`). Its `NEXT` closes it as it closes a `FOR`; `sema` checks the names. At `FOR`, with
-/// `EACH`, a name and `IN` after it. With `COLLECTIONS` on, an expression stands after `IN`: a list or a map, or
+/// `EACH`, a name and `IN` or `AS` after it: with `DIMINIT` on the line may declare its variable (`FOR EACH n AS LONG IN
+/// names`; design D3 of `next-declarations`). With `COLLECTIONS` on, an expression stands after `IN`: a list or a map, or
 /// an enum's name (design D9 of `lists-and-maps`).
 pub(crate) fn for_each_block(p: &mut Parser) {
     p.start_node(ForBlock);
@@ -945,8 +971,9 @@ pub(crate) fn for_each_block(p: &mut Parser) {
     p.bump(); // FOR
     p.bump(); // EACH
     name_ref(p);
-    p.bump(); // IN
-    if p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) {
+    if !each_type(p) {
+        p.rest_into_error_node();
+    } else if p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) {
         if !expr(p) {
             p.rest_into_error_node();
         }
@@ -958,21 +985,29 @@ pub(crate) fn for_each_block(p: &mut Parser) {
     }
     p.finish_node();
     p.header_end();
-    p.push_block(Block::For, span);
-    match p.body() {
-        Stop::Closer(Closer::Next) => {
-            let (count, next) = next_stmt(p);
-            p.chain_next(count - 1, next);
+    for_body(p, span);
+}
+
+/// `[AS type] IN`, after the variable of a `FOR EACH`; false where the error is reported.
+fn each_type(p: &mut Parser) -> bool {
+    if p.at_word("AS") {
+        if !p.extensions.is_on(qb64rust_base::extensions::Feature::DimInit) {
+            p.error("a `FOR EACH` line that declares its variable needs `$EXTENSIONS:DIMINIT`");
+            return false;
         }
-        Stop::InnerNext => {
-            if let Some((left, next)) = p.pending_next.take() {
-                p.chain_next(left - 1, next);
-            }
+        p.type_ends_at_in = true;
+        let ok = super::decl::as_clause(p);
+        p.type_ends_at_in = false;
+        if !ok {
+            return false;
         }
-        stop => p.unclosed(stop),
     }
-    p.pop_block();
-    p.finish_node();
+    if !p.at_word("IN") {
+        p.syntax_error("expected `IN`");
+        return false;
+    }
+    p.bump();
+    true
 }
 
 /// `var = start TO end [STEP step]`, after `FOR`. The variable may have indexes (`FOR r.m(i) = …`), which `sema`
@@ -1204,8 +1239,9 @@ fn case_item(p: &mut Parser) -> bool {
 
 // ---- TRY ----
 
-/// `TRY`, statements, `CATCH`, statements, `END TRY`, in a file with the extension `TRYCATCH` on (design D9 of
-/// `try-catch`; spec `language/try-blocks`). Spelled `_TRY`, `_CATCH` and `END _TRY` with the underscore spelling.
+/// `TRY`, statements, `CATCH`, statements, `FINALLY`, statements, `END TRY`, in a file with the extension `TRYCATCH`
+/// on (design D9 of `try-catch`; spec `language/try-blocks`). One of `CATCH` and `FINALLY` may be missing. Spelled
+/// `_TRY`, `_CATCH`, `_FINALLY` and `END _TRY` with the underscore spelling.
 pub(crate) fn try_block(p: &mut Parser) {
     p.start_node(TryBlock);
     let span = p.current_span();
@@ -1222,6 +1258,10 @@ pub(crate) fn try_block(p: &mut Parser) {
             (Stop::Closer(Closer::Catch), Some(open)) => {
                 p.start_node(CatchPart);
                 p.catch_word(open);
+            }
+            (Stop::Closer(Closer::Finally), Some(open)) => {
+                p.start_node(FinallyPart);
+                p.finally_word(open);
             }
             (Stop::Closer(Closer::EndTry), Some(open)) => {
                 p.try_end(open);
@@ -1240,7 +1280,9 @@ pub(crate) fn try_block(p: &mut Parser) {
 impl Parser<'_, '_> {
     /// `CATCH` of the block `open`, and the end of its line.
     fn catch_word(&mut self, open: Open) {
-        if open.has_else {
+        if open.has_finally {
+            self.error("`FINALLY` stands last in a `TRY` block: write the `CATCH` above it");
+        } else if open.has_else {
             self.error(format!("the `TRY` on line {} already has a `CATCH`", open.line));
         } else if !self.ends_at(1) {
             self.error("`CATCH` stands alone: `ERR` holds the error's number and `_ERRORMESSAGE$` its text");
@@ -1251,10 +1293,26 @@ impl Parser<'_, '_> {
         self.header_end();
     }
 
-    /// `END TRY` of the block `open`, and the end of its line; an error at the `TRY` when it had no `CATCH`.
+    /// `FINALLY` of the block `open`, and the end of its line.
+    fn finally_word(&mut self, open: Open) {
+        if open.has_finally {
+            self.error(format!("the `TRY` on line {} already has a `FINALLY`", open.line));
+        } else if !self.ends_at(1) {
+            self.error("`FINALLY` stands alone: its statements start on the next line");
+        }
+        self.set_top(|o| o.has_finally = true);
+        self.allow_feature_word = true;
+        self.bump(); // FINALLY
+        self.header_end();
+    }
+
+    /// `END TRY` of the block `open`, and the end of its line; an error at the `TRY` when it had neither part.
     fn try_end(&mut self, open: Open) {
-        if !open.has_else {
-            self.block_error(open.header, "this `TRY` block needs a `CATCH` before its `END TRY`");
+        if !open.has_else && !open.has_finally {
+            self.block_error(
+                open.header,
+                "this `TRY` block needs a `CATCH` or a `FINALLY` before its `END TRY`",
+            );
         }
         self.allow_feature_word = true;
         self.block_end();

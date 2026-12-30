@@ -29,6 +29,11 @@ numbers: `INT(-2.5)` is -3, `FIX(-2.5)` is -2.
 The result has the argument's type.
 <!-- src: language/builtin-functions "Result types"; verification\v20_b_result_types -->
 
+In the edition `next`, `FIX` gives an `_INTEGER64`, and raises error 6 for a value that it does not hold, such as
+`FIX(1D+30)`
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; crates\sema\tests\it\next_builtins.rs -->
+
 ## Errors
 
 - A string as the argument is a compile error.

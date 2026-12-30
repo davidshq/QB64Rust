@@ -6,7 +6,8 @@ use super::{Checker, Failed, R, Scope, split_unsigned};
 use crate::consteval::Value;
 use crate::literal::{self, NumLit};
 use crate::{
-    AllocMode, ArrayRef, Join, MemberId, Place, ProcId, ProcKind, Shape, StmtKind, Storage, SymbolKind, Ty, Var, VarId,
+    AllocMode, ArrayRef, Join, MemberId, Place, ProcId, ProcKind, Shape, Sizing, StmtKind, Storage, SymbolKind, Ty,
+    Var, VarId,
 };
 use qb64rust_base::extensions::Feature;
 use qb64rust_base::{Span, show_bytes, to_u32};
@@ -607,6 +608,12 @@ impl Checker<'_> {
                 None => Err(self.error(size.span, FIXED_LEN_ERROR)),
             };
         }
+        if let Some(n) = self.next_in_base(size.span) {
+            return match n {
+                Ok(n) => fixed_len(n).ok_or_else(|| self.error(size.span, FIXED_LEN_ERROR)),
+                Err(e) => Err(self.literal_error(e, size.span)),
+            };
+        }
         match literal::number(self.text(size.span), false) {
             Ok(NumLit::Int { value, .. }) => match fixed_len(i128::from(value)) {
                 Some(n) => Ok(n),
@@ -704,6 +711,7 @@ impl Checker<'_> {
             ty,
             storage,
             shape: Shape::Scalar,
+            sizing: Sizing::Old,
         });
         id
     }
@@ -794,17 +802,6 @@ impl Checker<'_> {
                     .any(|((n, _), v)| n == name && self.dim_shared.contains(v)))
     }
 
-    /// The error for a name that a `FOR` line declared in a loop that has ended, used or declared below it (spec
-    /// `language/control-flow`, "The scope of a declared FOR counter").
-    pub(super) fn after_loop(&mut self, t: Tok, name: &str) -> R<()> {
-        if let Some(&line) = self.scope().loop_names.get(name) {
-            let shown = show_bytes(self.text(t.span));
-            let msg = format!("`{shown}` is the counter of the `FOR` loop of line {line} and is known only inside it");
-            return Err(self.error(t.span, msg));
-        }
-        Ok(())
-    }
-
     /// The variable of `key` in the current scope, or in a procedure a main-module `DIM SHARED` one.
     fn find_var(&mut self, key: &(String, Ty)) -> Option<VarId> {
         self.scope().vars.get(key).copied().or_else(|| {
@@ -829,7 +826,7 @@ impl Checker<'_> {
             None => {
                 // Beside an array typed by `DIM … AS` the plain scalar is a variable of its own, of the default type
                 // (measured, `verification\v48_a_scalar_array`, `v30_x67`, `v18_d_index_none`).
-                self.after_loop(t, &key.0)?;
+                self.used_after_block(t, &key.0)?;
                 self.reserved(t, &key.0, suffix)?;
                 self.result_head(t, &key.0)?;
                 if self.settings.explicit {
@@ -941,6 +938,12 @@ impl Checker<'_> {
         };
         let first = self.sink().len();
         let done = self.declare_each(items, list_ty, storage, shared, by, stmt);
+        self.join_allocations(first);
+        done
+    }
+
+    /// Makes the allocations of one `DIM` or `REDIM`, pushed since `first`, one statement.
+    fn join_allocations(&mut self, first: usize) {
         // The allocations of one `DIM` or `REDIM` are one statement (measured, `verification\v24_x267`): an
         // error in one of them does not keep the later arrays of the list from being allocated, a second
         // allocation raises no second error, and `RESUME NEXT` goes on after the whole list.
@@ -953,7 +956,6 @@ impl Checker<'_> {
                 last = false;
             }
         }
-        done
     }
 
     /// The names of [`Self::declare_items`], one by one; `list_ty` is the type written before them.
@@ -1046,19 +1048,14 @@ impl Checker<'_> {
                 let msg = self.heap_error("COMMON", ty, "has no bytes to pass");
                 return Err(self.error(name_tok.span, msg));
             }
-            if by == Declarer::Common && crate::owns_desc(&self.prog.types, ty) {
-                // Measured: "_MEM cannot reference a TYPE value that contains explicit _Dynamic member arrays", for
-                // a variable at the statement and for an array at no line (`verification\v35_x39`, `x63`).
-                let msg = format!(
-                    "a `TYPE {}` value in `COMMON`: a `TYPE` with a dynamic member array cannot be passed on",
-                    self.prog.type_name(ty)
-                );
-                return Err(self.error(name_tok.span, msg));
+            if by == Declarer::Common {
+                self.common_owner(ty, name_tok.span)?;
             }
+            // `STATIC a()` and `COMMON a()` declare an array, and `DIM a()` in the edition `next`.
+            let lists = matches!(by, Declarer::Static | Declarer::Common)
+                || (by == Declarer::Dim && self.no_old_forms(name_tok.span));
             // Spec `language/shared-records`, "Where a shared record type may stand".
-            let array = item
-                .bounds()
-                .is_some_and(|b| !b.ranges().is_empty() || matches!(by, Declarer::Static | Declarer::Common));
+            let array = item.bounds().is_some_and(|b| !b.ranges().is_empty() || lists);
             self.ref_decl_allowed(name_tok, ty, array, item.value().is_some())?;
             // The type was written with `AS`, on the name or before the list: it types the plain name.
             let typed = as_clause.is_some() || list_ty.is_some();
@@ -1067,11 +1064,11 @@ impl Checker<'_> {
             // `v24_x43`, `x44`, `x86`) and in a procedure (`v24_x273`, `v48_b_redim_scalar`: as `DIM`, and a run
             // changes nothing). `STATIC a()` lists an array (measured, `v24_g_local`).
             if let Some(bounds) = item.bounds()
-                && (!bounds.ranges().is_empty() || matches!(by, Declarer::Static | Declarer::Common))
+                && (!bounds.ranges().is_empty() || lists)
             {
                 // An array may not take the name of a counter known only inside its `FOR` loop, as a variable may not
                 // (spec language/control-flow, "Names a declared FOR counter cannot take").
-                self.after_loop(name_tok, &name)?;
+                self.declared_after_block(name_tok, &name)?;
                 self.declare_array(typed, bounds, (name_tok, name, suffix, ty), storage, shared, by, stmt)?;
                 continue;
             }
@@ -1106,6 +1103,11 @@ impl Checker<'_> {
                 }
                 // The name still refers to the typed variable.
                 let id = self.scope().vars[&(name.clone(), plain_ty)];
+                if by == Declarer::Common {
+                    self.common_owner(plain_ty, name_tok.span)?;
+                    self.common_bytes(plain_ty, name_tok.span)?;
+                    self.prog.commons.push(id);
+                }
                 self.note_var_name(&name, storage, name_tok);
                 self.stmt.names.push((SymbolKind::Var(id), name_tok.span));
                 continue;
@@ -1150,7 +1152,7 @@ impl Checker<'_> {
                 );
                 return Err(self.unsupported(name_tok.span, msg));
             }
-            self.after_loop(name_tok, &name)?;
+            self.declared_after_block(name_tok, &name)?;
             self.reserved(name_tok, &name, suffix)?;
             self.record_name_taken(name_tok, &name, ty)?;
             // `hides-shared` (design D7 of `lints`): a local that the name of a `DIM SHARED` variable means in the
@@ -1163,31 +1165,74 @@ impl Checker<'_> {
                 self.prog.hidden_shared.push((name_tok.span, id));
             }
             if by == Declarer::Common {
+                self.common_bytes(ty, name_tok.span)?;
                 self.prog.not_reported_unused.insert(id);
+                self.prog.commons.push(id);
             }
-            self.scope().vars.insert(key, id);
+            self.number_instance(id, false);
+            self.scope().declare_var(key, id);
             self.note_var_name(&name, storage, name_tok);
             self.stmt.names.push((SymbolKind::Var(id), name_tok.span));
             if suffix.is_none() && typed {
                 // `DIM x AS T` changes what the plain name means.
-                self.scope().plain.insert(name.clone(), ty);
+                self.scope().declare_plain(name.clone(), ty);
                 if shared {
                     self.dim_shared_plain.insert(name, ty);
                 }
             } else if suffix.is_none() && shadows_shared {
                 // `DIM x` declares the default (SINGLE) one. In a procedure where a `DIM SHARED x AS T` typed the
                 // plain name, the plain name then means the local (`v14_dim_local_plain`: `g` is the local `g!`).
-                self.local.plain.insert(name, ty);
+                self.local.declare_plain(name, ty);
             }
             if shared {
                 self.dim_shared.insert(id);
             }
             match (by, item.value()) {
-                (Declarer::Static, Some(v)) => self.static_value(id, v)?,
+                (Declarer::Static, Some(v)) => self.static_value(id, name_tok.span, v)?,
+                (Declarer::Dim, None) if self.runs_again(name_tok.span) => self.push(stmt, StmtKind::Reset(id)),
                 _ => self.dim_assign(stmt, id, item.value(), name_tok)?,
             }
         }
         Ok(())
+    }
+
+    /// The error for a `COMMON` variable or array, also one never given bounds, of a `TYPE` with a dynamic member
+    /// array. Measured: "_MEM cannot reference a TYPE value that contains explicit _Dynamic member arrays", for a
+    /// variable at the statement and for an array at no line (`verification\v35_x39`, `x63`).
+    fn common_owner(&mut self, ty: Ty, at: Span) -> R<()> {
+        if !crate::owns_desc(&self.prog.types, ty) {
+            return Ok(());
+        }
+        let name = self.prog.type_name(ty);
+        let msg =
+            format!("a `TYPE {name}` value in `COMMON`: a `TYPE` with a dynamic member array cannot be passed on");
+        Err(self.error(at, msg))
+    }
+
+    /// The error for a `COMMON` variable or array of a type whose values `CHAIN` cannot hand on. Measured: "Variable/
+    /// element cannot be _BIT aligned" and "UDT must have fixed size" (`verification\v106_x01` to `x04`).
+    fn common_bytes(&mut self, ty: Ty, at: Span) -> R<()> {
+        if let Ty::Bit { .. } = ty {
+            return Err(self.error(at, "a `_BIT` in `COMMON`: `CHAIN` hands on whole bytes"));
+        }
+        if ty != Ty::Str && crate::holds_strings(&self.prog.types, ty) {
+            let name = self.prog.type_name(ty);
+            let msg = format!("a `TYPE {name}` value in `COMMON`: a UDT with a `STRING` member has no fixed size");
+            return Err(self.error(at, msg));
+        }
+        Ok(())
+    }
+
+    /// [`Self::common_bytes`] of the arrays, once the whole program is read: one that nothing gives a number of
+    /// dimensions is accepted (measured, `verification\v106_x05_common_bare_arrays`), and only handed on.
+    pub(super) fn check_common_arrays(&mut self) {
+        for (id, at) in std::mem::take(&mut self.common_arrays) {
+            let var = self.prog.var(id);
+            if var.dim_count().is_some() {
+                // The error is noted; nothing is left to skip.
+                let _ = self.common_bytes(var.ty, at);
+            }
+        }
     }
 
     /// The error for a value in a statement that takes none (`STATIC`, `REDIM`, `COMMON`, `SHARED`): spec
@@ -1244,6 +1289,11 @@ impl Checker<'_> {
 
     pub(super) fn dim(&mut self, stmt: ast::DimStmt) -> R<()> {
         let shared = stmt.shared().is_some();
+        if shared && self.in_scoped_block() {
+            let msg = "`DIM SHARED` cannot stand inside a block, where the code below the block would not know the \
+                       name: write it above the block (the edition `next`)";
+            return Err(self.error(stmt.node().span(), msg));
+        }
         let storage = match (self.cur, shared) {
             (None, _) => Storage::Main,
             (Some(_), true) => {
@@ -1281,13 +1331,18 @@ impl Checker<'_> {
     /// `verification\v24_g_common`, `v24_a_common`, `v24_x161`-`x175`, `x181`): each name is declared as `DIM`
     /// declares it, shared after `SHARED` as by `DIM SHARED`, wherever the statement stands in the main module.
     /// `name()` lists a dynamic array that is not allocated; a `DIM` or `REDIM` of that name and type below gives
-    /// it its bounds when it runs. Nothing is written for `CHAIN`, which is not supported: without it a `COMMON`
-    /// variable is a variable like any other.
+    /// it its bounds when it runs. `CHAIN` hands the values on in the order of the names
+    /// ([`crate::Program::commons`]).
     pub(super) fn common(&mut self, stmt: ast::CommonStmt) -> R<()> {
         let node = stmt.node();
         if self.cur.is_some() {
             // Measured: "COMMON cannot be used within a SUB/FUNCTION" (`verification\v24_x162`).
             return Err(self.error(node.span(), "`COMMON` cannot stand inside a SUB or FUNCTION"));
+        }
+        if self.in_scoped_block() {
+            let msg = "`COMMON` cannot stand inside a block, where the code below the block would not know its names: \
+                       write it above the block (the edition `next`)";
+            return Err(self.error(node.span(), msg));
         }
         if let Some(slash) = stmt.block() {
             // Measured: "Invalid variable name", with and without `SHARED` and without a variable
@@ -1346,9 +1401,126 @@ impl Checker<'_> {
         };
         let by = Declarer::Redim { mode };
         let before = self.sink().len();
+        if self.no_old_forms(node.span()) {
+            if !shared {
+                let done = self.resize_items(stmt, storage, mode);
+                self.join_targets(before);
+                return done;
+            }
+            let word = words
+                .iter()
+                .find(|&&t| self.word(t) == "SHARED")
+                .expect("matched above");
+            let msg = "`REDIM SHARED` declares no array: write `DIM SHARED name() AS type`, and `REDIM name(…)` for its \
+                       bounds";
+            self.old_form(word.span, msg);
+        }
         let done = self.declare_items(stmt.items(), stmt.as_clause(), storage, shared, by, node);
         self.join_targets(before);
         done
+    }
+
+    /// `REDIM` in the edition `next` (spec `language/arrays-and-types`, "REDIM in the edition next"): each name is a
+    /// resizable array known here, or a member array.
+    fn resize_items(&mut self, stmt: ast::RedimStmt, storage: Storage, mode: AllocMode) -> R<()> {
+        let list = stmt.as_clause();
+        let list_ty = match list {
+            Some(a) => Some(self.type_of(a)?),
+            None => None,
+        };
+        let first = self.sink().len();
+        for item in stmt.items() {
+            if self.resize_item(item, list_ty, mode, stmt.node())? {
+                continue;
+            }
+            // It declares: an older form. The check goes on as if the name were declared here.
+            let t = self.need(item.name(), item.node().span())?;
+            let shown = show_bytes(self.text(t.span));
+            let ty = item
+                .as_clause()
+                .or(list)
+                .map(|a| show_bytes(self.text(a.node().span())));
+            let how = match ty {
+                Some(ty) => format!("`DIM {shown}() {ty}`"),
+                None if name_end(shown.as_bytes()) < shown.len() => format!("`DIM {shown}()`"),
+                None => format!("`DIM {shown}() AS` and a type"),
+            };
+            let msg = format!("`{shown}` is no array known here, and `REDIM` only resizes one: declare it with {how}");
+            self.old_form(t.span, &msg);
+            let by = Declarer::Redim { mode };
+            self.declare_items(std::iter::once(item), list, storage, false, by, stmt.node())?;
+        }
+        self.join_allocations(first);
+        Ok(())
+    }
+
+    /// One name of [`Self::resize_items`]; false when it names no array.
+    fn resize_item(&mut self, item: ast::DimItem, list_ty: Option<Ty>, mode: AllocMode, stmt: Node) -> R<bool> {
+        if let Some(v) = item.value() {
+            return Err(self.value_refused(v, "REDIM"));
+        }
+        if self.redim_member(item, mode, list_ty.is_some(), stmt)? {
+            return Ok(true);
+        }
+        let t = self.need(item.name(), item.node().span())?;
+        let (name, suffix) = self.split_var_name(t)?;
+        let by_suffix = self.find_array(&name, suffix);
+        let Some(id) = by_suffix.or_else(|| self.find_array(&name, None)) else {
+            self.used_after_block(t, &name)?;
+            return Ok(false);
+        };
+        let shown = show_bytes(self.text(t.span));
+        let written = match (list_ty, suffix, item.as_clause()) {
+            (Some(list), _, own) => Some(self.list_item_type(t, suffix, own, list)?),
+            (None, Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
+            (None, None, Some(a)) => Some(self.type_of(a)?),
+            // `a$` may name a `STRING * n` array (`Self::array_key_ty`).
+            (None, Some(_), None) if by_suffix.is_some() => None,
+            (None, suffix, None) => suffix,
+        };
+        let ty = self.prog.var(id).ty;
+        if written.is_some_and(|w| w != ty) {
+            let of = self.prog.a_type_name(ty);
+            let msg = format!("each element of `{shown}` is {of}, and `REDIM` cannot change the type");
+            return Err(self.error(t.span, msg));
+        }
+        if let Some(msg) = self.fixed_array(id, &shown) {
+            return Err(self.error(t.span, msg));
+        }
+        let Some(bounds) = item.bounds().filter(|b| !b.ranges().is_empty()) else {
+            let msg = format!("`REDIM` needs the new bounds, as `REDIM {shown}(9)`; `ERASE` takes the elements away");
+            return Err(self.error(t.span, msg));
+        };
+        self.resize_array(id, bounds, t, mode, stmt)?;
+        Ok(true)
+    }
+
+    /// The error for an array of the edition `next` that a `REDIM` may not resize, with the declaration to write;
+    /// `None` for one that it may.
+    pub(super) fn fixed_array(&self, id: VarId, shown: &str) -> Option<String> {
+        let var = self.prog.var(id);
+        if var.sizing != Sizing::Fixed {
+            return None;
+        }
+        let copied = |p: ProcId| self.prog.proc(p).copied.iter().any(|&(_, v)| v == id);
+        Some(match var.storage {
+            Storage::Param(_) => {
+                format!("the parameter `{shown}` cannot be resized: write `BYREF REDIM {shown}()` in the header")
+            }
+            Storage::Local(p) if copied(p) => format!(
+                "the parameter `{shown}` is a copy that cannot be resized: write `BYREF REDIM {shown}()` in the header to \
+                 resize the caller's array"
+            ),
+            Storage::Main | Storage::Static(_) | Storage::Local(_) | Storage::Result(_) => {
+                let word = match var.storage {
+                    Storage::Static(_) => "STATIC",
+                    Storage::Main if self.dim_shared.contains(&id) => "DIM SHARED",
+                    Storage::Main | Storage::Local(_) | Storage::Param(_) | Storage::Result(_) => "DIM",
+                };
+                let ty = self.prog.type_name(var.ty);
+                format!("`{shown}` is a fixed array: declare it with `{word} {shown}() AS {ty}` to resize it")
+            }
+        })
     }
 
     /// The targets of one `ERASE` or `REDIM`, the statements made since `before`, as parts of one statement when
@@ -1427,6 +1599,7 @@ impl Checker<'_> {
                 }
             };
             let Some(array) = self.find_array(&array_name, suffix) else {
+                self.used_after_block(t, &array_name)?;
                 let shown = show_bytes(self.text(t.span));
                 if self.implicit_names.contains(&array_name) {
                     let msg = format!("`ERASE` of `{shown}`, an array used without `DIM`");
@@ -1435,9 +1608,17 @@ impl Checker<'_> {
                 return Err(self.error(t.span, format!("`{shown}` is no declared array (`ERASE`)")));
             };
             self.stmt.names.push((SymbolKind::Var(array), t.span));
-            self.note_param_resize(array, stmt.node().span());
+            let sizing = self.prog.var(array).sizing;
+            if sizing != Sizing::Fixed {
+                self.note_param_resize(array, stmt.node().span());
+            }
             let var = self.prog.var(array);
             let kind = match var.shape {
+                // In the edition `next` the bounds of an array that `REDIM` may not resize stay.
+                _ if sizing == Sizing::Fixed => StmtKind::Clear {
+                    array: ArrayRef::Var(array),
+                    join: Join::None,
+                },
                 // An array parameter is cleared or released by what is passed (measured,
                 // `verification\v24_g_params`).
                 _ if matches!(var.storage, Storage::Param(_)) => StmtKind::EraseParam { array },
@@ -1549,8 +1730,8 @@ impl Checker<'_> {
                 self.shared_array(name_tok, name, ty, suffix.is_none() && typed)?;
                 continue;
             }
-            // A counter this procedure's own loop declared is known only inside that loop.
-            self.after_loop(name_tok, &name)?;
+            // What a loop's line or a block of this procedure declared is known only inside it.
+            self.declared_after_block(name_tok, &name)?;
             let key = (name.clone(), ty);
             if self.local.vars.contains_key(&key) {
                 return Err(self.in_use(name_tok));
@@ -1565,16 +1746,9 @@ impl Checker<'_> {
             let id = match self.main.vars.get(&key) {
                 Some(&id) => id,
                 None => {
-                    // A main-module loop's declared counter is known only inside that loop, so `SHARED` cannot
-                    // reach it (spec `language/control-flow`, "The scope of a declared FOR counter").
-                    if let Some(&line) = self.main.loop_names.get(&name) {
-                        let shown = show_bytes(self.text(name_tok.span));
-                        let msg = format!(
-                            "`{shown}` is the counter of the main module's `FOR` loop of line {line} and is known only \
-                             inside it"
-                        );
-                        return Err(self.error(name_tok.span, msg));
-                    }
+                    // What a loop's line or a block of the main module declares is known only inside it, so `SHARED`
+                    // cannot reach it (spec `language/control-flow`, "The scope of a declared FOR counter").
+                    self.shared_after_block(name_tok, &name)?;
                     self.reserved(name_tok, &name, suffix)?;
                     if self.settings.explicit {
                         // In a module, a top-level variable of another type: `SHARED count` names a `SINGLE`.

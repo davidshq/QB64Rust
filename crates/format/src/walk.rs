@@ -35,8 +35,8 @@ enum Event<'a> {
     Colon,
     /// `ELSE` of a block (`block`), or of a single-line `IF`.
     Else { block: bool },
-    /// `TRY` or `CATCH` of a block, whose parts hold the word themselves.
-    TryWord { word: Tok, catch: bool },
+    /// `TRY`, or `CATCH` or `FINALLY` (`later`), of a block, whose parts hold the word themselves.
+    TryWord { word: Tok, later: bool },
     /// The end of a single-line `IF`, after the events of its branches.
     LineIfEnd,
 }
@@ -130,7 +130,7 @@ pub(crate) fn rewritable(map: &SourceMap, root: Node<'_>, lines: &[(u32, u32)]) 
             }
             let events = &s.events[i];
             Rewritable {
-                split: segments(map, events, true, false).is_some(),
+                split: segments(events, true, false, |n| builtin_label(map, n)).is_some(),
                 block_if: events
                     .iter()
                     .any(|e| matches!(e, Event::Stmt(n, IfStmt) if n.kind() == IfHeader)),
@@ -152,7 +152,13 @@ fn builtin_label(map: &SourceMap, n: Node<'_>) -> bool {
 
 /// The output lines of a rewritten line (design D3 and D4): the line's events cut where the settings say, each
 /// output line as its items. `None` when no cut is made, so that the line is written as without the settings.
-fn segments(map: &SourceMap, events: &[Event<'_>], split: bool, block_if: bool) -> Option<Vec<Vec<Item>>> {
+/// `is_statement`: whether a `LabelDef` is written as a statement and its colon.
+fn segments(
+    events: &[Event<'_>],
+    split: bool,
+    block_if: bool,
+    is_statement: impl Fn(Node<'_>) -> bool,
+) -> Option<Vec<Vec<Item>>> {
     let mut segs: Vec<Vec<Item>> = vec![Vec::new()];
     let cut = |segs: &mut Vec<Vec<Item>>| {
         if segs.last().is_some_and(|s| !s.is_empty()) {
@@ -176,8 +182,8 @@ fn segments(map: &SourceMap, events: &[Event<'_>], split: bool, block_if: bool) 
             }
             Event::Stmt(n, container) => {
                 segs.last_mut().expect("one segment").push(Item::Ev(k));
-                let builtin = builtin_label(map, n);
-                if !matches!(n.kind(), LineNumber | LabelDef) || builtin {
+                let statement = is_statement(n);
+                if !matches!(n.kind(), LineNumber | LabelDef) || statement {
                     seen = true;
                 }
                 match (n.kind(), container) {
@@ -188,7 +194,7 @@ fn segments(map: &SourceMap, events: &[Event<'_>], split: bool, block_if: bool) 
                         }
                     }
                     (CaseHeader, _) | (IfHeader, ElseIfBranch) if split && free => cut(&mut segs),
-                    (LabelDef, _) if builtin && split && free => cut(&mut segs),
+                    (LabelDef, _) if statement && split && free => cut(&mut segs),
                     _ => {}
                 }
             }
@@ -249,6 +255,7 @@ fn is_container(k: SyntaxKind) -> bool {
             | TryBlock
             | TryPart
             | CatchPart
+            | FinallyPart
             | ProcDef
             | TypeBlock
             | EnumBlock
@@ -289,6 +296,12 @@ struct Rewrite {
 }
 
 impl Fmt<'_> {
+    /// Whether a `LabelDef` is written as a statement and its colon: a built-in statement's name, or under the
+    /// rewrite `CallParens` a SUB's (`Refresh():`).
+    fn statement_label(&self, n: Node<'_>) -> bool {
+        builtin_label(self.map, n) || n.kind() == LabelDef && n.child_tokens().any(|t| self.called_label(t))
+    }
+
     /// The plan of every line of the file, from its tree (tree 0 of the program).
     pub(crate) fn plan(&self, root: Node<'_>, lines: &[(u32, u32)]) -> Vec<Plan> {
         let n = lines.len();
@@ -348,7 +361,11 @@ impl Fmt<'_> {
             // rewritten, or a statement on it has no layout (then the pass is taken back and the line laid out as
             // without the settings).
             let rewritten = (rewrites && !precompiler && !stale_line && may_rewrite(&s, i, pass.format_off))
-                .then(|| segments(self.map, &events[i], settings.one_statement_per_line, settings.block_if))
+                .then(|| {
+                    segments(&events[i], settings.one_statement_per_line, settings.block_if, |n| {
+                        self.statement_label(n)
+                    })
+                })
                 .flatten()
                 .and_then(|segs| {
                     let before = pass.clone();
@@ -455,8 +472,8 @@ impl Fmt<'_> {
                     }
                     lay.then(&Lay(self.kw("ELSE")));
                 }
-                Event::TryWord { word, catch } => {
-                    if catch {
+                Event::TryWord { word, later } => {
+                    if later {
                         *lhs -= 1;
                     } else {
                         pass.level += 1;
@@ -484,8 +501,7 @@ impl Fmt<'_> {
                                     l.then(&Lay(self.kw("THEN")));
                                 }
                             }
-                            if mode.cut && at + 1 == items.len() && builtin_label(self.map, s) && l.last() == Some(b':')
-                            {
+                            if mode.cut && at + 1 == items.len() && self.statement_label(s) && l.last() == Some(b':') {
                                 // `CLS:` at the end of an output line is the statement alone.
                                 l.pop();
                             }
@@ -586,9 +602,9 @@ fn collect<'n>(
                         let block = n.kind() == ElseBranch && first;
                         events[line_of(t.span.start)].push(Event::Else { block });
                     }
-                    Ident if first && matches!(n.kind(), TryPart | CatchPart) => {
-                        let catch = n.kind() == CatchPart;
-                        events[line_of(t.span.start)].push(Event::TryWord { word: t, catch });
+                    Ident if first && matches!(n.kind(), TryPart | CatchPart | FinallyPart) => {
+                        let later = n.kind() != TryPart;
+                        events[line_of(t.span.start)].push(Event::TryWord { word: t, later });
                     }
                     _ => {}
                 }

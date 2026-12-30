@@ -197,7 +197,8 @@ impl Fmt<'_> {
         let own = in_parens && self.extensions.is_on(qb64rust_base::extensions::Feature::CallParens);
         // The rewrite `CallParens` (design 7 of `call-parens`): a call of the program's SUB or a list's operation,
         // with `CALL` or arguments, is written `name(args)`. A copy stays a copy: `Bump (n)` becomes `Bump((n))`,
-        // since the argument's own parentheses are its layout. A built-in statement is no SUB call.
+        // since the argument's own parentheses are its layout. A call with no arguments gets `()`, so that it reads
+        // as a call. A built-in statement is no SUB call. In an incomplete program nothing is rewritten.
         let has_call = elems
             .iter()
             .any(|e| matches!(e, Element::Token(t) if self.is_word(*t, "CALL")));
@@ -207,8 +208,13 @@ impl Fmt<'_> {
             && elems.iter().any(|e| {
                 matches!(e, Element::Node(c) if c.kind() == NameRef && c.child_tokens().any(|t| self.is_word(t, "ABSOLUTE")))
             });
-        let rewrite = self.settings.call_parens && !self.builtin_call(&elems, absolute) && (has_call || !own);
+        let rewrite = self.settings.call_parens && self.complete && !self.builtin_call(&elems, absolute);
+        // `CallKeyword`: the rewritten call has `CALL`, but for an operation of a list or a map, which takes none.
+        let keyword = rewrite && self.settings.call_keyword && !self.operation(&elems);
         let wrap = rewrite || ((has_call || own) && in_parens);
+        if keyword {
+            l.text(&self.kw("CALL")).sp();
+        }
         for e in &elems {
             match *e {
                 Element::Token(t) if self.is_word(t, "CALL") => {
@@ -234,22 +240,7 @@ impl Fmt<'_> {
                         l.set_last(SP2);
                         l.text(b"(").sp2();
                     }
-                    let mut pending = Vec::new();
-                    for a in self.elems(c) {
-                        match a {
-                            Element::Token(t) if t.kind == Comma => pending.push(Item {
-                                text: b",".to_vec(),
-                                option: false,
-                            }),
-                            Element::Token(_) => {}
-                            Element::Node(x) => {
-                                self.items(&mut l, &pending, &mut st);
-                                pending.clear();
-                                let arg = self.expr(x);
-                                self.argument(&mut l, &arg, &mut st);
-                            }
-                        }
-                    }
+                    let pending = self.arguments(&mut l, c, &mut st);
                     self.items(&mut l, &pending, &mut st);
                 }
                 Element::Node(_) => return None,
@@ -264,8 +255,43 @@ impl Fmt<'_> {
             .any(|e| matches!(e, Element::Node(c) if c.kind() == ArgList));
         if wrap && args {
             l.sp2().text(b")");
+        } else if rewrite {
+            l.sp2().text(b"(").sp2().text(b")");
         }
         Some(l)
+    }
+
+    /// Whether a call statement names an operation of a list or a map (`names.Add "Ann"`).
+    fn operation(&self, elems: &[Element<'_>]) -> bool {
+        elems.iter().any(|e| match e {
+            Element::Node(c) if c.kind() == NameRef => self
+                .program
+                .symbols
+                .within(c.span())
+                .any(|(_, id)| matches!(self.program.symbols.get(id).kind, qb64rust_sema::SymbolKind::CollOp(..))),
+            _ => false,
+        })
+    }
+
+    /// The arguments of `list` with the commas between them; the commas after the last one are returned.
+    fn arguments(&self, l: &mut Lay, list: Node<'_>, st: &mut Args) -> Vec<Item> {
+        let mut pending = Vec::new();
+        for a in self.elems(list) {
+            match a {
+                Element::Token(t) if t.kind == Comma => pending.push(Item {
+                    text: b",".to_vec(),
+                    option: false,
+                }),
+                Element::Token(_) => {}
+                Element::Node(x) => {
+                    self.items(l, &pending, st);
+                    pending.clear();
+                    let arg = self.expr(x);
+                    self.argument(l, &arg, st);
+                }
+            }
+        }
+        pending
     }
 
     /// Whether a call statement names a built-in statement (`KILL f$`, `CALL ABSOLUTE(…)`), which the rewrite
@@ -282,8 +308,8 @@ impl Fmt<'_> {
 
     /// An operation through an item or an element (`grid[0].Add 5`). Where `CALLPARENS` is on, one written with
     /// parentheses stands right after the name, as a call does there (`grid[0].Add (5)` is `grid[0].Add(5)`); under
-    /// the rewrite `CallParens` one written without them takes them (`grid[0].Add(5)`). `None` leaves the
-    /// statement as typed, as QB64pe sets no layout for it.
+    /// the rewrite `CallParens` one written without them takes them (`grid[0].Add(5)`, `grid[0].Clear()`). `None`
+    /// leaves the statement as typed, as QB64pe sets no layout for it.
     pub(crate) fn op_stmt(&self, n: Node<'_>) -> Option<Lay> {
         let elems = self.elems(n);
         let target = elems.iter().find_map(|e| match e {
@@ -293,30 +319,17 @@ impl Fmt<'_> {
         let list = elems.iter().find_map(|e| match e {
             Element::Node(c) if c.kind() == ArgList => Some(*c),
             _ => None,
-        })?;
-        let parens = list.child_tokens().any(|t| t.kind == LParen);
+        });
+        let parens = list.is_some_and(|l| l.child_tokens().any(|t| t.kind == LParen));
         let own = parens && self.extensions.is_on(qb64rust_base::extensions::Feature::CallParens);
-        if !own && (parens || !self.settings.call_parens) {
+        if !own && (parens || !self.settings.call_parens || !self.complete) {
             return None;
         }
         let mut l = self.expr(target);
         l.sp2().text(b"(").sp2();
         let mut st = Args::default();
-        let mut pending = Vec::new();
-        for a in self.elems(list) {
-            match a {
-                Element::Token(t) if t.kind == Comma => pending.push(Item {
-                    text: b",".to_vec(),
-                    option: false,
-                }),
-                Element::Token(_) => {}
-                Element::Node(x) => {
-                    self.items(&mut l, &pending, &mut st);
-                    pending.clear();
-                    let arg = self.expr(x);
-                    self.argument(&mut l, &arg, &mut st);
-                }
-            }
+        if let Some(list) = list {
+            self.arguments(&mut l, list, &mut st);
         }
         if matches!(l.last(), Some(SP | SP2)) {
             l.pop();

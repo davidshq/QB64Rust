@@ -29,6 +29,10 @@ A negative number gives its bits in the width of its type: `OCT$(-1%)` is `"1777
 not a variable, an element or a member, the width is the shortest one, as QB64pe gives it.
 <!-- src: language/builtin-functions "String results"; tests\corpus\slice\s26_val_len_radix -->
 
+In the edition `next`, a computed whole number has 64 bits and is written so: with `k` a LONG of -1, `OCT$(k + 0)` is a 1 and 21 times 7.
+A written number without a suffix has the narrowest of 16, 32 and 64 bits that holds it. A fraction is a compile error.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; tests\frontend\next_fractions_errors.bas -->
+
 ## Errors
 
 - A string as the argument is a compile error.

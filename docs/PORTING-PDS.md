@@ -102,6 +102,9 @@ Other PDS features that a port may meet, with the usual edit, are listed in `SOM
 PDS 7.1 features": `REDIM PRESERVE` (becomes `REDIM _PRESERVE`), `CHDRIVE`, the `CURRENCY` type, arrays inside a
 `TYPE`, `BYVAL` parameters and the add-on libraries such as `FORMAT$`.
 
+QB64Rust will not have ISAM tables (`OPEN … FOR ISAM`, `SETINDEX`, `SEEKEQ`; `NOT-DOING.md`), and does not read their
+files. Export the data with PDS, and keep it in a file opened `FOR RANDOM` with an index of the program's own.
+
 ## 3. Things that are easy to miss
 
 - **A PDS function with no arguments can build without a message.** QB64 has no `CURDIR$`. QB64pe and

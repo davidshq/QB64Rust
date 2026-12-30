@@ -2,27 +2,16 @@
 //! which files the `[extensions]` table reaches, a file's lines over it, a bad table and `--no-settings`. Each run
 //! stops at a dump or an error, so none builds.
 
-use crate::support::{self, COMPILER_LIMIT, run};
+use crate::support::{qb64rust, write};
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 /// An `ENUM` block and a use of it: it compiles only where `ENUM` is on.
 const BLOCK: &str = "ENUM Hue\n    Red\n    Green\nEND ENUM\nDIM c AS Hue\nc = Hue.Green\n";
 
-fn qb64rust(dir: &Path, args: &[&str]) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
-    run(cmd.current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
-}
-
 #[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
 fn stdout(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).to_string()
-}
-
-fn write(path: &Path, text: &str) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, text).unwrap();
 }
 
 /// The check of `p.bas` in `dir` with `args` before it: its exit status and its output.

@@ -95,7 +95,14 @@ impl Emitter<'_> {
                     1 => "func__bin",
                     _ => unreachable!("{bits} bits per digit"),
                 };
-                match radix_width(bits, a, self.p.pointer_bytes()) {
+                let width = radix_width(bits, a, self.p.pointer_bytes());
+                // In the edition `next` a computed number of 64 bits has the width of its type too.
+                let width = if width == Some(0) && self.p.settings.source_order {
+                    Some(if bits == 4 { 16 } else { 64 })
+                } else {
+                    width
+                };
+                match width {
                     Some(w) => format!("{f}({x},{w})"),
                     None => format!("{f}_float({x})"),
                 }

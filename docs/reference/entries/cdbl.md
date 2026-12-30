@@ -32,6 +32,9 @@ An integer converts exactly: `CDBL` of an `_UNSIGNED LONG` of 4294967295 prints 
 `CDBL(2 / 3)` and `CDBL(2! / 3)` both print `.6666666666666666`.
 <!-- src: verification\v20_b_result_types -->
 
+In the edition `next`, the result is a DOUBLE whatever the argument is, and prints and computes as one.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; crates\sema\tests\it\next_builtins.rs -->
+
 ## Errors
 
 - An `_FLOAT` value beyond DOUBLE's range raises run-time error 6, "Overflow". After `RESUME NEXT`, the value

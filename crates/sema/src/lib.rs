@@ -967,6 +967,30 @@ impl Shape {
     }
 }
 
+/// Whether an array may be given other bounds (OpenSpec change `next-declarations`, design D4). The edition `next`
+/// takes it from the declaration; [`Shape`] still says where the elements are made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sizing {
+    /// The edition `qb64pe`, QB64pe's own files, and a scalar: the [`Shape`] decides.
+    Old,
+    /// `DIM a(9)`: the bounds stay.
+    Fixed,
+    /// `DIM a()` or a parameter `BYREF REDIM a()`: `REDIM` gives it bounds, and `ERASE` takes its elements away.
+    Resizable,
+}
+
+impl Sizing {
+    /// Whether the array may get other bounds while a call runs, so that an element passed `BYREF` is lent (design D6):
+    /// a resizable one, and an array parameter (`param`), which may stand for a resizable array of the caller.
+    pub fn lends(self, param: bool) -> bool {
+        match self {
+            Sizing::Old => false,
+            Sizing::Fixed => param,
+            Sizing::Resizable => true,
+        }
+    }
+}
+
 /// Where an [`StmtKind::Allocate`] runs (design D1 of `m4-names-implicit-arrays`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Join {
@@ -1024,10 +1048,12 @@ pub struct Var {
     /// Made by its first use, not by a declaration (`DIM`, `REDIM`, `STATIC`, `SHARED`, `COMMON`, a parameter or a
     /// FUNCTION's result): a scalar or an array used without `DIM` (`used-once`, design D4 of `lints`).
     pub implicit: bool,
-    /// 0, but for the counter of the second and later loop of one procedure, or of the module level, whose `FOR` lines declare the same
-    /// name and type: 1, 2, … (design 8 of `declare-with-value`). Each loop has a variable of its own, and this
-    /// keeps their C++ names apart.
+    /// 0, but for the second and later variable that one procedure, or the module level, declares under a name: 1,
+    /// 2, … It keeps their C++ names apart. In the edition `next` each block may declare one; in `qb64pe` only the
+    /// `FOR` lines do, counted by name and type (design 8 of `declare-with-value`).
     pub instance: u32,
+    /// Whether the array may be given other bounds.
+    pub sizing: Sizing,
 }
 
 /// The variable's [`Shape`], asked through the variable.
@@ -1132,6 +1158,23 @@ pub enum Place {
 }
 
 impl Place {
+    /// The array variable whose element the place is, or lies in.
+    pub fn element_of(&self) -> Option<VarId> {
+        match self {
+            Place::Element {
+                array: ArrayRef::Var(v),
+                ..
+            } => Some(*v),
+            Place::Element {
+                array: ArrayRef::Member { base, .. },
+                ..
+            }
+            | Place::Member { base, .. }
+            | Place::Item { base, .. } => base.element_of(),
+            Place::Var(_) | Place::Field { .. } => None,
+        }
+    }
+
     /// Whether the place lies in a value of a user type: a member, or an element of a member array.
     pub fn in_member(&self) -> bool {
         matches!(
@@ -1360,6 +1403,15 @@ pub enum Arg {
 }
 
 impl Arg {
+    /// The array variable whose element the argument is, or lies in; none for a value, an item of a list and a record.
+    pub fn element_of(&self) -> Option<VarId> {
+        match self {
+            Arg::Ref(place) if !place.has_item() => place.element_of(),
+            Arg::Array(ArrayRef::Member { base, .. }) if !base.has_item() => base.element_of(),
+            Arg::Ref(_) | Arg::Item(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Array(_) | Arg::Null => None,
+        }
+    }
+
     /// The variable a place or array argument is, or is part of; none for a value.
     pub fn root(&self) -> Option<VarId> {
         match self {
@@ -1401,6 +1453,45 @@ pub enum ConvKind {
     /// variable does not change the text taken, and it is a value, never the variable itself, so no procedure or
     /// statement can change the variable through it. From a string of either kind to `STRING`.
     Copy,
+    /// Integer to integer in the edition `next`: the value, or error 6 and 0 when the believed type ([`Expr::qb`]) does
+    /// not hold it (OpenSpec change `next-numbers`, design D4).
+    Fit,
+    /// [`ConvKind::Fit`] for a slot of a built-in that takes a color: any value that a `LONG` or an `_UNSIGNED LONG`
+    /// holds, as its 32 bits.
+    FitColor,
+    /// Float to integer in the edition `next`, where the program asks for it: the value rounded half to even (`CINT`,
+    /// `CLNG`, `_ROUND`), or error 6 and 0 when the type does not hold it.
+    RoundFit,
+    /// [`ConvKind::RoundFit`], rounded down (`INT`).
+    FloorFit,
+    /// [`ConvKind::RoundFit`], rounded up (`_CEIL`).
+    CeilFit,
+    /// [`ConvKind::RoundFit`], the fraction dropped (`FIX`).
+    ChopFit,
+    /// Float to the same or another float type in the edition `next`, where the value is used: the nearest value, or error
+    /// 6 and 0 when that is infinite or no number.
+    Finite,
+}
+
+impl ConvKind {
+    /// Whether the conversion itself may raise an error.
+    pub fn may_raise(self) -> bool {
+        match self {
+            ConvKind::Fit
+            | ConvKind::FitColor
+            | ConvKind::RoundFit
+            | ConvKind::FloorFit
+            | ConvKind::CeilFit
+            | ConvKind::ChopFit
+            | ConvKind::Finite => true,
+            ConvKind::Widen
+            | ConvKind::Truncate
+            | ConvKind::RoundEven
+            | ConvKind::Nearest
+            | ConvKind::Cast
+            | ConvKind::Copy => false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1593,8 +1684,13 @@ pub enum ExprKind {
     },
     /// Both operands have the same type: the node's `ty`, except for comparisons, `_ANDALSO` and `_ORELSE`, whose
     /// operands share a type of their own and whose node is LONG. Integer overflow wraps.
+    ///
+    /// In the edition `next` an operator on whole numbers may have one signed and one `_UNSIGNED _INTEGER64` operand, and
+    /// works on their true values. `checked` says that the result may not fit the node's type: it is then error 6, and 0
+    /// (OpenSpec change `next-numbers`, design D4).
     Binary {
         op: BinOp,
+        checked: bool,
         lhs: Box<Expr>,
         rhs: Box<Expr>,
     },
@@ -1939,7 +2035,7 @@ pub enum StmtKind {
     /// `x316`), and nothing is stored when an index is outside its bounds (`DIVERGENCES-QB64PE.md` D-004).
     Assign { place: Place, value: Expr },
     /// A compound assignment whose target has an index or a key that is not a constant (`a(i) += 1`, extension
-    /// `OPASSIGN`; design 4 of `compound-assign`): each `pins` value, in order, is stored in its hidden variable,
+    /// `OPASSIGN`; design 4 of `compound-assign`), or in the edition `next` the call of `a(i), b = F()`: each `pins` value, in order, is stored in its hidden variable,
     /// every store made also after a raising value; then the [`StmtKind::Assign`] of `place`, whose indexes read
     /// those variables, as does the read of the place in `value`. One statement, so an error is serviced and
     /// resumed after all of it.
@@ -1990,6 +2086,9 @@ pub enum StmtKind {
     /// not allocated it does nothing. The array may be a dynamic member array, whose place is found as for
     /// [`StmtKind::Allocate`]. `join` as for [`StmtKind::Clear`].
     Release { array: ArrayRef, join: Join },
+    /// A `DIM` of the edition `next` that may run again (OpenSpec change `next-declarations`, design D2): the
+    /// variable gets its type's first value, zero, empty or `NOTHING`. Never an array.
+    Reset(VarId),
     /// `ERASE` of an array parameter: a [`StmtKind::Clear`] when the array passed is a static one, a
     /// [`StmtKind::Release`] when it is dynamic, which is known when the statement runs.
     EraseParam { array: VarId },
@@ -2134,6 +2233,10 @@ pub enum StmtKind {
         end: Expr,
         /// `None` without `STEP` (a step of 1).
         step: Option<Expr>,
+        /// A `FOR` the program writes in the edition `next` (OpenSpec change `next-numbers`, design D7): a step of 0 raises
+        /// error 5. With an integer counter `temp` is the counter's own type, `end` keeps its type, a fraction too, `step`
+        /// is an `_INTEGER64`, and the loop ends when the counter's type does not hold the next value.
+        exact: bool,
         body: Vec<Stmt>,
         /// 1-based source line of the `NEXT` that closes the loop.
         end_line: u32,
@@ -2198,16 +2301,25 @@ pub enum StmtKind {
         /// 1-based source line of the `END SELECT`.
         end_line: u32,
     },
-    /// `TRY` … `CATCH` … `END TRY` of the extension `TRYCATCH` (spec `language/try-blocks`): `body` runs, and when one
-    /// of its statements, or a procedure it calls, raises an error the block takes, `catch` runs instead of the
-    /// rest. No jump enters either part.
+    /// `TRY` … `CATCH` … `FINALLY` … `END TRY` of the extension `TRYCATCH` (spec `language/try-blocks`): `body` runs,
+    /// and when one of its statements, or a procedure it calls, raises an error the block takes, `catch` runs instead
+    /// of the rest. `finally` runs on every way out of the two, and nothing leaves it but its end. At least one of
+    /// `catch` and `finally` is there. No jump enters a part.
     Try {
         body: Vec<Stmt>,
-        catch: Vec<Stmt>,
-        /// 1-based source lines of the `CATCH` and the `END TRY`.
-        catch_line: u32,
+        catch: Option<TryPart>,
+        finally: Option<TryPart>,
+        /// 1-based source line of the `END TRY`.
         end_line: u32,
     },
+}
+
+/// The `CATCH` or the `FINALLY` part of a `TRY` block.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TryPart {
+    pub stmts: Vec<Stmt>,
+    /// 1-based source line of the `CATCH` or the `FINALLY`.
+    pub line: u32,
 }
 
 /// A `CASE` with its items (any of them matching runs the body) and its statements.
@@ -2224,7 +2336,8 @@ pub struct Case {
 
 /// An item of a `CASE`, compared with the selector. Every value is already converted to the type the comparison is
 /// computed in (the old compiler's: the item converted to the selector's type, a float item for an integer selector
-/// rounded half to even; then C's usual conversions); the selector is converted to it where it is narrower.
+/// rounded half to even; then C's usual conversions; in the edition `next` the type `=` compares the two in); the
+/// selector is converted to it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CaseItem {
     /// `value` (as `IS = value`) or `IS op value`; `op` is one of the six comparisons.
@@ -2315,6 +2428,12 @@ pub struct Program {
     /// specification; spec `language/arrays-and-types`, "A STATIC item with a value"): a literal of the variable's
     /// type, stored when the program starts, after the variable's allocation, and again by `CLEAR`.
     pub start_values: Vec<(VarId, Expr)>,
+    /// The variables and arrays the `COMMON` statements name, in their order: `CHAIN` hands their values to the
+    /// program it starts (measured, `verification\v106_a1_chain_common`).
+    pub commons: Vec<VarId>,
+    /// A call passes an element of an array that [`Sizing::lends`], or a member of one, by reference (OpenSpec change
+    /// `next-declarations`, design D6).
+    pub lends: bool,
     /// Every `CONST`, in source order.
     pub consts: Vec<Const>,
     /// The user types, in source order.
@@ -2345,6 +2464,9 @@ pub struct Program {
     pub shared: std::collections::HashSet<VarId>,
     /// The program's console and window.
     pub settings: Settings,
+    /// A statement of the program sets the handler of an event ([`StmtKind::OnEvent`]), which can run between any two
+    /// statements.
+    pub events: bool,
     /// Each `DIM` or `REDIM` in a procedure that made a local with the name and type of a main-module `DIM SHARED`
     /// variable: the name's span and the local (`hides-shared`, design D7 of `lints`).
     pub(crate) hidden_shared: Vec<(Span, VarId)>,
@@ -2411,6 +2533,12 @@ pub struct Settings {
     /// `$ERRORLOCATION:ON` stands in the program (design D6 of `m4-builtins-remaining`): the program records the
     /// line of each statement before it runs, for a critical error's message.
     pub error_location: bool,
+    /// The edition `next`: an error that nothing takes ends the program, after its open `FINALLY` parts, and no
+    /// question is asked (spec `compiler/editions`).
+    pub errors_end: bool,
+    /// The edition `next`: each part of a statement is evaluated once, from left to right, and the store comes last (spec
+    /// `language/evaluation-order`).
+    pub source_order: bool,
     /// The fixes the program is built with (spec `compiler/fixes`): every later stage reads them here.
     pub fixes: qb64rust_base::fixes::Fixes,
 }

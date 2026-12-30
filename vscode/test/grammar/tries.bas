@@ -5,6 +5,10 @@ Try
 ' <--- keyword.control.qb64rust
 _CATCH
 ' <------ keyword.control.qb64rust
+Finally
+' <------- keyword.control.qb64rust
+_FINALLY ' last
+' <-------- keyword.control.qb64rust
 End Try
 ' <--- keyword.control.qb64rust
 '   ^^^^ keyword.control.qb64rust
@@ -17,3 +21,5 @@ PRINT 1: TRY: ERROR 100: CATCH ' nothing
 try = catch + 1
 ' <--- - keyword.control.qb64rust
 '     ^^^^^ - keyword.control.qb64rust
+finally = 1
+' <------- - keyword.control.qb64rust

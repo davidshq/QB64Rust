@@ -9,7 +9,8 @@ use crate::index::{Indexed, SymbolIndex};
 use crate::owner::{self, Owner};
 use crate::uri::{to_path, uri_key};
 use crate::{
-    Hooks, closing, completion, definition, folding, hover, links, rename, selection, signature, symbols, tokens,
+    Hooks, closing, completion, definition, folding, hover, links, moved_files, rename, selection, signature, symbols,
+    tokens,
 };
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{
@@ -20,7 +21,7 @@ use lsp_types::request::{
     CodeActionRequest, CodeActionResolveRequest, Completion, DocumentLinkRequest, DocumentSymbolRequest,
     FoldingRangeRequest, Formatting, GotoDefinition, HoverRequest, OnTypeFormatting, PrepareRenameRequest,
     RangeFormatting, References, Rename, Request as _, SelectionRangeRequest, SemanticTokensFullRequest, Shutdown,
-    SignatureHelpRequest, WorkspaceSymbolRequest,
+    SignatureHelpRequest, WillRenameFiles, WorkspaceSymbolRequest,
 };
 use lsp_types::{
     CancelParams, CompletionList, CompletionOptions, CompletionParams, DidChangeTextDocumentParams,
@@ -138,6 +139,24 @@ pub fn capabilities() -> ServerCapabilities {
                 work_done_progress_options: lsp_types::WorkDoneProgressOptions::default(),
             },
         )),
+        // The `$INCLUDE` lines of a renamed file (`moved_files.rs`). A line may name a file of any extension, and a
+        // folder holds files, so every rename is asked about.
+        workspace: Some(lsp_types::WorkspaceServerCapabilities {
+            workspace_folders: None,
+            file_operations: Some(lsp_types::WorkspaceFileOperationsServerCapabilities {
+                will_rename: Some(lsp_types::FileOperationRegistrationOptions {
+                    filters: vec![lsp_types::FileOperationFilter {
+                        scheme: Some("file".into()),
+                        pattern: lsp_types::FileOperationPattern {
+                            glob: "**/*".into(),
+                            matches: None,
+                            options: None,
+                        },
+                    }],
+                }),
+                ..lsp_types::WorkspaceFileOperationsServerCapabilities::default()
+            }),
+        }),
         ..ServerCapabilities::default()
     }
 }
@@ -226,6 +245,8 @@ pub fn serve(conn: Connection, default_root: PathBuf, hooks: Hooks) -> Result<()
         .collect();
     let rewritable = hooks.rewritable;
     let excluded = hooks.excluded;
+    let (project, main_of) = (hooks.project_defaults, hooks.main_of);
+    let own_events = events.clone();
     let closing = start_closing(events.clone());
     let jobs = start_worker(events, hooks);
     let mut server = Server::new(conn, jobs, root, default);
@@ -234,6 +255,9 @@ pub fn serve(conn: Connection, default_root: PathBuf, hooks: Hooks) -> Result<()
     server.folders = folders;
     server.rewritable = rewritable;
     server.excluded = excluded;
+    server.project = project;
+    server.main_of = main_of;
+    server.events = own_events;
     server.closing = closing;
     server.run(&inbox)
 }
@@ -285,6 +309,11 @@ enum Event {
     Declared {
         id: RequestId,
         result: Result<Value, String>,
+    },
+    /// The answer to a request for the lines that include a renamed file.
+    WillRename {
+        id: RequestId,
+        result: Result<moved_files::Answer, String>,
     },
     Disconnected,
 }
@@ -701,6 +730,12 @@ struct Server {
     rewritable: crate::Rewritables,
     /// Whether the editor leaves a document on disk alone (`Hooks::excluded`).
     excluded: crate::Excluded,
+    /// What a settings file gives a file, and the main file it names, for `workspace/willRenameFiles`
+    /// (`Hooks::project_defaults`, `Hooks::main_of`).
+    project: crate::ProjectDefaults,
+    main_of: crate::MainOf,
+    /// The server's own events, for the thread of a `workspace/willRenameFiles`.
+    events: mpsc::Sender<Event>,
     /// The warning for a rewrite setting without effect was sent; cleared when the client's settings or the
     /// settings file change (design D6 of `format-statement-lines`).
     warned: bool,
@@ -739,6 +774,9 @@ impl Server {
             opens: 0,
             rewritable: no_rewrites,
             excluded: no_file_excluded,
+            project: crate::no_project_defaults,
+            main_of: |_| None,
+            events: mpsc::channel().0,
             warned: false,
         }
     }
@@ -776,6 +814,7 @@ impl Server {
                 Some(Event::RenameChecked { id, result }) => self.rename_checked(id, result),
                 Some(Event::Owner { doc, seq, result }) => self.owner_found(doc, seq, result),
                 Some(Event::Declared { id, result }) => self.declared_found(id, result),
+                Some(Event::WillRename { id, result }) => self.lines_found(id, result),
                 Some(Event::Disconnected) => return Err("connection closed without exit".into()),
             }
         }
@@ -1561,6 +1600,10 @@ impl Server {
                 self.declared_encoding(req);
                 return;
             }
+            WillRenameFiles::METHOD => {
+                self.will_rename(req);
+                return;
+            }
             WorkspaceSymbolRequest::METHOD => {
                 self.workspace_symbols(req);
                 return;
@@ -1631,6 +1674,67 @@ impl Server {
                 self.waiting.push(Waiting { key, doc, req });
             }
             None => self.answer(req, None, &doc),
+        }
+    }
+
+    /// `workspace/willRenameFiles { files, searchIn }`: a thread of its own reads the files, so that a request about
+    /// the code does not wait for them. `searchIn` is ours: the uri of the folder to look in (design D22 of the IDE's
+    /// `window-and-files`).
+    fn will_rename(&mut self, req: Request) {
+        let path = |u: &str| to_path(&Uri::from_str(u).ok()?);
+        let folder = field(&req.params, "searchIn").and_then(path);
+        let moves: Vec<(PathBuf, PathBuf)> = match serde_json::from_value::<lsp_types::RenameFilesParams>(req.params) {
+            Ok(p) => p
+                .files
+                .iter()
+                .filter_map(|f| Some((path(&f.old_uri)?, path(&f.new_uri)?)))
+                .collect(),
+            Err(e) => {
+                let code = ErrorCode::InvalidParams as i32;
+                self.send(Response::new_err(req.id, code, e.to_string()));
+                return;
+            }
+        };
+        let Some((first, _)) = moves.first() else {
+            self.send(Response::new_ok(req.id, Value::Null));
+            return;
+        };
+        let ask = moved_files::Ask {
+            folder: folder.unwrap_or_else(|| moved_files::search_folder(first, &self.folders)),
+            moves,
+            open: self.open_files(),
+            root: self.root.clone(),
+            default: self.default,
+            limit: moved_files::MAX_FILES,
+            project: self.project,
+            excluded: self.excluded,
+            main_of: self.main_of,
+        };
+        let events = self.events.clone();
+        std::thread::spawn(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| moved_files::find(&ask)))
+                .map_err(|e| panic_message(&*e, "looking for the lines that include a file"));
+            let _ = events.send(Event::WillRename { id: req.id, result });
+        });
+    }
+
+    /// Answers a `workspace/willRenameFiles`: its messages first, then the edits, null when there are none.
+    #[expect(
+        clippy::mutable_key_type,
+        reason = "lsp_types' WorkspaceEdit keys its changes by Uri"
+    )]
+    fn lines_found(&self, id: RequestId, result: Result<moved_files::Answer, String>) {
+        match result {
+            Ok(answer) => {
+                for (typ, message) in answer.messages {
+                    let params = ShowMessageParams { typ, message };
+                    self.send(Notification::new(ShowMessage::METHOD.into(), params));
+                }
+                let changes: HashMap<Uri, Vec<TextEdit>> = answer.edits.into_iter().collect();
+                let edit = (!changes.is_empty()).then(|| WorkspaceEdit::new(changes));
+                self.send(Response::new_ok(id, edit));
+            }
+            Err(msg) => self.send(Response::new_err(id, ErrorCode::InternalError as i32, msg)),
         }
     }
 
@@ -1962,11 +2066,11 @@ impl Server {
     /// not find (a name other than a procedure or a label) is taken from the index (design D4 of
     /// `m5b-language-features`).
     fn answer_parsed(&mut self, req: Request, key: &str, doc: &str) {
-        // Colors and selections of an older text are at the wrong places, and an editor asks for the colors only once
-        // after a change. So these two wait for the parse of the newest text, which starts at once.
+        // Colors, selections and folding of an older text are at the wrong places, and an editor asks for the colors
+        // and the folding only once after a change. So these wait for the parse of the newest text, which starts at once.
         if matches!(
             req.method.as_str(),
-            SemanticTokensFullRequest::METHOD | SelectionRangeRequest::METHOD
+            SemanticTokensFullRequest::METHOD | SelectionRangeRequest::METHOD | FoldingRangeRequest::METHOD
         ) && self.docs.contains_key(doc)
         {
             let under_way = self.latest_job.contains_key(key) || self.checks.contains_key(key);

@@ -490,7 +490,7 @@ impl Fmt<'_> {
         l
     }
 
-    /// `[BYVAL|BYREF] name[()] [AS type]`, the name as written. `BYREF` is a mark only before the name, so a
+    /// `[BYVAL|BYREF [REDIM]] name[()] [AS type]`, the name as written. `BYREF` is a mark only before the name, so a
     /// parameter named `byref` keeps its spelling.
     fn param(&self, n: Node<'_>) -> Lay {
         let mut l = Lay::new();
@@ -504,6 +504,9 @@ impl Fmt<'_> {
                 }
                 Element::Token(t) if self.is_word(t, "BYREF") && !named && before_name => {
                     l.then(&Lay(self.kw("BYREF")));
+                }
+                Element::Token(t) if self.is_word(t, "REDIM") && !named && before_name => {
+                    l.then(&Lay(self.kw("REDIM")));
                 }
                 Element::Token(t) if t.kind == Ident && !named => {
                     named = true;

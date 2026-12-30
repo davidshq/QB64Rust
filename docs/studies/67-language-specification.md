@@ -2,7 +2,7 @@
 
 **Status:** open (user, 2026-12-17: "yes, write it up as a study with the sample chapter"). Written by Claude. The
 specification itself is written, all 14 chapters (user, 2026-12-18: "finish the language specification"). The
-questions of §7 are all ruled, those on numbers in `studies\69`. Step 5 of §8 waits for the user.
+questions of §7 are all ruled, those on numbers in `studies\69`, and built. Only publishing on the website is left (§8 step 6).
 
 **Question:** what would it take to build a language specification for QB64Rust?
 
@@ -153,17 +153,17 @@ each is a question of what a modern BASIC should do. They were weighed by Kemeny
 
 | | Behavior today | What BASIC's principles say | Advice |
 |---|---|---|---|
-| Q1 | `PRINT +5` is an error, but `5 + +3` is 8 | Both standards allow a sign, `+` or `-`, at the start of a numeric expression | Ruled (user, 2026-12-18): a prefix `+` is allowed on a number everywhere, and is an error on a string |
-| Q2 | `"a" + - -"b"` is `"ab"` | Clear errors (rule 5). It can only be a slip | Ruled (user, 2026-12-18): an error, since `-` needs a number |
-| Q3 | `LONG` + `SINGLE` computes in `SINGLE`: 16777217 + 0 in a `SINGLE` prints 1.677722E+07 | "A number is a number is a number" (rule 7). The user should not have to know how many bits a `SINGLE` keeps | Compute in `DOUBLE` whenever one operand is `SINGLE` or `DOUBLE`. `SINGLE` is then a way to store a number, not to compute |
-| Q4 | Two floating-point types compare at the narrower one. `s = 2.1` is true for a `SINGLE`, but so is `d = 2.1` for a `DOUBLE` holding 2.10000001. A `SINGLE` can equal two `DOUBLE`s that differ | Rule 7 wants `s = 2.1` true. A false "equal" is a silent wrong answer | Go's rule: a written number takes the type of what it is compared with, and two variables compare in `DOUBLE` |
-| Q5 | An operation computes in one type and reports another: `i ^ .5` prints 1.414214 and `(i + 0) ^ .5` prints 1.414213562373095, with `i` an `INTEGER` holding 2 | Rule 7, and "in all cases where there is a choice between simplicity and efficiency, simplicity is chosen" | One type for both, the wide one: `_INTEGER64` for integers, and `DOUBLE` for `^` |
+| Q1 | `PRINT +5` is an error, but `5 + +3` is 8 | Both standards allow a sign, `+` or `-`, at the start of a numeric expression | Built (OpenSpec change `next-numbers`). Ruled (user, 2026-12-18): a prefix `+` is allowed on a number everywhere, and is an error on a string |
+| Q2 | `"a" + - -"b"` is `"ab"` | Clear errors (rule 5). It can only be a slip | Built (OpenSpec change `next-numbers`). Ruled (user, 2026-12-18): an error, since `-` needs a number |
+| Q3 | `LONG` + `SINGLE` computes in `SINGLE`: 16777217 + 0 in a `SINGLE` prints 1.677722E+07 | "A number is a number is a number" (rule 7). The user should not have to know how many bits a `SINGLE` keeps | Built (OpenSpec change `next-numbers`), by the rules of `studies\69` §4. The advice was: Compute in `DOUBLE` whenever one operand is `SINGLE` or `DOUBLE`. `SINGLE` is then a way to store a number, not to compute |
+| Q4 | Two floating-point types compare at the narrower one. `s = 2.1` is true for a `SINGLE`, but so is `d = 2.1` for a `DOUBLE` holding 2.10000001. A `SINGLE` can equal two `DOUBLE`s that differ | Rule 7 wants `s = 2.1` true. A false "equal" is a silent wrong answer | Built (OpenSpec change `next-numbers`), by the rules of `studies\69` §4. The advice was: Go's rule: a written number takes the type of what it is compared with, and two variables compare in `DOUBLE` |
+| Q5 | An operation computes in one type and reports another: `i ^ .5` prints 1.414214 and `(i + 0) ^ .5` prints 1.414213562373095, with `i` an `INTEGER` holding 2 | Rule 7, and "in all cases where there is a choice between simplicity and efficiency, simplicity is chosen" | Built (OpenSpec change `next-numbers`), by the rules of `studies\69` §4. The advice was: One type for both, the wide one: `_INTEGER64` for integers, and `DOUBLE` for `^` |
 | Q6 | `n + F` reads `n` before `F` runs, `s + G` reads `s` after `G` runs | The standards leave the order open. Rule 1, easy to learn, favors one rule for both | Read both before. Interpolated strings already do |
-| Q7 | `1 \ 0` raises error 11, `1 / 0` gives infinity. 1D+308 * 10 prints `INF` | Both standards make these exceptions, and ECMA-55 says all exceptions "shall be reported". ECMA-116 ends the program | Ruled (user, 2026-12-18): `/` by 0 raises error 11; measure its cost. Still open: error 6 for a fraction too large is wanted too, but Python gives infinity there, and the check has a cost: measure it first |
-| Q8 | 1D+30 in `\`, or stored in an integer, gives a wrong number with no error. So does 3D+9 stored in a `LONG` | As Q7 | Ruled (user, 2026-12-18): error 6 whenever a floating-point value does not fit the integer type it goes into; measure its cost |
-| Q9 | `2 ^ 3 ^ 2` is 64, and in a `CONST` 512. `2147483647 * 2` is -2, and in a `CONST` 4294967294 | Both standards say that `A^B^C` is `(A^B)^C` | Ruled (user, 2026-12-18): group from the left in both, as BASIC does, since the `CONST` is wrong. A lint for a chain without parentheses, since Python and JavaScript read it the other way. With Q5, the second one is 4294967294 in both |
-| Q10 | Integers wrap with no error: 300 * 300 in an `INTEGER` is 24464, and 3000000000 in a `LONG` is -1294967296 | As Q7: overflow is an exception in both standards | Raise error 6, and give wrapping a form of its own for the line that needs it (rule 3) |
-| Q11 | A fraction stored in an integer is rounded with no word: `n = 7 / 2` gives 4 and `n = 5 / 2` gives 2 | Two lines disagree. LESSONS.md says to avoid silent conversions. Rules 1 and 7 say a beginner should not have to convert by hand | A lint first, which names `CLNG`, `INT` and `\`. An error only if the study of numbers finds that it does not get in a beginner's way |
+| Q7 | `1 \ 0` raises error 11, `1 / 0` gives infinity. 1D+308 * 10 prints `INF` | Both standards make these exceptions, and ECMA-55 says all exceptions "shall be reported". ECMA-116 ends the program | Built (OpenSpec change `next-numbers`). Ruled (user, 2026-12-18): `/` by 0 raises error 11; measure its cost. Still open: error 6 for a fraction too large is wanted too, but Python gives infinity there, and the check has a cost: measure it first |
+| Q8 | 1D+30 in `\`, or stored in an integer, gives a wrong number with no error. So does 3D+9 stored in a `LONG` | As Q7 | Built (OpenSpec change `next-numbers`). Ruled (user, 2026-12-18): error 6 whenever a floating-point value does not fit the integer type it goes into; measure its cost |
+| Q9 | `2 ^ 3 ^ 2` is 64, and in a `CONST` 512. `2147483647 * 2` is -2, and in a `CONST` 4294967294 | Both standards say that `A^B^C` is `(A^B)^C` | Built (OpenSpec change `next-numbers`). Ruled (user, 2026-12-18): group from the left in both, as BASIC does, since the `CONST` is wrong. A lint for a chain without parentheses, since Python and JavaScript read it the other way. With Q5, the second one is 4294967294 in both |
+| Q10 | Integers wrap with no error: 300 * 300 in an `INTEGER` is 24464, and 3000000000 in a `LONG` is -1294967296 | As Q7: overflow is an exception in both standards | Built (OpenSpec change `next-numbers`), by the rules of `studies\69` §4. The advice was: Raise error 6, and give wrapping a form of its own for the line that needs it (rule 3) |
+| Q11 | A fraction stored in an integer is rounded with no word: `n = 7 / 2` gives 4 and `n = 5 / 2` gives 2 | Two lines disagree. LESSONS.md says to avoid silent conversions. Rules 1 and 7 say a beginner should not have to convert by hand | Built (OpenSpec change `next-numbers`), by the rules of `studies\69` §4. The advice was: A lint first, which names `CLNG`, `INT` and `\`. An error only if the study of numbers finds that it does not get in a beginner's way |
 
 **What other languages do.** Python 3.15, Go 1.24, Rust 1.99, JavaScript (Node 24), C#, Visual Basic .NET and F#
 (.NET 9) were run on 2026-12-17. Clojure, Elixir, Swift and FreeBASIC are from their documentation [8].
@@ -237,27 +237,27 @@ the chapters until the compiler does what was ruled.
 
 | | Behavior today | Advice |
 |---|---|---|
-| Q23 | `SELECT CASE` rounds a fraction to the selector's type. With an `INTEGER` of 2, `CASE 1.6` matches and `CASE IS > 1.6` does not | Ruled (user, 2026-12-18): compare as `=` and `>` do elsewhere |
+| Q23 | `SELECT CASE` rounds a fraction to the selector's type. With an `INTEGER` of 2, `CASE 1.6` matches and `CASE IS > 1.6` does not | Built (OpenSpec change `next-evaluation-order`). Ruled (user, 2026-12-18): compare as `=` and `>` do elsewhere |
 | Q33 | `a(9) = p`, a whole record, where `a` ends at 3: error 9 is raised, and `a(0)` is overwritten | Built for an assignment, in a file with `TRYCATCH` on (OpenSpec change `try-catch`). Ruled (user, 2026-12-18): store nothing, as for every other type |
 | Q36 | A statement that raises an error still stores. After `x = ASC("")`, `x` is 0, and its old value is gone | Built, in a file with `TRYCATCH` on (OpenSpec change `try-catch`, design D6 with the cost). Ruled (user, 2026-12-18): abandon the statement where the error is raised, so `x` keeps its value. Design it and measure its cost first |
-| Q25 | A `FOR` rounds its step to an integer counter's type. `STEP 1.6` counts by 2, and `STEP .5` never ends. The limit is rounded too: `FOR i = 1 TO 7 / 2` runs to 4 | Ruled (user, 2026-12-18): with an integer counter, a step that is or could be a fraction is a compile error, whose message names `\`. The limit is not rounded, so that loop stops at 3. A step of 0 raises error 5 |
-| Q32 | An `_UNSIGNED LONG` array may be passed for a `LONG` array, and 4000000000 is then read as -294967296 | Ruled (user, 2026-12-18): a compile error, since the types differ |
-| Q17 | A fraction stored in an `INTEGER` is made a `SINGLE` first. 2.5000001 gives 2 there and 3 in a `LONG` | Round the value itself, once |
-| Q28 | `&HFFFF` is -1, and `&HFFFF&` is 65535 | A number written in hexadecimal is the number written: 65535. The suffix still chooses a type |
-| Q18 | `IF .4` is true, and `IF .4 OR 0` is not, since `OR` rounds its operands | Part of the study of numbers. Until then, a lint for a fraction in `AND`, `OR` and `NOT` |
-| Q34 | In `a(F) = b(G)`, with records that hold a string, `F` and `G` are called once per part of the record. An index that differs at each call splits the record over two elements | Ruled (user, 2026-12-18), with Q6, Q21 and Q24: each part of a statement is evaluated once, from left to right, and the store comes last. So each index is evaluated once |
+| Q25 | A `FOR` rounds its step to an integer counter's type. `STEP 1.6` counts by 2, and `STEP .5` never ends. The limit is rounded too: `FOR i = 1 TO 7 / 2` runs to 4 | Built (OpenSpec change `next-numbers`). Ruled (user, 2026-12-18): with an integer counter, a step that is or could be a fraction is a compile error, whose message names `\`. The limit is not rounded, so that loop stops at 3. A step of 0 raises error 5 |
+| Q32 | An `_UNSIGNED LONG` array may be passed for a `LONG` array, and 4000000000 is then read as -294967296 | Built (OpenSpec change `next-declarations`). Ruled (user, 2026-12-18): a compile error, since the types differ |
+| Q17 | A fraction stored in an `INTEGER` is made a `SINGLE` first. 2.5000001 gives 2 there and 3 in a `LONG` | Built (OpenSpec change `next-numbers`), by the rules of `studies\69` §4. The advice was: Round the value itself, once |
+| Q28 | `&HFFFF` is -1, and `&HFFFF&` is 65535 | Built (OpenSpec change `next-numbers`), by the rules of `studies\69` §4. The advice was: A number written in hexadecimal is the number written: 65535. The suffix still chooses a type |
+| Q18 | `IF .4` is true, and `IF .4 OR 0` is not, since `OR` rounds its operands | Built (OpenSpec change `next-numbers`), by the rules of `studies\69` §4. The advice was: Part of the study of numbers. Until then, a lint for a fraction in `AND`, `OR` and `NOT` |
+| Q34 | In `a(F) = b(G)`, with records that hold a string, `F` and `G` are called once per part of the record. An index that differs at each call splits the record over two elements | Built (OpenSpec change `next-evaluation-order`). Ruled (user, 2026-12-18), with Q6, Q21 and Q24: each part of a statement is evaluated once, from left to right, and the store comes last. So each index is evaluated once |
 
 **Two rules where one would do.**
 
 | | Behavior today | Advice |
 |---|---|---|
-| Q6 | It also holds for arguments: in `s(t$, F)`, `t$` is read after `F` runs, and a number before | Ruled (user, 2026-12-18), the rule of Q34: each operand and argument is read where it stands, from left to right. A `BYREF` argument still passes the variable |
-| Q21 | `a(F) = G` evaluates `F` first; `a(F).n = G`, with `n` a number, evaluates `G` first; a string member, `F` first | Ruled (user, 2026-12-18), the rule of Q34: the indexes first, then the value, always |
-| Q24 | `SELECT CASE v` reads the variable `v` again at each `CASE`. Any other selector is evaluated once | Ruled (user, 2026-12-18), the rule of Q34: evaluate it once |
-| Q26 | After the last pass of a `FOR EACH`, the variable of an enum holds the last member. That of a list holds what the body left in it, though the spec `language/collections` says that the two are alike | Ruled (user, 2026-12-18): `FOR EACH n AS LONG IN items` may declare its variable, known only in the loop, as a `FOR` can. A variable declared before the loop holds what the body left in it, for an enum too |
+| Q6 | It also holds for arguments: in `s(t$, F)`, `t$` is read after `F` runs, and a number before | Built (OpenSpec change `next-evaluation-order`). Ruled (user, 2026-12-18), the rule of Q34: each operand and argument is read where it stands, from left to right. A `BYREF` argument still passes the variable |
+| Q21 | `a(F) = G` evaluates `F` first; `a(F).n = G`, with `n` a number, evaluates `G` first; a string member, `F` first | Built (OpenSpec change `next-evaluation-order`). Ruled (user, 2026-12-18), the rule of Q34: the indexes first, then the value, always |
+| Q24 | `SELECT CASE v` reads the variable `v` again at each `CASE`. Any other selector is evaluated once | Built (OpenSpec change `next-evaluation-order`). Ruled (user, 2026-12-18), the rule of Q34: evaluate it once |
+| Q26 | After the last pass of a `FOR EACH`, the variable of an enum holds the last member. That of a list holds what the body left in it, though the spec `language/collections` says that the two are alike | Built (OpenSpec change `next-declarations`). Ruled (user, 2026-12-18): `FOR EACH n AS LONG IN items` may declare its variable, known only in the loop, as a `FOR` can. A variable declared before the loop holds what the body left in it, for an enum too |
 | Q37 | After an error in a block's header, `RESUME NEXT` goes on after an `IF`, `WHILE` or `DO`, but into the body of a `FOR` and the tests of a `SELECT` | No longer arises: `RESUME` left `next` (user, 2026-12-26) |
-| Q35 | `DIM a(5)` makes a static array, `DIM a(2 + 3)` a dynamic one. `REDIM` of a static one compiles and then raises error 10, and so does a second run of a dynamic `DIM` | Ruled (user, 2026-12-18): two types, told apart by the declaration. `DIM a(5)` and `DIM a(n)` are fixed, `DIM a()` is resizable and has no elements yet. `REDIM` only resizes an array declared with `DIM a()`; any other is a compile error. A procedure that resizes the caller's array says so in its header (the spelling is open). Resizing while an element is passed `BYREF` raises an error. Needs a design |
-| Q13 | In a loop, `DIM n AS LONG` keeps the value of the last pass, and `DIM n AS LONG = 0` does not | Ruled (user, 2026-12-18): a `DIM` that runs gives a new variable, at its first value |
+| Q35 | `DIM a(5)` makes a static array, `DIM a(2 + 3)` a dynamic one. `REDIM` of a static one compiles and then raises error 10, and so does a second run of a dynamic `DIM` | Built (OpenSpec change `next-declarations`). Ruled (user, 2026-12-18): two types, told apart by the declaration. `DIM a(5)` and `DIM a(n)` are fixed, `DIM a()` is resizable and has no elements yet. `REDIM` only resizes an array declared with `DIM a()`; any other is a compile error. A procedure that resizes the caller's array says so in its header, `BYREF REDIM x() AS LONG`; the call stays `BYREF c()` (user, 2026-12-27). Resizing while an element is passed `BYREF` raises an error. |
+| Q13 | In a loop, `DIM n AS LONG` keeps the value of the last pass, and `DIM n AS LONG = 0` does not | Built (OpenSpec change `next-declarations`). Ruled (user, 2026-12-18): a `DIM` that runs gives a new variable, at its first value |
 
 **What a program cannot say, or may say by mistake.**
 
@@ -265,7 +265,7 @@ the chapters until the compiler does what was ruled.
 |---|---|---|
 | Q12 | A `$IF` takes a misspelled name, parentheses and `DEFINED(A)` without a word, and all are false | Built. Ruled (user, 2026-12-18): errors. `name = DEFINED` still asks whether a name is set |
 | Q14 | `DIM a, b AS LONG` makes `a` a `SINGLE`, and a FUNCTION with no type gives one. `DEFINT` and its kin change this by the first letter | Built. Ruled (user, 2026-12-18): a declaration names its type, by `AS` or a suffix, or is a compile error whose message shows the fix. `DEFINT` and the rest leave `next`. A type taken from the value, `DIM n = 5`, stays a separate idea (`someday\language.md`) |
-| Q15 | A `DIM` in a block declares its variable for the rest of the procedure, also when the block never runs | Ruled (user, 2026-12-18): known in its block only, like a counter that its `FOR` declares. Two separate blocks may use one name. A name of the surrounding code stays an error in a block |
+| Q15 | A `DIM` in a block declares its variable for the rest of the procedure, also when the block never runs | Built (OpenSpec change `next-declarations`). Ruled (user, 2026-12-18): known in its block only, like a counter that its `FOR` declares. Two separate blocks may use one name. A name of the surrounding code stays an error in a block |
 | Q16 | `STATIC n AS LONG = 5` is an error | Built. Ruled (user, 2026-12-18): allow it. The value is a constant, assigned once when the program starts |
 | Q19 | An enum value in `$"{h}"` is an error, though `PRINT h` writes its name | Built. Ruled (user, 2026-12-18): write its name there too |
 | Q20 | `CONST n AS LONG = 3` is not supported, nor are `_ANDALSO` and `_ORELSE` in a `CONST` | Built. Ruled (user, 2026-12-18): support them. `_NEGATE` came with them |
@@ -287,12 +287,15 @@ The others are small changes in `crates\sema` and the code generator.
 | 2 | The frame: `docs\specification\`, chapters 1, 2 and 7, the rule numbers, the check | The form is settled on three chapters |
 | 3 | The grammar of the whole core, and its test | The first full syntax of the language |
 | 4 | The other core chapters, each with its list of questions | Rulings a chapter at a time |
-| 5 | Conformance programs in the edition `next`, at least one per rule, expected output reviewed by hand | The judge that `next` lacks |
+| 5 | Conformance programs in the edition `next` for the gaps in the rules' tests, expected output reviewed by hand | The judge that `next` lacks |
 | 6 | The appendixes, and publishing on the website | |
 
 Steps 2 and 3 are an OpenSpec change (`AGENTS.md` working rule 11): they add a tool and a kind of test.
 
-Steps 2, 3, 4 and 6 are done, but for publishing on the website. Step 5 and the rulings of step 1 are not.
+All steps are done, but for publishing on the website. **Step 5 fills only the gaps** (user, 2026-12-29), not one
+program per rule. Of the 403 rules, 394 name a test, and the other 9 leave the behavior open on purpose. The rules of
+appendix B, where `next` differs, name a test that runs in `next`, or one of the language extension that `next` turns on.
+How these extensions meet the rules on numbers is tested by `crates\driver\tests\it\numbers\features.bas`.
 
 **Claude's time:** a rough guess is a few hours for all six steps. Writing is the small part. Most of it is reading the
 sources, about 80,000 words for the core, and running programs to check rules.

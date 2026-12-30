@@ -298,6 +298,8 @@ The number of dimensions of an array parameter SHALL be one number for the whole
 parameter, SHALL agree, wherever the call stands in the file; a disagreement SHALL be a compile error. `LBOUND`
 and `UBOUND` of the parameter SHALL NOT count among them. An array listed by `COMMON a()` or `STATIC a()` that is
 passed before anything gave it a number of dimensions SHALL have the parameter's from then on.
+In the edition `next` the requirements "A parameter that may resize the caller's array" and
+"The element type of an array argument in the edition next" SHALL hold where they say otherwise.
 
 #### Scenario: Elements changed in the procedure
 - **WHEN** `SUB fill (a() AS LONG)` sets `a(i) = i * 2` from `LBOUND(a)` to `UBOUND(a)` and is called as `fill x()`
@@ -546,7 +548,7 @@ In a file where `CALLPARENS` is off, a SUB call SHALL be read as before this cha
 
 #### Scenario: Two arguments in parentheses, extension off
 - **WHEN** a file with `CALLPARENS` off holds `Show(3, 4)`
-- **THEN** the compile fails at that line, as before this change
+- **THEN** the compile fails at that line, and the error names `CALLPARENS` and `CALL Show(…)`
 
 ### Requirement: RETURN with a value in a FUNCTION
 In a file where the language extension `RETURNVALUE` is on, `RETURN expression` in a FUNCTION SHALL give the
@@ -657,7 +659,9 @@ and store each result into the target at its place. A target SHALL be a variable
 list or a map, or a member of a record. Where `CALLPARENS` is off, the first target SHALL be a variable or a member
 of a record in one, since `Show (1), x = 5` is then a call of the old form; where it is on too, as in the edition
 `next`, the first target MAY be any of them (Q22 of the language specification; user, 2026-12-18). The call SHALL be
-made first; then each target SHALL be stored, left to right, with the conversion of an assignment.
+made first; then each target SHALL be stored, left to right, with the conversion of an assignment. In the edition
+`next` the indexes and keys of all targets SHALL be evaluated before the call, from left to right; whether an element
+exists is still checked when it is stored.
 
 #### Scenario: A value that goes round
 - **WHEN** a file with `$EXTENSIONS:RETURNVALUE` holds
@@ -672,6 +676,14 @@ made first; then each target SHALL be stored, left to right, with the conversion
 #### Scenario: An element as the first target
 - **WHEN** a file with `$EXTENSIONS:RETURNVALUE, CALLPARENS` holds `a(1), r = DivMod(17, 5)`
 - **THEN** `a(1)` holds 3 and `r` holds 2 (`verification\v96_f1_first_target`)
+
+#### Scenario: The targets' indexes in next
+- **WHEN** `a(F(1)), x = Two(F(2))` runs in `next`, where `F` prints its argument and returns it
+- **THEN** it prints ` 1  2 `
+
+#### Scenario: A target that is another target's index
+- **WHEN** `i` is 1 and `i, a(i) = DivMod(17, 5)` runs in `next`
+- **THEN** `i` is 3 and `a(1)` is 2
 
 ### Requirement: Where a call with several results may stand
 A FUNCTION with several results SHALL be called only as the right side of a statement that takes its
@@ -790,12 +802,23 @@ built-in statement or function SHALL take their arguments as before.
 The copy of an argument SHALL be made at every call, also where the procedure's body stores nothing into the
 parameter. A change made to the caller's value during the call SHALL not show in the parameter. The copy of
 a string, an array, a user type, a list or a map given as a variable, an element or a member SHALL be made when
-the procedure starts, after every argument of the call is evaluated.
+the procedure starts, after every argument of the call is evaluated. In the edition `next` the parameter SHALL
+instead hold the value the argument had when its turn came, so a FUNCTION called in a later argument does not
+change it. A `BYREF` argument SHALL still pass the variable itself.
 
 #### Scenario: The caller's value changed during the call
 - **WHEN** a file with `$EXTENSIONS:PARAMS` holds `DIM SHARED g(1 TO 3) AS LONG` with 1 in `g(1)`,
   `SUB Look (a() AS LONG)` that stores 9 into `g(1)` and then prints `a(1)`, and the line `Look g()`
 - **THEN** it prints ` 1`: the parameter is a copy taken at the call
+
+#### Scenario: A later argument changes the variable, in next
+- **WHEN** `Show(q, Change)` runs in `next`, where `q` is a record, an array, a list, a map or a string, FUNCTION `Change`
+  changes it, and `Show` prints what its first parameter holds
+- **THEN** it prints what `q` held before `Change` ran
+
+#### Scenario: A later argument changes a BYREF argument
+- **WHEN** `Show(BYREF t, Change)` runs in `next`, where `t` is `"old"` and `Change` sets it to `"new"`
+- **THEN** `Show` sees `new`
 
 ### Requirement: BYREF parameters and arguments
 Where `PARAMS` is on, a parameter of a SUB or FUNCTION MAY be written `BYREF name[suffix][()] [AS type]`. A
@@ -909,3 +932,42 @@ procedure's other parameters SHALL be copies.
 - **WHEN** a module file with `PARAMS` on exports `SUB Fill (BYREF a() AS LONG)` that stores 7 into `a(1)`,
   and a file with `PARAMS` off imports it and holds `Fill v&()` and `PRINT v&(1)`
 - **THEN** it prints ` 7`
+
+### Requirement: A parameter that may resize the caller's array
+In the edition `next`, a header MAY write `BYREF REDIM name() [AS type]`. The procedure MAY then `REDIM` the caller's
+array, and an `ERASE` there takes its elements away. The call SHALL write `BYREF name()`. Its argument SHALL be a
+resizable array, a `BYREF REDIM` parameter, or a member array marked `_DYNAMIC`; any other SHALL be a compile error at
+the argument. `BYREF name()` without `REDIM` SHALL take a fixed or a resizable array.
+
+#### Scenario: The caller's array grows
+- **WHEN** `SUB Grow (BYREF REDIM x() AS LONG)` runs `REDIM _PRESERVE x(9)`, and a program calls `Grow(BYREF b())` for
+  `DIM b() AS LONG` with bounds 0 to 3 and `b(1)` 5, and prints `UBOUND(b); b(1)`
+- **THEN** it prints ` 9  5 `
+
+#### Scenario: A fixed array
+- **WHEN** `Grow(BYREF a())` is called for `DIM a(3) AS LONG`
+- **THEN** the compile fails at the argument, and the error says to declare `a` with `DIM a() AS LONG`
+
+#### Scenario: A parameter without REDIM
+- **WHEN** `SUB Fill (BYREF x() AS LONG)` holds `REDIM x(9)`
+- **THEN** the compile fails at the `REDIM`, and the error says to write `BYREF REDIM x()` in the header
+
+#### Scenario: Passed on without REDIM
+- **WHEN** `SUB Fill (BYREF x() AS LONG)` holds `Grow(BYREF x())`
+- **THEN** the compile fails at the argument
+
+#### Scenario: REDIM without BYREF, or on a number
+- **WHEN** a header is `SUB S (REDIM x() AS LONG)` or `SUB S (BYREF REDIM x AS LONG)`
+- **THEN** the compile fails at `REDIM`
+
+#### Scenario: The edition qb64pe
+- **WHEN** a file of the edition `qb64pe` with `PARAMS` on holds the header of `Grow`
+- **THEN** the compile fails at `REDIM`, and the error says that the edition `next` has this form
+
+### Requirement: The element type of an array argument in the edition next
+In the edition `next`, the elements of an array argument SHALL have exactly the parameter's type, `_UNSIGNED` and
+`_OFFSET` included. This SHALL hold for a parameter with `BYREF` and for one that is a copy.
+
+#### Scenario: Signed and unsigned
+- **WHEN** an `_UNSIGNED LONG` array is passed to `SUB Show (a() AS LONG)` in `next`
+- **THEN** the compile fails at the argument, and the error names both types; in the edition `qb64pe` it compiles

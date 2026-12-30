@@ -1,12 +1,12 @@
 $CONSOLE:ONLY
-DIM answer AS STRING, age AS INTEGER
+DIM answer AS STRING, age AS LONG
 
 ' Ask until the answer is a whole number from 1 to 120.
 DO
     LINE INPUT "How old are you? "; answer
     PRINT
     IF IsWholeNumber(answer) THEN
-        age = VAL(answer)
+        age = VAL(answer, LONG)
         IF age >= 1 AND age <= 120 THEN EXIT DO
     END IF
     PRINT "Please type a whole number from 1 to 120."

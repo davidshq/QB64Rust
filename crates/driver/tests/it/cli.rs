@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::Duration;
 
-use support::{COMPILER_LIMIT, PROGRAM_LIMIT, run, unattended};
+use support::{COMPILER_LIMIT, PROGRAM_LIMIT, compiler, qb64rust, run, unattended};
 
 const SLICE_PROGRAM: &str = "$CONSOLE:ONLY\nx = 1 / 4\nPRINT \"x=\"; x; INSTR(3, \"hello\", \"l\")\nEND\n";
 
@@ -38,17 +38,6 @@ fn scratch(name: &str) -> Scratch {
             .tempdir()
             .unwrap(),
     )
-}
-
-fn compiler() -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
-    cmd
-}
-
-/// A run of the compiler that stops before `make` (a dump, `-z`, a report, an error), so it needs no lock.
-fn qb64rust(dir: &Path, args: &[&str]) -> Output {
-    run(compiler().current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
 }
 
 /// A run of the compiler that builds: `make` in the copy of libqb with the clone's toolchain. No lock of the clone, which
@@ -223,21 +212,19 @@ fn a_program_with_the_words_links_the_printer_screen_image_and_icon() {
 }
 
 /// The `internal/c` of the copy's folder of objects for an ordinary desktop build (OpenSpec change
-/// `libqb-build-folder`): not a wasm or coverage build's, and the newest that holds `libqb_make.o`, if an earlier
-/// toolchain left another.
+/// `libqb-build-folder`), as the driver names it for the toolchain it finds. Tests that give `--toolchain-root` build into
+/// other folders at the same time, so the newest is not always this one.
 fn desktop_objects(libqb: &Path) -> PathBuf {
-    let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    std::fs::read_dir(libqb.join(qb64rust_driver::build::BUILD_FOLDER))
-        .expect("the copy's build folder")
-        .flatten()
-        .filter(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            !name.starts_with("wasm-") && !name.contains("-coverage-")
-        })
-        .map(|e| e.path().join("internal").join("c"))
-        .filter(|c| c.join("libqb_make.o").is_file())
-        .max_by_key(|c| modified(&c.join("libqb_make.o")))
-        .expect("a folder of objects with libqb.cpp's object")
+    use qb64rust_driver::{build, toolchain};
+    let roots = build::Roots {
+        toolchain: toolchain::find(qb64rust_base::Platform::host(), None, None).expect("a C++ toolchain"),
+        qb64pe: None,
+        include: libqb.to_path_buf(),
+        libqb: libqb.to_path_buf(),
+        libqb_coverage: false,
+        emsdk: None,
+    };
+    build::objects_folder(&roots).path.join("internal").join("c")
 }
 
 /// A console program and then a window program with every feature that once named a variant of `libqb.cpp`'s object
@@ -1057,11 +1044,15 @@ fn collection_program_other_builds() {
     );
     let exe = debug_build(&d, "colls", program);
     // The first `next` after the breakpoint stops again on its line, at `colls.bas:7:13`, a row of the line with a
-    // column (`SOMEDAY.md`). Each line reached by a step is one stop.
+    // column (`SOMEDAY.md`); on Linux and macOS at `7:1`. Each line reached by a step is one stop.
+    let again = if cfg!(windows) { 13 } else { 1 };
     let mut commands = vec!["breakpoint set -f colls.bas -l 7", "run"];
     commands.extend(["next"; 7]);
     let out = support::lldb(&exe, &commands);
-    let mut lines = vec!["QBMAIN colls.bas:7:1".to_string(), "QBMAIN colls.bas:7:13".to_string()];
+    let mut lines = vec![
+        "QBMAIN colls.bas:7:1".to_string(),
+        format!("QBMAIN colls.bas:7:{again}"),
+    ];
     lines.extend((8..=13).map(|l| format!("QBMAIN colls.bas:{l}:1")));
     assert_eq!(stops(&out), lines, "{out}");
 }
@@ -1710,6 +1701,66 @@ fn generate_cpp_only() {
         assert!(temp.join(f).is_file(), "{f}");
     }
     assert!(!d.join(default_exe("p")).exists());
+}
+
+/// `-z` builds no program, so an earlier one stays when the source has an error; a build removes it.
+#[test]
+fn generate_cpp_only_keeps_an_earlier_program() {
+    let d = scratch("z-stale");
+    std::fs::write(d.join("p.bas"), "PRINT 1 +\n").unwrap();
+    let exe = write_stale(&d, "p");
+    for args in [&["-z", "p.bas"][..], &["-z", "-f:NoSuch=1", "p.bas"]] {
+        assert_eq!(qb64rust(&d, args).status.code(), Some(1), "{args:?}");
+        assert!(exe.is_file(), "{args:?}");
+    }
+    assert_eq!(qb64rust(&d, &["p.bas"]).status.code(), Some(1));
+    assert!(!exe.exists());
+}
+
+/// The names in a folder, in order.
+fn names_in(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// `--check` prints what `-z` finds, and writes and removes no file (spec `compiler/cli`, "Check only").
+#[test]
+fn check_writes_nothing() {
+    let d = scratch("check");
+    std::fs::write(d.join("p.bas"), SLICE_PROGRAM).unwrap();
+    let exe = default_exe("p");
+    std::fs::write(d.join(&exe), "an older program").unwrap();
+    let before = names_in(&d);
+    let o = qb64rust(&d, &["--check", "p.bas"]);
+    assert_eq!((o.status.code(), stdout(&o).as_str()), (Some(0), ""));
+    assert_eq!(names_in(&d), before);
+
+    std::fs::write(d.join("p.bas"), "x = 1\nPRINT 1 +\n").unwrap();
+    let o = qb64rust(&d, &["--check", "p.bas"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(stdout(&o).starts_with("p.bas:2:"), "{}", stdout(&o));
+    assert_eq!(names_in(&d), before);
+
+    std::fs::write(d.join("p.bas"), "CONST c = 2 ^ 3 ^ 2\nPRINT c\n").unwrap();
+    let o = qb64rust(&d, &["--check", "-w", "p.bas"]);
+    assert_eq!(o.status.code(), Some(0));
+    assert!(stdout(&o).contains("warning:"), "{}", stdout(&o));
+
+    for other in [&["-z"][..], &["-o", "q.exe"], &["-p"], &["-y"], &["--dump", "ir"]] {
+        let args = [&["--check", "p.bas"], other].concat();
+        let o = qb64rust(&d, &args);
+        assert!(!o.status.success(), "{args:?}");
+        assert!(
+            stdout(&o).contains("--check writes no file"),
+            "{args:?}: {}",
+            stdout(&o)
+        );
+    }
+    assert_eq!(names_in(&d), before);
 }
 
 /// `--print-build-inputs` (design D1 of `testing-reset`, D6 of `own-libqb`): the program's half of the build's key
@@ -3708,6 +3759,7 @@ fn only_used_embedded_files_are_built_in() {
 /// program using only that built-in would not link. One program asks for every part, so that `make` builds each
 /// part's object; it is built, not run. The object of each flag is read from `build.mk`.
 #[test]
+#[ignore = "builds a program"]
 fn own_parts_hold_the_builtins_that_ask_for_them() {
     use qb64rust_driver::build::OWN_PARTS;
     let d = scratch("own-parts");
@@ -3800,6 +3852,7 @@ fn own_parts_hold_the_builtins_that_ask_for_them() {
 /// call `sub_shell`.
 #[test]
 #[cfg(windows)]
+#[ignore = "builds a program"]
 fn chain_compiles_its_shell_call() {
     let d = scratch("chain-shell");
     std::fs::write(d.join("p.bas"), "$CONSOLE:ONLY\nIF 0 THEN CHAIN \"x\"\nSYSTEM\n").unwrap();
@@ -4048,6 +4101,53 @@ fn build_and_run_tracing(d: &Path, program: &str, rows: &str) -> String {
         "the rows of DIVERGENCES-QB64PE.md the program took"
     );
     stdout(&run).replace("\r\n", "\n")
+}
+
+/// Spec `language/builtin-statements`, "CHAIN", scenario "Three programs": the `COMMON` values pass from `a` through
+/// `b`, which lists arrays it never gives bounds, to `c`. The fixed-length strings are D-133. On Linux and macOS
+/// `CHAIN` does nothing.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn chain_passes_common_through_a_program_without_bounds() {
+    let d = scratch("chain3");
+    let common = "$CONSOLE:ONLY\nCOMMON n AS LONG, s() AS STRING, m() AS INTEGER, f() AS STRING * 3, last AS STRING\n";
+    let bodies = [
+        (
+            "a",
+            "DIM s(1 TO 2) AS STRING, m(1, 2) AS INTEGER, f(1) AS STRING * 3\nn = 1: s(1) = \"one\": m(0, 0) = 5\n\
+             m(1, 2) = -7: f(1) = \"xyz\": last = \"end\"\nCHAIN \"b\"\n",
+        ),
+        ("b", "n = n + 1\nCHAIN \"c\"\n"),
+        (
+            "c",
+            "OPEN \"out.tmp\" FOR OUTPUT AS #1\nPRINT #1, n; \"[\"; s(1); \"][\"; s(2); \"]\"; UBOUND(s); m(0, 0); m(1, 2);\n\
+             PRINT #1, UBOUND(m, 2); f(1); last\nCLOSE\nNAME \"out.tmp\" AS \"out.txt\"\n",
+        ),
+    ];
+    for (name, body) in bodies {
+        let (bas, exe) = (format!("{name}.bas"), d.join(format!("{name}.exe")));
+        std::fs::write(d.join(&bas), format!("{common}{body}SYSTEM\n")).unwrap();
+        let o = qb64rust_build(&d, &["-q", "-x", &bas, "-o", exe.to_str().unwrap()]);
+        assert!(o.status.success(), "{}", stdout(&o));
+    }
+    let o = run(
+        unattended(&d.join("a.exe")).current_dir(&d),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    assert!(o.status.success(), "{}", stdout(&o));
+    // `CHAIN` ends its program at once, so the last one is still running.
+    let out = d.join("out.txt");
+    for _ in 0..200 {
+        if out.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let text = std::fs::read(&out).expect("the last program wrote its file");
+    assert_eq!(text.trim_ascii_end(), b" 2 [one][] 2  5 -7  2 xyzend");
 }
 
 /// A `--coverage` build (spec `compiler/cli`, "Coverage build"): three statements, the second inside a false `IF`,
@@ -6476,6 +6576,90 @@ fn dap_stop_on_entry() {
     assert_eq!(dap.finish().code(), Some(0));
 }
 
+/// "Stop on entry with many variables": more setup than the adapter steps through.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_stop_on_entry_with_many_variables() {
+    use serde_json::json;
+    let d = scratch("dap-entry-many");
+    let arrays: String = (0..150).map(|i| format!("DIM SHARED a{i}(10) AS LONG\n")).collect();
+    let exe = debug_build(&d, "many", &format!("$CONSOLE:ONLY\n{arrays}x = 1\nPRINT x\nSYSTEM\n"));
+    let mut dap = dap_launch(&exe, &[], &[], json!({"stopOnEntry": true}));
+    let (s, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("entry", "Main module", 152));
+    dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+    dap.event("exited");
+    dap.ok("disconnect", json!({}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
+/// "Stop on entry at a breakpoint": with a breakpoint of each kind on the first statement, in straight code and in a
+/// loop, the program stops there once at its start, and later where the breakpoint says.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_stop_on_entry_at_a_breakpoint() {
+    use serde_json::json;
+    let d = scratch("dap-entry-breakpoint");
+    let straight = debug_build(&d, "straight", "$CONSOLE:ONLY\nx = x + 1\nPRINT x\nSYSTEM\n");
+    // Four passes, `x` from 0 to 3 at line 3.
+    let around = debug_build(&d, "loop", "$CONSOLE:ONLY\nDO\nx = x + 1\nLOOP UNTIL x > 3\nSYSTEM\n");
+    let (plain, never) = (json!({}), json!({"condition": "x = 99"}));
+    let (log, second) = (json!({"logMessage": "x is {x}"}), json!({"hitCondition": "2"}));
+    let cases = [
+        (&straight, 2, &plain, vec!["breakpoint"], 0),
+        (&straight, 2, &never, vec!["entry"], 0),
+        (&straight, 2, &log, vec!["entry"], 1),
+        (&straight, 2, &second, vec!["entry"], 0),
+        (&around, 3, &plain, vec!["breakpoint"; 4], 0),
+        (&around, 3, &never, vec!["entry"], 0),
+        (
+            &around,
+            3,
+            &json!({"condition": "x = 2"}),
+            vec!["entry", "breakpoint"],
+            0,
+        ),
+        (&around, 3, &log, vec!["entry"], 4),
+        (
+            &around,
+            3,
+            &second,
+            vec!["entry", "breakpoint", "breakpoint", "breakpoint"],
+            0,
+        ),
+    ];
+    for (exe, line, kind, stops, messages) in cases {
+        let mut breakpoint = kind.clone();
+        breakpoint["line"] = json!(line);
+        let mut cmd = compiler();
+        cmd.current_dir(exe.parent().unwrap()).arg("dap");
+        let mut dap = support::dap::Dap::start(cmd);
+        dap.ok("initialize", json!({"adapterID": "qb64rust"}));
+        let launch = dap.send("launch", json!({"program": exe, "noPrompt": true, "stopOnEntry": true}));
+        dap.event("initialized");
+        dap.ok(
+            "setBreakpoints",
+            json!({"source": {"path": exe.with_extension("bas")}, "breakpoints": [breakpoint]}),
+        );
+        dap.ok("configurationDone", json!({}));
+        assert_eq!(dap.response(launch)["success"], true);
+        for stop in stops {
+            let (s, reason, _, at) = dap_stop(&mut dap);
+            assert_eq!((reason.as_str(), at), (stop, line), "{breakpoint}");
+            dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+        }
+        dap.event("exited");
+        assert!(dap.drain_events("stopped").is_empty(), "one more stop: {breakpoint}");
+        let said = dap.drain_events("output");
+        let logged = said
+            .iter()
+            .filter(|o| o["body"]["output"].as_str().is_some_and(|t| t.starts_with("x is ")));
+        assert_eq!(logged.count(), messages, "{breakpoint}");
+        dap.ok("disconnect", json!({}));
+        assert_eq!(dap.finish().code(), Some(0));
+    }
+}
+
 /// Spec `editor/debug-adapter`, "A debug build can be debugged after its objects are gone" (task 5.2 of `m8-macos`):
 /// on macOS a debug build writes `<exe>.dSYM`, and with the build folder removed a breakpoint by line still stops
 /// there; a plain build removes the `.dSYM` and writes none.
@@ -6921,9 +7105,79 @@ fn dap_pause_and_disconnect() {
     assert!(!alive, "the program ended with the session");
 }
 
+/// "One thread, the program's", scenario "Pause while the program waits": the line, a variable's value and a step, in a
+/// loop with `_LIMIT` in a SUB. On Windows `lldb` must be given the DLLs of the wait first (`waits.rs`).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_pause_while_the_program_waits() {
+    use serde_json::json;
+    let d = scratch("dap-wait");
+    let exe = debug_build(
+        &d,
+        "waits",
+        "$CONSOLE:ONLY\nCALL turn\nSUB turn\nk = 41\nDO\n_LIMIT 2\nk = k + 1\nk = k - 1\nLOOP\nEND SUB\n",
+    );
+    // At the loop once, so that the program is known to run; then only pauses stop it.
+    let mut dap = dap_launch(&exe, &[], &[6], json!({}));
+    let (s, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("breakpoint", "SUB turn", 6));
+    let thread = s["body"]["threadId"].clone();
+    let bas = exe.with_file_name("waits.bas");
+    dap.ok("setBreakpoints", json!({"source": {"path": bas}, "breakpoints": []}));
+    for pause in 0..2 {
+        dap.ok("continue", json!({"threadId": thread}));
+        std::thread::sleep(Duration::from_millis(250));
+        dap.ok("pause", json!({"threadId": thread}));
+        let (_, reason, name, line) = dap_stop(&mut dap);
+        assert_eq!(
+            (reason.as_str(), name.as_str(), line),
+            ("pause", "SUB turn", 6),
+            "pause {pause}"
+        );
+        let st = dap.ok("stackTrace", json!({"threadId": thread}));
+        let frame = st["stackFrames"][0]["id"].clone();
+        assert_eq!(st["stackFrames"][1]["line"], 2, "{st}");
+        let k = dap.ok(
+            "evaluate",
+            json!({"expression": "k", "frameId": frame, "context": "watch"}),
+        );
+        assert_eq!(k["result"], "41");
+        dap.ok("next", json!({"threadId": thread}));
+        let (_, reason, name, line) = dap_stop(&mut dap);
+        assert_eq!((reason.as_str(), name.as_str(), line), ("step", "SUB turn", 7));
+    }
+    dap.ok("disconnect", json!({"terminateDebuggee": true}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
+/// `stepOut` from a pause in a SUB's wait ends at the line after the `CALL`, as from a breakpoint (spec "Stepping by
+/// BASIC line").
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_step_out_of_a_wait() {
+    use serde_json::json;
+    let d = scratch("dap-wait-out");
+    let program = "$CONSOLE:ONLY\nCALL turn\nk = 2\nDO\n_LIMIT 5\nLOOP\nSUB turn\nn = 5\n_DELAY 3\nEND SUB\n";
+    let exe = debug_build(&d, "waitout", program);
+    let mut dap = dap_launch(&exe, &[], &[8], json!({}));
+    let (s, ..) = dap_stop(&mut dap);
+    let thread = s["body"]["threadId"].clone();
+    dap.ok("continue", json!({"threadId": thread}));
+    std::thread::sleep(Duration::from_millis(400));
+    dap.ok("pause", json!({"threadId": thread}));
+    let (_, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("pause", "SUB turn", 9));
+    dap.ok("stepOut", json!({"threadId": thread}));
+    let (_, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("step", "Main module", 3));
+    dap.ok("disconnect", json!({"terminateDebuggee": true}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
 /// A prompt without a line end reaches a pipe before the program waits for its answer (D-132; spec
 /// `language/console-and-window`, "A prompt arrives before its answer"), as an editor that shows a program's output needs.
 #[test]
+#[ignore = "builds a program"]
 fn a_prompt_reaches_a_pipe_before_its_answer() {
     use std::io::{Read as _, Write as _};
     let d = scratch("prompt-pipe");
@@ -7206,6 +7460,8 @@ fn report_warnings_counts_by_code() {
          0      0  chr-above-127\n       \
          0      0  hides-standard-module\n       \
          0      0  gosub-no-return\n       \
+         0      0  power-chain\n       \
+         0      0  computed-equality\n       \
          0      0  unused-variable\n       \
          0      0  empty-select\n       \
          0      0  duplicate-const\n       \
@@ -8179,6 +8435,13 @@ fn format_call_parens() {
     );
     std::fs::write(d.join("qb64rust.toml"), "[format]\ncall-parens = true\n").unwrap();
     assert!(formatted(&d, &[]).unwrap().starts_with(want), "the file");
+    let want = "Dim n As Long\r\nCall Show(3, 4)\r\nCall Bump(n)\r\nCall Show(1, 2)\r\nCall Bump((n))\r\n";
+    std::fs::write(
+        d.join("qb64rust.toml"),
+        "[format]\ncall-parens = true\ncall-keyword = true\n",
+    )
+    .unwrap();
+    assert!(formatted(&d, &[]).unwrap().starts_with(want), "with CALL");
 }
 
 /// A rewrite setting while `AutoIndent` or `AutoLayout` is off (spec `compiler/format`, "A rewrite setting without

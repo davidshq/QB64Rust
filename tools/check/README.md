@@ -190,7 +190,7 @@ restore per run, however many VM steps.
   `corpus-list`, `builtins` and `counts`, read those on the host. A re-judge runs on the host.
 
 **The place is part of a result.** A step's record holds `"where"`, and its fingerprint holds the VM when it ran
-there, with the files of `tools\winvm\` that take part in a step: `suites.ps1`, `step.ps1` and `outputs.py`. So a pass on the host never stands for a run in the VM, and the other way
+there, with the files of `tools\winvm\` that take part in a step: `suites.ps1`, `ready.ps1`, `step.ps1` and `outputs.py`. So a pass on the host never stands for a run in the VM, and the other way
 round. `just status` says "in the VM" for such a pass.
 
 **On GitHub's runners** (OpenSpec change `merge-on-github`). When `GITHUB_ACTIONS` is set, every step has the

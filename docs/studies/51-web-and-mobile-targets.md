@@ -15,39 +15,36 @@ What this rests on:
 - QBJS's README and two wiki pages, read 2026-11-15, not run.
 - This repo's `libqb\` copy and `crates\`, read.
 - `studies\03` (the runtime) and `SOMEDAY.md`.
-- Civil War Strategy's repo at `69e0cec` plus the user's uncommitted edits, read 2026-11-15.
+- Civil War Strategy's repo at `569e8a3`, read 2026-12-27.
 - Web searches on browsers, tools and hosting. Each fact from them carries its source where it is used. The
   same links are in section 11.
 
-When this was written, nothing here was built or measured. The parts that are built now moved on 2026-11-29 to
-`archive\51-web-and-mobile-targets-completed.md`, under the same headings: §2 to §4, §5.2, §5.3, §5.5, §5.6,
-§6.1, §6.2, §6.4, the rows W0 to W2 of §8, questions 1 to 4 of §10 and the SDK measurements of "Still open".
-A section number missing here is there.
+The parts that are built are in `archive\51-web-and-mobile-targets-completed.md`, under the same headings: §2 to
+§4, §5.2, §5.3, §5.5, §5.6, §6.1, §6.2, §6.4, the rows W0 to W2 of §8, the panel's views on them (§9), questions 1
+to 4 of §10 and the SDK measurements of "Still open". A section number missing here is there. How the target works
+now is in `docs\reference\chapters\wasm-target.md`.
 On 2026-11-16 the statements first marked "general knowledge" were checked in sources (`AGENTS.md` working
 rule 17). Those that no source confirmed are marked "unchecked", each with the reason.
 
 ## 1. Summary
 
-- **Build the web target from the same C++ and the same libqb, compiled with Emscripten to WebAssembly.** The
-  front end, the IR and `codegen-cpp` stay as they are. QB64pe fidelity, the project's purpose, carries over
-  almost unchanged. The work is in libqb, as edit files, and in the driver.
-- **The alternatives were weighed** (section 4): Cheerp, plain `clang` with our own browser glue, Emscripten's
-  JavaScript output, running the native build in an x86 emulator in the browser, a runtime rewritten in Rust,
-  our own JavaScript output, and QBJS. None keeps libqb and gives a browser window, sound and input with less
-  work.
-- **A WebAssembly game is a folder of static files**: an `.html` page, a `.js` loader, the `.wasm` code and the
-  game's data. Any web host can serve it. There is one condition: libqb runs on threads, and a page gets threads
-  only when it is served with two HTTP headers (section 6). Netlify, Cloudflare Pages and your own server can
-  send them. GitHub Pages needs a workaround script. itch.io has a setting, but the header it sends does not
-  work in Safari, so a threaded game there would likely not run on iPhones (§6.3).
-- **The first step is cheap and gives an answer:** build the 4158 `$CONSOLE:ONLY` programs of `verification\`
-  for WebAssembly and run them under Node against their recordings.
+- **The web target is the same C++ and the same libqb, compiled with Emscripten to WebAssembly** (`--target
+  wasm`). The front end, the IR and `codegen-cpp` are shared with the desktop. The target is experimental.
+- **The alternatives were weighed** (section 4, archived): Cheerp, plain `clang` with our own browser glue,
+  Emscripten's JavaScript output, running the native build in an x86 emulator in the browser, a runtime rewritten
+  in Rust, our own JavaScript output, and QBJS. None keeps libqb and gives a browser window, sound and input with
+  less work.
+- **A WebAssembly game is a folder of static files**, which the build writes as `build\web`: `index.html`, a `.js`
+  loader, the `.wasm` code, the game's data, and two files that help with threads. Any web host can serve it. There
+  is one condition: libqb runs on threads, and a page gets threads only when it is served with two HTTP headers
+  (section 6). Your own server can send them. Netlify and Cloudflare Pages read them from the folder's `_headers`
+  file. On GitHub Pages the page's own service worker adds them. itch.io has a setting, but the header it sends does
+  not work in Safari, so a threaded game there would likely not run on iPhones (§6.3).
 - **On a phone, the web build is the app.** It runs in the phone's browser and can be installed to the home
   screen. A store wrapper puts the same build in the stores. The real work for phones is input and screen size,
   not native code. Civil War Strategy needs a touch key bar, tappable menus and a way to type one name
   (section 7.3).
-- **Two things must be fixed for any of this:** libqb's thread handshakes, which rely on x86 memory order, and
-  the front end's assumption that every target is 64-bit.
+- **No phone and no Safari has been tried**, and the phone steps (P1 to P3) are not built.
 
 ## 5. The web target in detail (option A)
 
@@ -57,28 +54,30 @@ libqb already runs the BASIC program on its own thread (`QBMAIN`), with the wind
 thread, and a timer thread and a housekeeping thread (`MAIN_LOOP`) beside them (`studies\03` §1.1). That maps
 onto the browser well:
 
-- The page's main thread runs GLFW's callbacks and drawing through `emscripten_set_main_loop`.
+- The page's main thread runs GLFW's callbacks and drawing through `emscripten_set_main_loop_arg`, one pass per
+  frame (`MainLoopPass`, `glut-emu.cpp`).
 - `QBMAIN`, the timer thread and `MAIN_LOOP` are Web Workers (Emscripten's threads). A worker may block and
   spin. So `INKEY$` loops, `SLEEP`, `INPUT` and the spin handshakes keep working as they do natively, without
-  freezing the page.
+  freezing the page. The handshakes' flags are `std::atomic` on every platform (`DECISIONS.md` 2026-11-20).
 - libqb starts its threads in `main()` and expects them to run at once (`studies\03` §1.2). Emscripten's
   [threads page](https://emscripten.org/docs/porting/pthreads.html) says that creating a new Web Worker
   "requires returning the main event loop", and that a pool (`PTHREAD_POOL_SIZE`) "creates the Web Workers
-  before main is called". So the build sets a pool large enough for `QBMAIN`, the timer, `MAIN_LOOP`,
-  miniaudio's thread and libcurl's, if HTTP is ever mapped: about 4 to 6.
+  before main is called". So a page is linked with a pool of 8, and a console program for Node with 4
+  (`libqb\Makefile`).
 - The same page says that blocking on the browser's main thread is "a busy-wait … which can make the browser
-  tab unresponsive". In libqb, the main thread waits for `QBMAIN` only to run `SUB _GL` (`studies\03` §1.5), and
-  `SUB _GL` is not available on the web (§5.5). Every other wait is on a worker.
-- The page also lists what threads cannot do: no POSIX signals and no `fork()`. libqb installs `SIGFPE` and
-  `SIGSEGV` handlers in `QBMAIN` (`studies\03` §1.2). The division handler is only a backstop, because
-  `qb_safe_idiv` raises the error itself (`studies\03-runtime-library-qb64pe.md` §9.2 item 11). On the web the handlers are left out.
+  tab unresponsive". One such wait is left: a `$SCREENHIDE` program's page spins until `_SCREENSHOW`
+  (`docs\todo\someday\runtime-and-platforms.md`). The main thread's other wait on the desktop is for `SUB _GL`
+  (`studies\03` §1.5), which the target rejects (§5.5).
+- The page also lists what threads cannot do: no POSIX signals and no `fork()`. `QBMAIN` still installs its
+  `SIGFPE` and `SIGSEGV` handlers on this target (`qbx.cpp`). The division handler is only a backstop, because
+  `qb_safe_idiv` raises the error itself (`studies\03-runtime-library-qb64pe.md` §9.2 item 11).
 
 The cost is hosting: threads need two HTTP headers (§6.2).
 
 The other way is one thread with **Asyncify** or **JSPI**. The whole program runs on the main thread and is
 suspended at each wait (`evnt()`, `INKEY$`, `_LIMIT`, `_DISPLAY`, `SLEEP`). It needs no headers. But a loop
-that waits without such a call freezes the tab. Civil War Strategy's `menu_wait_key$` (`ui\menu.bm` line 222)
-is `DO: pressed$ = INKEY$: LOOP WHILE pressed$ = ""`, so `INKEY$` itself would have to suspend. Asyncify adds
+that waits without such a call freezes the tab. A program that waits with `DO: pressed$ = INKEY$: LOOP WHILE
+pressed$ = ""` and no `_LIMIT` is common, so `INKEY$` itself would have to suspend. Asyncify adds
 "both code size and slowness", "usually not extreme, something like 50% or so"; JSPI does not
 ([Emscripten: Asyncify](https://emscripten.org/docs/porting/asyncify.html)). JSPI ships in Chrome 137 and later
 ([Chromium intent to ship](https://groups.google.com/a/chromium.org/g/blink-dev/c/w_jCD4gf7Bc),
@@ -86,8 +85,8 @@ is `DO: pressed$ = INKEY$: LOOP WHILE pressed$ = ""`, so `INKEY$` itself would h
 Firefox 153 and Safari has it in the beta of Safari 27
 ([OpenReplay](https://blog.openreplay.com/jspi-javascript-wasm-bridge/)). That summary is secondhand.
 
-**Recommendation:** threads first. They match libqb's design and need no change to how the generated code
-waits. Keep JSPI as a later option for hosts that cannot send the headers, once Firefox and Safari ship it.
+**What is built:** threads. They match libqb's design and need no change to how the generated code
+waits. JSPI stays a later option for hosts that cannot send the headers, once Firefox and Safari ship it.
 
 #### What a one-thread build would cost
 
@@ -114,8 +113,13 @@ change in libqb, as edits behind a build flag:
 - **Sound.** Whether miniaudio's Web Audio backend plays without threads was not checked.
 
 That is about 15 to 25 places in `libqb.cpp`, `qbx.cpp` and `libqb\src`. In Claude's time it is two to four
-sessions after W1. The larger cost stays: two forms of the runtime, so every browser test runs twice, and
+sessions. The larger cost stays: two forms of the runtime, so every browser test runs twice, and
 every later libqb edit near a wait is written twice.
+
+`studies\75` §6 item 1 describes a cheaper shape, taken from how QBooster works. The program yields when it reads
+keys, the mouse or `TIMER` once a frame's time has passed since the last yield, and the Asyncify list holds only
+the functions that can reach a yield. The estimate above does not count that. Whether to follow it is not decided
+(`studies\75` §8, question 2).
 
 The suspension itself is JSPI or Asyncify. JSPI is in Chrome 137 and later. Mozilla posted an intent to turn
 it on by default in Firefox 153, on 2026-06-10
@@ -129,13 +133,13 @@ Which hosts need it:
 | Host | Threaded build | One-thread build needed? |
 |---|---|---|
 | Your own server, Netlify, Cloudflare Pages | Works: the host sends the two headers | No |
-| GitHub Pages | Works with `coi-serviceworker` (§6.3), one reload on the first visit | No |
+| GitHub Pages | Works: the page's own service worker, `qb64rust-sw.js`, adds the headers, with one reload on the first visit (tried 2026-11-28) | No |
 | itch.io | Works in Chrome and Firefox; likely not in Safari or on iPhones (§6.3, not tested) | Yes, for Safari |
 | An app's web view (Capacitor, §7.1) | Reports say the headers do not take effect | Yes, or a local server inside the app |
 
-**Recommendation (Claude, 2026-11-19): do not build it now, and decide after W1.** By then a threaded game
-exists and can be tried on itch.io in Safari, which settles the one case that is uncertain. Nothing in W0 or
-W1 makes the one-thread build harder, provided W1 adds no new spin handshake.
+**Recommendation (Claude, 2026-11-19): do not build it before a threaded game has been tried on itch.io in
+Safari**, which settles the one case that is uncertain. That try is still to be made. The build is a `SOMEDAY.md`
+row (user, 2026-11-28).
 
 The panel, with the web platform and mobile engineers of §9:
 
@@ -153,26 +157,28 @@ The panel, with the web platform and mobile engineers of §9:
 
 ### 5.4 Sound, files, input
 
-- **Sound:** miniaudio's Web Audio backend. Browsers block audio started "in a tab which has not yet had any
-  user interaction", and Web Audio's `start()` outside an input event "is subject to autoplay rules"
-  ([MDN: Autoplay guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay)). So the page shows "click to start" or starts audio at the first input.
-- **Files:** a virtual file system. The program's own files are packed with it (Emscripten's `--preload-file`)
-  and appear in the folder that libqb changes to at start. Written files go to the browser's storage, so that
-  saved games survive a reload. The list of files to pack goes in `qb64rust.toml`; `$EMBED` already covers
-  single files.
-- **Keyboard and mouse:** GLFW's port maps browser events. Some keys, such as Escape, Alt+Tab and Ctrl+N,
-  "are typically captured by the user agent or the underlying operating system" and may never reach the
-  program. The experimental Keyboard Lock API can claim some of them in full screen
-  ([MDN: Keyboard API](https://developer.mozilla.org/en-US/docs/Web/API/Keyboard_API)). `_FULLSCREEN` maps to the browser's fullscreen
-  request, which needs a click or a key press.
-- **Gamepads:** the port lists "joystick/gamepad" among its features
-  ([emscripten-glfw](https://github.com/pongasoft/emscripten-glfw)), so libqb's game controller code may need
-  only a backend for it. That backend was not looked at.
-- **Touch:** the port supports touch since 3.4.0.20250209 (same README). Whether a touch reaches libqb as a
-  mouse click is tested in P1 (§7.2).
-- **Clipboard:** text through the browser's clipboard API. It is asynchronous, and a read needs a recent user
-  action, a permission or a "Paste" prompt, which differ by browser
-  ([MDN: Clipboard API](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API)). First cut: `_CLIPBOARD$` reads what the program itself set.
+- **Sound:** miniaudio's Web Audio backend, in a page only; Node has none. Browsers block audio started "in a tab
+  which has not yet had any user interaction", and Web Audio's `start()` outside an input event "is subject to
+  autoplay rules" ([MDN: Autoplay guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay)). So
+  the page starts the sound at the player's first click, touch or key other than Escape.
+- **Files:** a virtual file system. The files that `[build]` `copy` of `qb64rust.toml` lists are packed into
+  `<name>.data` and unpacked into the program's folder before it starts. What the program writes there is saved to
+  the browser's storage (IndexedDB) every second and when the page is hidden, so saved games survive a reload.
+- **Keyboard and mouse:** the GLFW that ships in the Emscripten SDK (`-sUSE_GLFW=3`) maps browser events. The page
+  keeps the browser from acting on F1 to F4, F6 to F10, the arrows, PgUp, PgDn, Home and End. Some keys, such as
+  Escape, Alt+Tab and Ctrl+N, "are typically captured by the user agent or the underlying operating system" and may
+  never reach the program. The experimental Keyboard Lock API can claim some of them in full screen
+  ([MDN: Keyboard API](https://developer.mozilla.org/en-US/docs/Web/API/Keyboard_API)); it is not used.
+  `_FULLSCREEN` asks for the browser's full screen, which it grants at a click or a key press.
+- **Gamepads:** not built. `_DEVICES`, `STICK`, `STRIG` and the other words of game controllers are compile errors
+  on this target. The SDK's GLFW reads the browser's gamepads (`libglfw.js`), so libqb's controller code may need
+  only a backend for it.
+- **Touch:** the SDK's GLFW turns the first finger on the canvas into the mouse, with the left button, and ignores
+  other fingers (`onMousemove` and `onMouseButtonChanged` in `libglfw.js`, release 7.0.0). So a tap should reach a
+  program as a click. That is read, not tried on a device.
+- **Clipboard:** not built. `_CLIPBOARD$` and `_CLIPBOARDIMAGE` are compile errors on this target. The browser's
+  clipboard API is asynchronous, and a read needs a recent user action, a permission or a "Paste" prompt, which
+  differ by browser ([MDN: Clipboard API](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API)).
 
 ## 6. What it takes to put a WebAssembly game on the web
 
@@ -182,12 +188,15 @@ The panel, with the web platform and mobile engineers of §9:
 |---|---|---|
 | Your own server (nginx, Apache, Caddy) | Yes: two lines of configuration | Full control |
 | Netlify, Cloudflare Pages | Yes: a `_headers` file in the folder ([Wasmer's guide](https://docs.wasmer.io/sdk/wasmer-js/how-to/coop-coep-headers), [engineered.at](https://engineered.at/articles/setting-the-coop-and-coep-headers-on-static-hosting-like-github-pages)) | Both have free plans ([Netlify pricing](https://www.netlify.com/pricing/), [Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits/)). Cloudflare Pages takes at most 20,000 files, and **25 MiB per file**, so a large `game.wasm` may not fit there (same page) |
-| GitHub Pages | No ([GitHub community discussion 13309](https://github.com/orgs/community/discussions/13309)) | The usual workaround is [`coi-serviceworker`](https://github.com/gzuidhof/coi-serviceworker) (MIT). It is a service worker that adds the headers. The page reloads once on a player's first visit, so that the worker can take over. The script must be its own file, served from the game's own site rather than a CDN, over HTTPS or `localhost` ([engineered.at](https://engineered.at/articles/setting-the-coop-and-coep-headers-on-static-hosting-like-github-pages), [stefnotch on dev.to](https://dev.to/stefnotch/enabling-coop-coep-without-touching-the-server-2d3n)) |
+| GitHub Pages | No ([GitHub community discussion 13309](https://github.com/orgs/community/discussions/13309)) | The build's own service worker, `qb64rust-sw.js`, adds the headers in the browser. The page reloads once on a player's first visit, so that the worker can take over. It needs HTTPS or `127.0.0.1`. The method is that of [`coi-serviceworker`](https://github.com/gzuidhof/coi-serviceworker) (MIT), none of whose code is copied (`DECISIONS.md` 2026-11-25). Tried on 2026-11-28 in headless Chrome and Firefox |
 | itch.io | Yes, by a setting: "SharedArrayBuffer support", under Frame Options in the game's Embed Options ([itch.io forum](https://itch.io/t/2025776/experimental-sharedarraybuffer-support), [a Godot developer's notes](https://gist.github.com/nisovin/577e5596a36e899e8932747de1b7a353)) | Marked experimental. With it on, requests to other sites fail and other embeds on the page stop working. It sends `COEP: credentialless`, not `require-corp` ([gist](https://gist.github.com/nisovin/577e5596a36e899e8932747de1b7a353)). Firefox has worked with it since February 2023, through an origin trial for itch.io's domain (same gist; secondhand). The gist says Safari lags. Safari needs `require-corp` ([Shen.ai](https://developer.shen.ai/getting-started/web-troubleshooting)), so **a threaded game on itch.io will likely not run in Safari or on iPhones**. Not tested. A single-thread build (JSPI, §5.1) would avoid this once Safari ships JSPI |
 
-A single file is also possible. `-sSINGLE_FILE` embeds the `.wasm` in the `.js`, and since the change above it
-works with threads ([pull request 21701](https://github.com/emscripten-core/emscripten/pull/21701)). It still
-needs a server that sends the headers.
+The build writes a `_headers` file into the web folder for Netlify and Cloudflare Pages. Only GitHub Pages has been
+tried; the other rows come from reading.
+
+A single file is also possible, but not built. `-sSINGLE_FILE` embeds the `.wasm` in the `.js`, and since Emscripten
+3.1.58 it works with threads ([pull request 21701](https://github.com/emscripten-core/emscripten/pull/21701)). It
+still needs a server that sends the headers.
 
 ## 7. Phones and tablets
 
@@ -200,9 +209,9 @@ reach a phone, and the first two use the web build unchanged:
 |---|---|---|---|
 | **P1. The web build, in the phone's browser** | The player opens a link. With a web app manifest, served over HTTPS, they can also install it to the home screen and start it like an app, with no browser bar (`display: standalone`). iOS 16.4 and later installs from the Share menu of Safari, Chrome and others; Chrome on Android installs it as an app ([MDN: Making PWAs installable](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)) | The web target, plus the input and screen work of §7.2 | **First.** No store, no signing, no Mac. Threads work on iOS Safari 15.2 and later ([WebKit](https://webkit.org/blog/12140/new-webkit-features-in-safari-15-2/)) and in Chrome on Android 88 and later, for cross-origin isolated pages ([Chrome blog](https://developer.chrome.com/blog/enabling-shared-array-buffer)) |
 | **P2. The same build in a store wrapper** | On Android, a **Trusted Web Activity**: an app that opens the game's own site full screen in Chrome, with no browser bar. The site proves it belongs to the app through Digital Asset Links, which are tied to the app's signing key. If the check fails, the app falls back to a Chrome tab ([Android: TWA quick start](https://developer.android.com/develop/ui/views/layout/webapps/guide-trusted-web-activities-version2)). Google's [Bubblewrap](https://unpkg.com/@bubblewrap/cli@1.24.1/README.md) command builds it and checks the site against the PWA criteria; the Play Store takes an app bundle ([web.dev](https://web.dev/articles/using-a-pwa-in-your-android-app)). On iOS and Android, [Capacitor](https://forum.ionicframework.com/t/what-code-language-capacitor-runs-on/213244) (MIT) wraps the files in an app with its own web view | TWA: the site hosted with the headers, Android SDK, signing keys. Capacitor on iOS: a Mac with Xcode and an Apple developer account | **Second**, when a game should be in a store. **On Android, prefer a TWA**: it is Chrome, so threads should work as on the site (my inference, not tested). In a web view they may not. A 2022 report says Android's WebView ignores the opener header, so it cannot enable threads ([Capacitor issue 6182](https://github.com/ionic-team/capacitor/issues/6182); the reporter's claim). On iOS, headers served through a custom URL scheme left `crossOriginIsolated` false on a real iPad ([a 2026 test](https://github.com/logos-fleet/logos-workspace/issues/287)). The same 2022 reporter found the headers lost after the iOS web view reloaded, and used a local web server inside the app instead (issue 6182). So threads in Capacitor need a local server in the app, or the single-thread build |
-| P3. A native app | libqb built with the Android NDK or for iOS, with SDL3 or GLFM in place of GLFW, the OpenGL ES path of §5.2 and the atomics fix of §3 | Gradle or Xcode packaging, the app's life cycle | **Only if P1 and P2 fall short**: speed, `DECLARE LIBRARY` of native code, or a store refusing a wrapper. iOS also needs a Mac, and macOS was postponed (user, `DECISIONS.md` 2026-11-07) |
+| P3. A native app | libqb built with the Android NDK or for iOS, with SDL3 or GLFM in place of GLFW, and an OpenGL ES drawing path (a `SOMEDAY.md` row; the page uses Emscripten's OpenGL 1 emulation) | Gradle or Xcode packaging, the app's life cycle | **Only if P1 and P2 fall short**: speed, `DECLARE LIBRARY` of native code, or a store refusing a wrapper. iOS also needs a Mac |
 
-P1 needs the `wasm32` choice of §5.3. With memory64, iPhones could not run the game at all.
+P1 rests on the target being `wasm32`. With memory64, iPhones could not run the game at all.
 
 ### 7.2 What any QB64 program meets on a phone
 
@@ -212,59 +221,60 @@ These hold for every way above. They are the real work of "mobile":
   focused text field, and the browser then shrinks the page to make room for it
   ([MDN: VirtualKeyboard API](https://developer.mozilla.org/en-US/docs/Web/API/VirtualKeyboard_API)). So the page needs a key bar of
   its own: buttons drawn by the page that send keys to the program.
-- **Touch as a mouse.** A tap is a click of button 1. A long press could be button 2.
-- **Screen size.** A 640×480 screen drawn on a phone. libqb's letterboxing and `$RESIZE:STRETCH` (`studies\03`
-  §3.8) already scale it to the canvas. Landscape fits a 4:3 screen best.
+- **Touch as a mouse.** A tap should already be a click of button 1 (§5.4). A long press could be button 2.
+- **Screen size.** A 640×480 screen drawn on a phone. The page shrinks the canvas to fit the browser window,
+  keeping its shape, and never enlarges it. `$RESIZE` has no effect on that: the canvas keeps the program's size.
+  Landscape fits a 4:3 screen best.
 - **The app's life cycle.** Browsers freeze pages in the background, and timers do not run while a page is
   frozen. They may also discard a page, and the page is not told when that happens
   ([Chrome: Page Lifecycle API](https://developer.chrome.com/docs/web-platform/page-lifecycle-api)). So timers
-  jump when it resumes, and the program should save often.
+  jump when it resumes, and the program should save often. The page itself stores the program's files when it is
+  hidden (§5.4).
 - **Battery.** A loop that spins on `INKEY$` keeps one core at full speed, on the desktop as on a phone. On a
   phone that drains the battery and warms the device.
 - **`END`'s "Press any key to continue"** needs a tap to count as a key.
 
 ### 7.3 Worked example: Civil War Strategy on a phone
 
-Read from the game's repo (2026-11-15).
+Read from the game's repo at `569e8a3` (2026-12-27).
 
 **What the game is now:**
 
-- `SCREEN 12`: 640×480, 16 colors, an 80×30 text grid of 8×16 characters (`cws.bas` lines 158, and
-  `draw\pictures.bm`, `draw\map.bm`, `game\victory_screens.bm`).
-- `$RESIZE:STRETCH` (`cws.bas` line 5). It opens a 1280×960 window when `_DESKTOPWIDTH` and `_DESKTOPHEIGHT`
-  allow (`cws.bas` line 159).
+- It builds and runs as a page. Its GitHub workflow plays its whole-game scripts in the wasm build in headless Chrome
+  (job `scripts-wasm` of `.github\workflows\build.yml`).
+- A screen of 1280×960 in 16 colors (`_NEWIMAGE(…, 12)`, `window_open` in `cws.bas`), with a text grid of 80×30 in a
+  font of the theme. The Hall of Fame is a text screen (`SCREEN 0`, `ui\victory.bm`).
+- `$RESIZE:SMOOTH`. In a page the game leaves the canvas at its size (`$IF WASM` in `window_fit`, `ui\screen.bm`).
 - Keys only; no mouse. The game's `TODO.md` lists "Mouse menus" as not done: "The menus read only keys
   (`menu_select`, `ui\menu.bm`)."
-- The keys it uses: Enter, Esc, Up, Down, PgUp and PgDn, F3 (redraw), F4 (force report) and F7 (end turn), all
-  defined in `cws.bi` lines 220–228. A letter picks the menu row that starts with it (`menu_letter_row`,
-  `ui\menu.bm`).
-- Typed text once: `INPUT commander$` for the Hall of Fame (`ui\victory.bm` line 65).
-- Waiting for a key spins: `menu_wait_key$` (`ui\menu.bm` line 222) loops on `INKEY$` with no `_LIMIT`.
-- Sound: `PLAY` tunes (`game\tunes.bm`).
-- Files: pictures from `graphics\` through `DEF SEG` and `BLOAD`, maps from `scenarios\`. It writes `CWS.CFG`,
-  `HISCORE.CWS`, `cws1.sav` to `cws9.sav`, `cws.his` and `battsumm` in the current folder (the game's
-  `TODO.md`, "One known folder").
-- No `SHELL` any more. The `SHELL "copy cws.his oldhist.ory"` that `STATUS.md` describes was in an earlier
-  version of the game.
+- The keys it uses: Enter, Esc, Up, Down, PgUp and PgDn, F1 (help), F3 (redraw), F4 (force report) and F7 (end
+  turn). Inside the help, F1 to F4 pick a topic and F5 or Esc closes it (`ui\help.bm`). All are defined in
+  `cws.bi`. A letter picks the menu row that starts with it (`menu_letter_row`, `ui\menu.bm`).
+- Typed text once: `INPUT commander$` for the Hall of Fame (`hall_of_fame`, `ui\victory.bm`).
+- Waiting for a key rests: `key_wait$` (`ui\screen.bm`) loops on `INKEY$` with `_LIMIT 60`.
+- Sound: `PLAY` tunes (`game\tunes.bm`) and `SOUND` effects.
+- Files: pictures from `graphics\` as `.PNG` through `_LOADIMAGE`, maps from `scenarios\`, looks from `themes\`, and
+  the help's text. It writes `CWS.CFG`, `HISCORE.CWS`, `cws1.sav` to `cws9.sav`, `autosave.sav`, `cws.his`,
+  `oldhist.ory` and `battsumm` in the current folder (`io\folders.bi`).
+- It saves itself to `autosave.sav` when a game begins and at each turn's end, unless the player turns that off.
 
 **What it needs for a phone, and who does it:**
 
 | Need | How | Where the work is |
 |---|---|---|
-| Runs in the browser | The web target, W0 to W2 of §8 | This repo |
-| Its files | `graphics\` and `scenarios\` packed into `game.data`. Saves, settings and the Hall of Fame kept in browser storage, so that they survive a reload | This repo (packing and storage) |
-| `DEF SEG` and `BLOAD` | They work, because libqb emulates DOS memory (`studies\03` §2.2) | Nothing |
-| Its keys without a keyboard | A key bar on the page: Up, Down, Enter, Esc, PgUp, PgDn, F3, F4, F7. Its keys and labels set per game in `qb64rust.toml`, for example `F7 = "End turn"` | This repo (the key bar); the game's repo (its list of keys) |
+| Runs in the browser | Built | Nothing |
+| Its files, and saves that survive a reload | Built: `[build]` `copy` in the game's `qb64rust.toml`, and the browser's storage (§5.4) | Nothing |
+| Its keys without a keyboard | A key bar on the page: Up, Down, Enter, Esc, PgUp, PgDn, F1 to F4, F7. Its keys and labels set per game in `qb64rust.toml`, for example `F7 = "End turn"` | This repo (the key bar); the game's repo (its list of keys) |
 | Picking a menu row | Best: the game reads taps as clicks with `_MOUSEINPUT` and picks the row tapped. That is the game's own "Mouse menus" item in its `TODO.md`. Without it, the player taps Up and Down on the key bar and then Enter, which works but is slow | The game's repo |
 | Typing the commander's name | The page opens the phone's keyboard while the program waits in `INPUT`, and closes it after | This repo (libqb's `INPUT` tells the page it is waiting) |
-| Screen size | Landscape, letterboxed. On a phone held sideways, the 480 rows fill the screen's height; the text is small but readable (not measured). On a tablet it is roomy. The game's 1280×960 choice comes from `_DESKTOPWIDTH`, which on the web is the browser window's size; stretching then fills the page | This repo (`_DESKTOPWIDTH` on the web) |
-| Battery | `_LIMIT 30` in `menu_wait_key$`, or the runtime letting the thread rest when `INKEY$` returns nothing many times in a row. The first is the game's choice. The second changes only timing, not output, and would need a `DIVERGENCES-QB64PE.md` row | Either |
-| Music | Starts at the first tap, as browsers require | This repo |
-| Being suspended | The game saves when the player asks. An autosave at each end of turn would protect a game the phone closes | The game's repo, optional |
+| Screen size | Landscape. The page shrinks the 960 rows to the screen's height, so on a phone held sideways the text is small, and how readable it is was not measured. On a tablet it is roomy | Nothing, unless a try shows the text is too small |
+| Battery | Built: `key_wait$` rests with `_LIMIT 60` | Nothing |
+| Music | Built: starts at the first tap or key, as browsers require | Nothing |
+| Being suspended | Built: the autosave, and the page storing the files when it is hidden | Nothing |
 
-So for Civil War Strategy the work in this repo is the web target plus a key bar, the keyboard for `INPUT`, and
-storage for saves. The work in the game's repo is tappable menus, a key list, and optionally `_LIMIT` and
-autosave. The game's part belongs in its own `TODO.md` (`AGENTS.md` working rule 2), once the user decides.
+So for Civil War Strategy the work in this repo is a key bar and the keyboard for `INPUT`. The work in the game's
+repo is tappable menus and a key list. The game's part belongs in its own `TODO.md` (`AGENTS.md` working rule 2),
+once the user decides.
 
 ## 8. Order of work
 
@@ -274,7 +284,7 @@ The steps W0 to W2 are built (M9, closed 2026-11-28); their rows are in the arch
 
 | Step | What | Ends with | Claude's time, rough |
 |---|---|---|---|
-| P1 | Web app manifest, touch as mouse, the key bar and its settings, the keyboard for `INPUT`, tested in Safari on iOS and Chrome on Android | Civil War Strategy playable on a phone from a link | One to two sessions, plus the user's time on real devices |
+| P1 | Web app manifest, a try of touch as mouse (§5.4), the key bar and its settings, the keyboard for `INPUT`, tested in Safari on iOS and Chrome on Android | Civil War Strategy playable on a phone from a link | One to two sessions, plus the user's time on real devices |
 | P2 | Trusted Web Activity packaging with Bubblewrap, as documentation and a template; Capacitor for iOS later, with a local server in the app (§7.1) | A store-ready Android package | One session, plus the user's store accounts |
 | P3 | Native Android and iOS | — | Not estimated; decide after P1 |
 
@@ -283,33 +293,20 @@ The steps W0 to W2 are built (M9, closed 2026-11-28); their rows are in the arch
 Roles: the five of `AGENTS.md` working rule 4, plus a **web platform engineer**, for hosting, threads and
 WebGL, and a **mobile engineer**, for phones, input and stores. Both topics are outside the usual five.
 
-- **Pragmatic engineer:** W0 first, then look at its numbers. It reuses everything, costs little and tells us
-  whether libqb under Emscripten is close. Promise "works on a phone" only after P1 has run on a real iPhone
+These are the views on what is not built. Those on W0 to W2 are in the archived part.
+
+- **Pragmatic engineer:** Promise "works on a phone" only after P1 has run on a real iPhone
   and a real Android phone. The user's time goes on hosting choices and devices, not on the build.
-- **QB64 engineer:** Option A is the only one that keeps old programs honest. QBJS's by-value parameters would
-  silently break many SUBs in older games. The per-target rejection list matters: a QB64 user must learn at
-  compile time that `SHELL` is gone, not when the game reaches it.
-- **Compiler/languages engineer:** The front end needs one real change: pointer width as a target property.
-  Carry it as a proper target value from the driver to `sema`, not as a flag, because ARM Linux and macOS will
-  want the same value.
-- **Rust engineer:** The Rust side is small: a target value, a toolchain module for `emcc`, the runner option,
-  `qb64rust serve`. A playground that compiles in the browser is a different project and stays out of scope.
-  The build needs `emcc`, which does not run in a browser.
-- **Test engineer:** The 4158 console programs under Node are the strongest early signal available, and they
-  come almost free. Per-target known lists follow `m7-linux`'s pattern. Screen programs need a browser harness:
-  new infrastructure, its own task in W1. Expect `_FLOAT` and number formatting to fill most of the first known
-  list.
-- **Web platform engineer:** Threads with the two headers are the right call for libqb. Test the hosts early,
-  in Safari and Firefox as well as Chrome: itch.io's setting, `coi-serviceworker` on GitHub Pages, Netlify's
+- **Web platform engineer:** Test the hosts early,
+  in Safari and Firefox as well as Chrome: itch.io's setting, Netlify's
   `_headers`. That is where a build that works locally fails. itch.io's `credentialless` header already looks
-  like such a failure for Safari. Keep `wasm32`, or iPhones are lost.
+  like such a failure for Safari.
 - **Mobile engineer:** For a hobby audience, the browser route is right: no store review, no fees, no Mac.
   Input is the hard part, not rendering. A key bar configured per game, and tappable menus in the game, matter
-  more than any native work. Civil War Strategy is a good first case: a 4:3 screen, nine special keys, one
+  more than any native work. Civil War Strategy is a good first case: a 4:3 screen, eleven special keys, one
   typed name.
 
-The panel recommends: approve W0 as the next OpenSpec change. If W0's numbers are good, plan W0.5 to W2 as a
-web milestone, with P1 after it. Leave P2 and P3 in `SOMEDAY.md`.
+The panel recommends P1 after W2, with P2 and P3 left in `SOMEDAY.md`.
 
 ## 10. Questions for the user
 
@@ -387,10 +384,10 @@ The web lookups of 2026-11-15 settled what sources could settle. They also found
 
 - **Tested on devices or hosts, by design:**
   - whether itch.io's setting runs a threaded build in Safari and Firefox today;
-  - whether `contrib.glfw3` turns a touch into a mouse click;
+  - whether a tap reaches a program as a mouse click, as the SDK's GLFW reads (§5.4);
   - whether a Trusted Web Activity gets threads as Chrome does;
-  - whether each host of §6.3 sends `.wasm` as `application/wasm`, and whether `game.wasm` fits Cloudflare
-    Pages' 25 MiB limit per file.
+  - whether each host of §6.3 sends `.wasm` as `application/wasm`. Cloudflare Pages' 25 MiB limit per file is far
+    off for Civil War Strategy: its `cws.wasm` of 2026-12-06 is 4.5 MB and its `cws.data` 0.6 MB.
 
   These belong to P1 and to the hosts of W2. W2 was checked by one upload to GitHub Pages only; no other host
   and no Safari was tried (`docs\reference\chapters\wasm-target.md`).

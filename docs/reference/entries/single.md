@@ -30,6 +30,11 @@ was set from: with `a! = 2.1`, `a! = 2.1` is true.
 `_UNSIGNED SINGLE` is a compile error: "`SINGLE` cannot be `_UNSIGNED`".
 <!-- src: language/numeric-semantics "Numeric types"; verification\v21_x07_unsigned_single -->
 
+In the edition `next`, two SINGLEs compute and compare in SINGLE, and a SINGLE with a DOUBLE or a whole number in DOUBLE. A
+number written without a suffix is a SINGLE only beside a SINGLE or where it is stored in one, so `a! = 2.1` is still true
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\written.bas -->
+
 ## Differences
 
 From QuickBASIC 4.5:

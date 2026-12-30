@@ -1,0 +1,74 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+Settings: window, errors end the program, source order
+Stmt line 7 may_raise
+  Branch Zero -> @1 Skip: OrElse:I32(StrCompare Eq(Var T:Str, Const "a"), StrCompare Eq(Var T:Str, CallBuiltin UCASE:Str [Some(Var T:Str)]))
+Stmt line 7 keeps
+  Assign T:Str = Const "b"
+Stmt line 9
+  Jump @0
+Label @1 line 9
+Stmt line 8 may_raise
+  Branch Zero -> @2 Skip: AndAlso:I32(StrCompare Ge(Var T:Str, Const "b"), StrCompare Le(Var T:Str, Const "d"))
+Stmt line 8 keeps
+  Assign T:Str = Const "c"
+Stmt line 9
+  Jump @0
+Label @0 line 9
+Label @2 line 9
+Stmt line 10
+  Assign 2SELECT:Str = Var T:Str
+Stmt line 11 may_raise
+  Branch Zero -> @4 Skip: StrCompare Eq(Var 2SELECT:Str, Const "a")
+Stmt line 11 keeps
+  Assign T:Str = Const "b"
+Stmt line 13
+  Jump @3
+Label @4 line 13
+Stmt line 12 may_raise
+  Branch Zero -> @5 Skip: AndAlso:I32(StrCompare Ge(Var 2SELECT:Str, Const "b"), StrCompare Le(Var 2SELECT:Str, CallProc LAST:Str []))
+Stmt line 12 keeps
+  Assign T:Str = Const "c"
+Stmt line 13
+  Jump @3
+Label @3 line 13
+Label @5 line 13
+Stmt line 14
+  Assign 3SELECT:Str = Var T:Str
+  Assign select3.matched(temp):I32 = Const 0:I32
+Stmt line 15 may_raise
+  Branch Zero -> @7 Skip: StrCompare Eq(Var 3SELECT:Str, Const "a")
+Stmt line 15 keeps
+  Assign T:Str = Const "b"
+Stmt line 17
+  Assign select3.matched(temp):I32 = Const -1:I32
+Label @7 line 17
+Stmt line 16 may_raise
+  Branch Zero -> @8 Skip: StrCompare Eq(Var 3SELECT:Str, Const "b")
+Stmt line 16 keeps
+  Assign T:Str = Const "c"
+Stmt line 17
+  Assign select3.matched(temp):I32 = Const -1:I32
+Label @6 line 17
+Label @8 line 17
+Function LAST:Str lines 18-23
+  result LAST:Str
+  local 4SELECT:I32
+Stmt line 19 may_raise
+  Assign 4SELECT(local):I32 = CallBuiltin LEN:I32 [Some(Var T:Str)]
+Stmt line 20
+  Branch Zero -> @1 Skip: Eq:I32((Var 4SELECT(local):I32 -> Convert F64 Nearest), Const 1.5E+0:F64)
+Stmt line 20 keeps
+  Assign LAST(result):Str = Const "x"
+Stmt line 20 keeps
+  Exit
+Stmt line 22
+  Jump @0
+Label @1 line 22
+Stmt line 21 keeps
+  Assign LAST(result):Str = Const "y"
+Stmt line 21 keeps
+  Exit
+Label @0 line 22

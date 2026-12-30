@@ -27,8 +27,8 @@ pub struct Strict {
     /// next edition leaves out").
     pub no_old_forms: bool,
     /// The forms that QB64pe refuses, no extension covers, and the edition `next` allows: a parameter's `TYPE` below
-    /// its procedure, and `_ANDALSO`, `_ORELSE` and `_NEGATE` in a `CONST` (spec `compiler/editions`, "Forms only the
-    /// next edition allows").
+    /// its procedure, `_ANDALSO`, `_ORELSE` and `_NEGATE` in a `CONST`, and a `+` before a number (spec
+    /// `compiler/editions`, "Forms only the next edition allows").
     pub next_forms: bool,
 }
 

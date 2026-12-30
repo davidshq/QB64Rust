@@ -1,0 +1,11 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+try_finally_places_errors.bas:6:6: error: the label `tidy` stands in the `TRY` block on line 7, which no jump may enter: start before its `TRY`
+try_finally_places_errors.bas:8:24: error: the label `tidy` stands in the `TRY` block on line 7, which no jump may enter: start before its `TRY`
+try_finally_places_errors.bas:11:10: error: the label `tidy` stands in the `TRY` block on line 7, which no jump may enter: start before its `TRY`
+try_finally_places_errors.bas:15:5: error: `GOSUB` cannot stand in a `TRY` block, which would not take the errors of its lines: write a SUB and call it
+try_finally_places_errors.bas:23:5: error: `RESUME` cannot stand in a `TRY` block with a `FINALLY` part, which it would skip: write it after `END TRY`
+try_finally_places_errors.bas:27:9: error: `RESUME` cannot stand in a `TRY` block with a `FINALLY` part, which it would skip: write it after `END TRY`
+try_finally_places_errors.bas:31:5: error: `RESUME` cannot stand in a `TRY` block with a `FINALLY` part, which it would skip: write it after `END TRY`

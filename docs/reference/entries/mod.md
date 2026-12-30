@@ -36,6 +36,10 @@ The smallest value of a signed type `MOD -1` is 0.
 `(2 * 3) MOD 4`, which is 2, and `5 MOD 3 \ 2` is `5 MOD (3 \ 2)`, which is 0.
 <!-- src: verification\v17_g_ops; read: crates\syntax\src\parser\expr.rs:12-49 -->
 
+In the edition `next`, `MOD` computes in 64 bits. With an `_UNSIGNED _INTEGER64` operand a negative remainder raises error 6
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\generated_operators.bas -->
+
 ## Errors
 
 - A divisor that is 0 after rounding raises run-time error 11, "Division by zero". An `ON ERROR` handler can catch

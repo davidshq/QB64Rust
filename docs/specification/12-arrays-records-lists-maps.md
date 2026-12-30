@@ -41,7 +41,7 @@ DIM c(n * 2) AS LONG        ' made when the line runs
   <!-- src: language/arrays-and-types "LBOUND and UBOUND" -->
   <!-- test: tests\corpus\slice\s20_arrays; tests\corpus\slice\s55_erase -->
 
-## 12.2 Static and dynamic arrays
+## 12.2 Fixed and resizable arrays
 
 ### Syntax
 
@@ -60,22 +60,21 @@ EraseStatement     = "ERASE" name [ Arguments ] Postfix { "," name [ Arguments ]
 
 ### Semantics
 
-- `array.make.1` (open: Q35) An array is *static* or *dynamic*. The elements of a static one are there from the program's start to its
-  end, and its bounds do not change. Those of a dynamic one are made when its `DIM` or `REDIM` runs.
-  <!-- open: Q35 -->
-  <!-- src: language/arrays-and-types "Static arrays"; language/arrays-and-types "Dynamic arrays" -->
-  <!-- test: tests\corpus\slice\s52_dynamic; tests\frontend\dynamic_bounds_typed -->
-- `array.make.2` (open: Q35) A `DIM` in the main module makes a static array when each bound is one number or the name of one
-  constant, and `'$DYNAMIC` is not in effect. With any other bound it makes a dynamic one, `DIM a(2 + 3)` too. An
-  array is also dynamic when a `REDIM` declares it, and when a procedure declares it with `DIM`.
-  <!-- open: Q35 -->
-  <!-- src: language/arrays-and-types "Static arrays"; language/arrays-and-types "Dynamic arrays"; language/arrays-and-types "Arrays in procedures" -->
-  <!-- test: tests\frontend\dynamic_bounds_typed; tests\corpus\slice\s56_proc_arrays -->
-- `array.make.3` The bounds of a dynamic array are evaluated when its statement runs. New elements hold their type's first
-  value.
+- `array.make.1` An array is *fixed* or *resizable*. The bounds of a fixed one do not change until its `DIM` runs again. A
+  resizable one has no elements at first, and `REDIM` gives it bounds.
+  <!-- src: crates\sema\src\check\places.rs -->
+  <!-- test: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors -->
+- `array.make.2` `DIM name(bounds)` declares a fixed array, also when a bound is computed: `DIM a(n)`. `DIM name()`
+  declares a resizable one. `STATIC` declares both in the same way, and `COMMON name()` a resizable one. An array
+  parameter is resizable when its header says `BYREF REDIM`, and fixed otherwise, whatever array is passed.
+  <!-- src: crates\sema\src\check\places.rs; crates\sema\src\check\proc.rs -->
+  <!-- test: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors -->
+- `array.make.3` The bounds are evaluated when the `DIM` or `REDIM` runs. New elements hold their type's first value. The
+  elements of a fixed array of the main module are there from the program's start when each bound is one number or the
+  name of one constant.
   <!-- src: language/arrays-and-types "Dynamic arrays" -->
   <!-- test: tests\corpus\slice\s52_dynamic -->
-- `array.make.4` `REDIM` gives a dynamic array new bounds and new elements. `REDIM _PRESERVE` keeps the old values by
+- `array.make.4` `REDIM` gives a resizable array new bounds and new elements. `REDIM _PRESERVE` keeps the old values by
   their place in memory, where the first dimension varies fastest. `REDIM _RETAIN` keeps each value at its indexes,
   where the new bounds still have them.
   <!-- src: language/arrays-and-types "REDIM"; language/arrays-and-types "REDIM _PRESERVE"; language/arrays-and-types "REDIM _RETAIN" -->
@@ -83,30 +82,30 @@ EraseStatement     = "ERASE" name [ Arguments ] Postfix { "," name [ Arguments ]
 - `array.make.5` A `REDIM` keeps the array's type and its number of dimensions. Another one is an error.
   <!-- src: language/arrays-and-types "REDIM" -->
   <!-- test: tests\frontend\redim_errors -->
-- `array.make.6` `ERASE` gives each element of a static array its type's first value. It takes the elements of a dynamic
-  array away, until a `DIM` or `REDIM` makes new ones.
-  <!-- src: language/arrays-and-types "ERASE" -->
-  <!-- test: tests\corpus\slice\s55_erase -->
-- `array.make.7` A dynamic array that a procedure declares with `DIM` is new at each call, and gone at its end. One
+- `array.make.6` `ERASE` gives each element of a fixed array its type's first value, and the bounds stay. It takes the
+  elements of a resizable array away, until a `REDIM` makes new ones.
+  <!-- src: language/arrays-and-types "ERASE"; crates\sema\src\check\decl.rs -->
+  <!-- test: crates\driver\tests\it\declarations.rs; tests\corpus\slice\s55_erase -->
+- `array.make.7` An array that a procedure declares with `DIM` is new at each call, and gone at its end. One
   declared with `STATIC` is made at the program's start and keeps its elements.
   <!-- src: language/arrays-and-types "Arrays in procedures" -->
   <!-- test: tests\corpus\slice\s56_proc_arrays -->
 
 ### Exceptions
 
-- `array.make.8` (open: Q35) A `DIM` of a dynamic array that has elements raises error 10, as a second run of the same `DIM` in a loop
-  does. The array is not changed.
-  <!-- open: Q35 -->
-  <!-- src: language/arrays-and-types "Dynamic arrays" -->
-  <!-- test: tests\corpus\slice\s52_dynamic -->
-- `array.make.9` (open: Q35) A `REDIM` of a static array compiles, and raises error 10 when it runs.
-  <!-- open: Q35 -->
-  <!-- src: language/arrays-and-types "REDIM" -->
-  <!-- test: tests\corpus\slice\s53_redim -->
+- `array.make.8` While an element of a resizable array, or a member of one, is a `BYREF` argument of a call that has not
+  ended, a `REDIM`, an `ERASE` and a `ToArray` of that array raise error 10. The array is not changed. A member array marked
+  `_DYNAMIC` is not covered: the parameter then names storage that is freed.
+  <!-- src: crates\codegen-cpp\src\lent_rt.h -->
+  <!-- test: crates\driver\tests\it\declarations.rs -->
+- `array.make.9` A `REDIM` of a fixed array, or of a name that is no array known there, is an error when compiling. So is
+  `REDIM SHARED`.
+  <!-- src: crates\sema\src\check\decl.rs -->
+  <!-- test: tests\frontend\next_arrays_errors -->
 - `array.make.10` A `DIM` or `REDIM` whose upper bound is below its lower bound raises error 5. The array then has no
   elements.
   <!-- src: language/arrays-and-types "Dynamic arrays" -->
-  <!-- test: tests\corpus\slice\s52_dynamic; tests\corpus\slice\s53_redim -->
+  <!-- test: tests\corpus\slice\s52_dynamic; tests\corpus\slice\s53_redim; crates\driver\tests\it\declarations\resizable.bas -->
 
 ### Not fixed
 
@@ -192,16 +191,15 @@ _ARRAYCOPY a(1 TO 2) TO b(3)    ' two elements
 - `array.whole.3` A whole array is also an argument, `name()`, of a parameter that is an array. It stands nowhere else:
   arrays are not compared, printed or given back by a FUNCTION.
   <!-- src: language/procedures "Array parameters"; language/arrays-and-types "A whole array as a value" -->
-  <!-- test: tests\frontend\whole_values_errors; tests\frontend\array_params_errors -->
+  <!-- test: tests\frontend\whole_values_errors; tests\frontend\array_params_errors; crates\driver\tests\it\editions.rs -->
 - `array.whole.4` A whole record is assigned to a place of its type, swapped with one, passed, given back by a FUNCTION,
   and added to a list or a map. Records are not compared or printed.
   <!-- src: language/arrays-and-types "Whole user-type values" -->
   <!-- test: tests\corpus\slice\s60_type_whole; tests\frontend\type_whole_errors; verification\v85_f1_function_results -->
-- `array.whole.5` (open: Q34) In an assignment of a record that has a `STRING` in it, the indexes on both sides are evaluated again for
-  each part of the record. With `F` and `G` FUNCTIONs, `a(F) = b(G)` may call each several times.
-  <!-- open: Q34 -->
-  <!-- src: language/arrays-and-types "Whole user-type values" -->
-  <!-- test: tests\frontend\type_whole_ir -->
+- `array.whole.5` In an assignment of a record, and in a `SWAP` of two, the indexes of both places are evaluated once, from left
+  to right. With `F` and `G` FUNCTIONs, `a(F) = b(G)` calls each once.
+  <!-- src: crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\calls.bas -->
 
 ### Exceptions
 
@@ -297,7 +295,7 @@ OperationStatement = indexed_name ( Arguments | "[" Expression "]" ) { Arguments
   | `Sort` | list | Orders the items from the smallest, equal ones in the order they had |
   | `Reverse` | list | Turns the order around |
   | `FromArray(a())` | list | Takes the elements of an array of one dimension in place of its items |
-  | `ToArray(a())` | list | Gives a dynamic array the bounds 0 to the number of items less 1, and the items |
+  | `ToArray(a())` | list | Gives a resizable array the bounds 0 to the number of items less 1, and the items |
 
 - `array.oper.2` These give a value.
   <!-- src: language/collections "Asking a list"; language/collections "A map's operations" -->

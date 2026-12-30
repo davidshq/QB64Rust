@@ -65,7 +65,7 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
             let shown = match e.kind {
                 EntryKind::Member | EntryKind::EnumMember | EntryKind::Operation => false,
                 EntryKind::Label => e.scope == body,
-                _ => ix.index.visible_in(i, body),
+                _ => ix.index.visible_in(i, body, offset),
             };
             let shown = shown && offset.is_none_or(|(file, _)| seen_in_file(ix, i, file));
             if shown && seen.insert(e.name.to_ascii_uppercase()) {
@@ -141,6 +141,7 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
             &[
                 ("TRY", CompletionItemKind::KEYWORD),
                 ("CATCH", CompletionItemKind::KEYWORD),
+                ("FINALLY", CompletionItemKind::KEYWORD),
             ],
         ),
     ];
@@ -271,7 +272,7 @@ fn import_items(ix: &Indexed, file: FileId, before: &str) -> Option<Vec<Completi
 
 /// The name of a file's `MODULE` line when it is the file's first statement (blank lines, comments and
 /// metacommands may stand before it).
-fn module_name(bytes: &[u8]) -> Option<String> {
+pub(crate) fn module_name(bytes: &[u8]) -> Option<String> {
     for line in bytes.split(|&b| b == b'\n') {
         let t = line.trim_ascii();
         if t.is_empty() || t[0] == b'\'' || t[0] == b'$' {
@@ -490,7 +491,7 @@ fn members(ix: &Indexed, offset: Option<(FileId, u32)>, base: &str, owner: Owner
             .enumerate()
             .filter(|&(_, e)| bare(&e.name) == *owner)
             .filter_map(|(i, e)| match e.kind {
-                EntryKind::Variable if ix.index.visible_in(i, body) => e.user_type,
+                EntryKind::Variable if ix.index.visible_in(i, body, offset) => e.user_type,
                 EntryKind::Member => type_named(&e.ty),
                 _ => None,
             })
@@ -507,7 +508,7 @@ fn members(ix: &Indexed, offset: Option<(FileId, u32)>, base: &str, owner: Owner
     };
     let coll = ix.index.entries.iter().enumerate().find_map(|(i, e)| {
         let seen = match e.kind {
-            EntryKind::Variable => variable_here && ix.index.visible_in(i, body),
+            EntryKind::Variable => variable_here && ix.index.visible_in(i, body, offset),
             EntryKind::Member => match owner {
                 Owner::Name(_) => e.user_type.is_some_and(|t| owner_types.contains(&t)),
                 Owner::Other => true,
@@ -539,7 +540,10 @@ fn members(ix: &Indexed, offset: Option<(FileId, u32)>, base: &str, owner: Owner
             .collect();
     }
     let found = ix.index.entries.iter().enumerate().find(|&(i, e)| {
-        e.kind == EntryKind::Variable && e.user_type.is_some() && bare(&e.name) == base && ix.index.visible_in(i, body)
+        e.kind == EntryKind::Variable
+            && e.user_type.is_some()
+            && bare(&e.name) == base
+            && ix.index.visible_in(i, body, offset)
     });
     let Some((_, var)) = found else {
         return Vec::new();

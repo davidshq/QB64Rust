@@ -27,6 +27,9 @@ In a `$CONSOLE:ONLY` program, or while `_SOURCE` is the console, it reads the co
 with no console input leaves at 0.
 <!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:247-327; tests\reference\examples\_mousex_1 -->
 
+In the edition `next`, `_MOUSEX` and `_MOUSEY` give an `_INTEGER64`, so `x = _MOUSEX` stores it in a LONG.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas; crates\sema\tests\it\next_builtins.rs -->
+
 ## Errors
 
 - `_MOUSEX(1)` is a compile error, "Incorrect number of arguments".

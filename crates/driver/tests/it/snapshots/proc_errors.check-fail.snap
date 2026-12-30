@@ -6,7 +6,7 @@ proc_errors.bas:7:1: error: `s` takes 1 argument, not 2
 proc_errors.bas:7:1: note: QB64pe: Syntax error - Reference: s a AS LONG
 proc_errors.bas:8:1: error: `s` takes 1 argument, not 0
 proc_errors.bas:8:1: note: QB64pe: Syntax error - Reference: s a AS LONG
-proc_errors.bas:9:5: error: cannot read the arguments of `s`; expected expressions separated by `,`
+proc_errors.bas:9:5: error: `s(…)` needs the extension `CALLPARENS`, or `CALL`: `CALL s(…)`, with its arguments separated by `,`
 proc_errors.bas:10:3: error: a number is required for this parameter
 proc_errors.bas:10:3: note: QB64pe: Number required for sub
 proc_errors.bas:11:3: error: a string is required for this parameter

@@ -306,6 +306,7 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
             detail,
             scope,
             shared,
+            block: p.symbols.block_of(s.kind),
             user_type,
             library: matches!(s.kind, SymbolKind::Proc(q) if p.proc(q).external.is_some()),
             twin: None,
@@ -396,7 +397,9 @@ fn header(p: &Program, q: ProcId, name: &str, vars: &HashMap<VarId, String>, ty_
         .enumerate()
         .map(|(i, &v)| {
             let v = proc.copied.iter().find(|&&(h, _)| h == v).map_or(v, |&(_, l)| l);
-            let mark = if proc.byref.get(i).copied().unwrap_or(false) {
+            let mark = if p.var(v).sizing == qb64rust_sema::Sizing::Resizable {
+                "BYREF REDIM "
+            } else if proc.byref.get(i).copied().unwrap_or(false) {
                 "BYREF "
             } else {
                 ""

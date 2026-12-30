@@ -21,11 +21,11 @@ chapter says what an error does, how a program takes one, and how it runs a SUB 
   | 7 | Out of memory | a list or a map that grows too large |
   | 9 | Subscript out of range | an index outside its bounds, an array without elements, a missing item or key |
   | 10 | Duplicate definition | a second `DIM` of an array, a `REDIM` of a static one |
-  | 11 | Division by zero | `\` and `MOD` by 0 |
+  | 11 | Division by zero | `/`, `\` and `MOD` by 0 |
   | 53 | File not found | `RUN` of a program that is not there |
   | 91 | Object variable not set | a field used through `NOTHING`, a FUNCTION that gives no record |
 
-- `error.num.2` `ERROR n` raises error `n`, rounded to a whole number. With `n` at 0 or less, or above 255, it raises
+- `error.num.2` `ERROR n` raises error `n`, a whole number. With `n` at 0 or less, or above 255, it raises
   error 5. `ERROR n, message$` also gives the error a message of its own, of which 1,024 bytes are kept, cut after a whole
   character. An error in `message$` is raised in place of error `n`.
   <!-- src: language/error-handling "ERROR, ERR and ERL"; compiler/fixes "Named fixes"; libqb\internal\c\libqb\src\qb64rust-error-message.cpp -->
@@ -82,9 +82,11 @@ END TRY
 
 ### Syntax
 
-<!-- grammar: TryBlock -->
+<!-- grammar: TryBlock TryParts -->
 ```ebnf
-TryBlock       = "TRY" Separator Body "CATCH" Separator Body "END" "TRY" .
+TryBlock       = "TRY" Separator Body TryParts "END" "TRY" .
+TryParts       = "CATCH" Separator Body [ "FINALLY" Separator Body ]
+               | "FINALLY" Separator Body .
 ```
 <!-- end grammar -->
 
@@ -97,23 +99,24 @@ TRY
     LINE INPUT #1, title
 CATCH
     PRINT "error"; ERR; _ERRORMESSAGE$
+FINALLY
+    CLOSE #1
 END TRY
-CLOSE #1
 ```
 
 ### Semantics
 
 - `error.try.1` The statements after `TRY` run. When none raises an error that the block takes, the `CATCH` part does not
   run. When one does, the rest of the `TRY` part does not run, and the `CATCH` part does. The program then goes on after
-  `END TRY`.
+  `END TRY`. A block without a `CATCH` takes no error.
   <!-- src: crates\codegen-cpp\src\tries.rs -->
   <!-- test: crates\driver\tests\it\tries.rs; tests\frontend\try_catch_cpp -->
 - `error.try.2` A block takes every error but those of `error.trap.6`: a missing file as well as a bad subscript.
   <!-- src: crates\codegen-cpp\src\try_rt.h -->
   <!-- test: crates\driver\tests\it\tries.rs -->
-- `error.try.3` An error goes to the innermost `TRY` part being run, in the procedure that raised it or in one that called
-  it. Each procedure between them is left at once, as `EXIT SUB` leaves it, and the statement that made the call is
-  abandoned. When no `TRY` part is being run, the error ends the program (14.4).
+- `error.try.3` An error goes to the innermost `TRY` part being run whose block has a `CATCH`, in the procedure that raised it
+  or in one that called it. Each procedure between them is left at once, as `EXIT SUB` leaves it, and the statement that made
+  the call is abandoned. When there is no such part, the error ends the program (14.4).
   <!-- src: crates\codegen-cpp\src\tries.rs -->
   <!-- test: crates\driver\tests\it\tries.rs; verification\v105_c1_leaving_procedures -->
 - `error.try.4` In a `CATCH` part `ERR` is the number of the error it took, also after a call of a procedure that took one of
@@ -124,8 +127,9 @@ CLOSE #1
   program.
   <!-- src: crates\codegen-cpp\src\tries.rs -->
   <!-- test: crates\driver\tests\it\tries.rs -->
-- `error.try.6` `RETURN`, `EXIT` and `GOTO` may leave either part, and the block then takes no error. A jump into a part from
-  outside it, also from the other part, is an error when compiling. The `RETURN` here is the one that leaves a procedure.
+- `error.try.6` `RETURN`, `EXIT` and `GOTO` may leave the `TRY` and the `CATCH` part, and the block then takes no error. A jump
+  into a part from outside it, also from another part, is an error when compiling. The `RETURN` here is the one that
+  leaves a procedure.
   <!-- src: crates\sema\src\check\flow.rs -->
   <!-- test: crates\driver\tests\it\tries.rs; tests\frontend\try_catch_jumps_errors -->
 - `error.try.7` When the header of a block inside a `TRY` part raises an error that a block takes, no statement of the
@@ -143,6 +147,22 @@ CLOSE #1
 - `error.try.10` `SUB _GL` holds no `TRY` block.
   <!-- src: crates\sema\src\check\blocks.rs -->
   <!-- test: tests\frontend\try_catch_places_errors -->
+- `error.try.11` The `FINALLY` part runs once each time the `TRY` or the `CATCH` part ends or is left, by a statement or by an
+  error. It runs before anything outside the block. Then the program goes on where it was going. The results of a `RETURN`
+  are computed before the part runs.
+  <!-- src: crates\ir\src\lower.rs; crates\codegen-cpp\src\finally_rt.h -->
+  <!-- test: verification\v107_a1_ways_out; verification\v107_b1_leaving_procedures; crates\driver\tests\it\tries.rs -->
+- `error.try.12` An error that goes on waits while the part runs, and `ERR` is what it was before the block. The error then goes
+  on with its own number, message and line. An error that the part raises and does not take itself takes its place.
+  <!-- src: crates\codegen-cpp\src\finally_rt.h -->
+  <!-- test: crates\driver\tests\it\tries.rs -->
+- `error.try.13` The part does not run when `END`, `SYSTEM`, `RUN` or `CHAIN` ends the program inside the block, nor at an error
+  of `error.trap.6`.
+  <!-- src: crates\ir\src\lower.rs -->
+  <!-- test: crates\driver\tests\it\tries.rs -->
+- `error.try.14` `RETURN`, `EXIT`, `_CONTINUE` and `GOTO` that would leave a `FINALLY` part are errors when compiling.
+  <!-- src: crates\sema\src\check\blocks.rs; crates\sema\src\check\flow.rs -->
+  <!-- test: tests\frontend\try_finally_leave_errors -->
 
 ## 14.4 Errors that no block takes
 
@@ -164,14 +184,14 @@ ErrorStatement = TryBlock
 - `error.trap.7` `ON ERROR` and `RESUME` are errors when compiling, in every form. A `TRY` block takes their place.
   <!-- src: compiler/editions "Forms the next edition leaves out" -->
   <!-- test: crates\driver\tests\it\editions.rs -->
-- `error.trap.5` An error that no `TRY` block takes ends the program with its message and the exit code 1. The program may
-  first ask its user whether to go on.
+- `error.trap.5` An error that no `TRY` block takes ends the program. The open `FINALLY` parts run first, the innermost first.
+  Then the program shows the error's message, number and line, and exits with the code 1. It does not ask whether to go on.
   <!-- src: language/error-handling "Error handler"; language/error-handling "The exit code of a program ended by an error" -->
   <!-- test: verification\v17_b_untrapped; crates\driver\tests\it\tries.rs -->
 - `error.trap.6` Some errors end the program from inside a `TRY` part too, with messages of their own. "Out of stack
   space" and "Out of memory" for an array are two of them. The reference's appendix lists their numbers.
   <!-- src: language/error-handling "Error handler" -->
-  <!-- test: none -->
+  <!-- test: crates\driver\tests\it\tries.rs -->
 
 ## 14.5 Events
 
@@ -205,7 +225,7 @@ END SUB
   <!-- test: verification\v96_d1_event_subs; tests\corpus\slice\s134_events_timer; tests\frontend\events_errors; crates\driver\tests\it\editions.rs -->
 - `error.event.2` A label in place of the SUB, after `GOSUB`, is an error. So are the events `PEN`, `COM` and `UEVENT`.
   <!-- src: language/events "Event handlers where RETURNVALUE is on"; language/events "Events the old compiler does not have" -->
-  <!-- test: tests\frontend\returnvalue_gosub_errors; tests\frontend\events_errors -->
+  <!-- test: tests\frontend\returnvalue_gosub_errors; tests\frontend\events_errors; tests\frontend\next_left_out_errors -->
 - `error.event.3` The SUB runs only while its event is on: after `TIMER ON`, `KEY(k) ON` or `STRIG(b) ON`. `OFF` turns the
   event off and forgets one that happened. `STOP` keeps one that happens until the next `ON`.
   <!-- src: language/events "Event switches" -->

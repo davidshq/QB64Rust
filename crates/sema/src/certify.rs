@@ -321,7 +321,7 @@ fn f64_nearest(r: &BigFloat) -> f64 {
 /// The error the old compiler stops with when its own run time raises one inside `qb64pe.exe` ("UNEXPECTED
 /// INTERNAL COMPILER ERROR!", nothing built; measured, `verification\v45_x04` …).
 pub fn inside(name: &str, x: F80) -> Problem {
-    Problem::Error(format!(
+    Problem::OldRunTime(format!(
         "`{name}({})` is an error of the old compiler's own run time, which stops it (\"UNEXPECTED INTERNAL \
          COMPILER ERROR\")",
         x.to_g19()
@@ -775,7 +775,7 @@ mod tests {
         assert!(p("3", "41").one().is_none());
         assert!(matches!(
             pow2(Range::exact(decimal("-8")), Range::exact(decimal("0.5"))),
-            Err(Problem::Error(_))
+            Err(Problem::OldRunTime(_))
         ));
     }
 
@@ -1088,7 +1088,7 @@ mod tests {
             ("EXP", "1000"),
         ] {
             assert!(
-                matches!(function(name, decimal(arg)), Err(Problem::Error(_))),
+                matches!(function(name, decimal(arg)), Err(Problem::OldRunTime(_))),
                 "{name}({arg})"
             );
         }

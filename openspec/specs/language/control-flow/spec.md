@@ -13,6 +13,8 @@ true (`IF`, then each `ELSEIF` in order) or else the `ELSE` branch. A single-lin
 `THEN` and `ELSE` parts; `IF c GOTO label` SHALL jump when `c` is true. A string condition SHALL be a compile error.
 A whole `FOR … NEXT` MAY stand in either part of a single-line `IF`; a `NEXT` directly before `ELSE` SHALL end the
 `THEN` part, `ELSE` being no loop variable (measured, `verification\v70_g1`, `g2`; QDigger in the QB64-PE Museum).
+An `IF` or `ELSEIF` whose condition is followed by another keyword or by the end of the statement SHALL be a compile
+error that says `THEN` is missing and is not "not supported yet".
 
 #### Scenario: ELSEIF chain
 - **WHEN** a block `IF` tests `x = 1`, `ELSEIF x = 2`, `ELSE`, with `x = 2`
@@ -21,6 +23,10 @@ A whole `FOR … NEXT` MAY stand in either part of a single-line `IF`; a `NEXT` 
 #### Scenario: Single-line IF with ELSE
 - **WHEN** `IF 0 THEN PRINT "a" ELSE PRINT "b": PRINT "c"` runs
 - **THEN** it prints `b` and `c` (the statements after `ELSE` belong to the `ELSE` part)
+
+#### Scenario: No THEN
+- **WHEN** `IF x PRINT 3` is compiled
+- **THEN** the error is at `PRINT`: "`THEN` is missing after the condition of this `IF`"
 
 ### Requirement: FOR loops
 `FOR v = a TO b [STEP s]` SHALL evaluate `a`, `b` and `s` once, in that order, assign `a` to `v`, and run the body
@@ -243,8 +249,10 @@ body SHALL be a compile error.
 
 ### Requirement: SELECT CASE
 `SELECT CASE e` SHALL evaluate `e` once (a plain scalar variable is instead read at each test, as in the old
-compiler) and run the body of the first `CASE` with an item that matches it, or else the `CASE ELSE` body; an item SHALL be a value (equal), `a TO b` (from `a` to `b` inclusive) or `IS op v` (one of
-the six comparisons). An item SHALL be compared with the selector as the old compiler compares them: a float item
+compiler; not in the edition `next`) and run the body of the first `CASE` with an item that matches it, or else the `CASE ELSE` body; an item SHALL be a value (equal), `a TO b` (from `a` to `b` inclusive) or `IS op v` (one of
+the six comparisons). In the edition `next` the requirement
+"The comparisons of a CASE in the edition next" SHALL hold in place of the following. An item SHALL be compared with the
+selector as the old compiler compares them: a float item
 against an integer selector is first rounded half to even to an integer (to the selector's type for a 64-bit
 selector, else to LONG); an integer item against an integer selector is compared as written, in the type C++ gives
 the two (so `CASE -1` matches an `_UNSIGNED LONG` selector holding 4294967295 but not an `_UNSIGNED INTEGER` one
@@ -252,7 +260,7 @@ holding 65535); any item against a float selector is converted to the selector's
 SHALL work; a numeric item for a string selector or the reverse SHALL be a compile error.
 
 #### Scenario: Float item against an integer selector
-- **WHEN** `SELECT CASE i%` with `i% = 2` has `CASE 2.4` and `CASE ELSE`
+- **WHEN** in the edition `qb64pe` `SELECT CASE i%` with `i% = 2` has `CASE 2.4` and `CASE ELSE`
 - **THEN** the `CASE 2.4` body runs, as with the old compiler
 
 #### Scenario: Negative item against unsigned selectors
@@ -274,12 +282,12 @@ SHALL work; a numeric item for a string selector or the reverse SHALL be a compi
 - **THEN** the line is printed once
 
 #### Scenario: Variable selector read at each test
-- **WHEN** `SELECT CASE v` (a `SHARED` variable `v = 1`) has `CASE f`, where FUNCTION `f` sets `v = 2` and returns
+- **WHEN** in the edition `qb64pe` `SELECT CASE v` (a `SHARED` variable `v = 1`) has `CASE f`, where FUNCTION `f` sets `v = 2` and returns
   0, then `CASE 2` and `CASE ELSE`
 - **THEN** the `CASE 2` body runs, as with the old compiler
 
 #### Scenario: Recursion between the test and a later CASE
-- **WHEN** a recursive FUNCTION computes `SELECT CASE n * 10` and, in a `CASE` item tested before the matching one,
+- **WHEN** in the edition `qb64pe` a recursive FUNCTION computes `SELECT CASE n * 10` and, in a `CASE` item tested before the matching one,
   calls itself with another `n`
 - **THEN** the outer `SELECT` tests its later items against the inner call's value, as with the old compiler (one
   static copy per `SELECT`; `DIVERGENCES-QB45.md` Q-002)
@@ -692,3 +700,172 @@ SHALL be refused as `language/procedures`, "GOSUB is off where RETURNVALUE is on
 #### Scenario: ON n GOSUB
 - **WHEN** a file with `$EXTENSIONS:RETURNVALUE` holds `ON n GOSUB a, b`
 - **THEN** the compile fails at that line
+
+### Requirement: The selector of SELECT CASE in the edition next
+In the edition `next`, `SELECT CASE e` and `SELECT EVERYCASE e` SHALL evaluate `e` once, before the first test, also
+when `e` is a variable alone. What a test or a `CASE` body stores in that variable SHALL NOT change what the later
+tests compare with. Each call of a recursive procedure SHALL have a value of its own.
+
+#### Scenario: A test that changes the variable
+- **WHEN** `v` is 1 and `SELECT CASE v` in `next` has `CASE Two`, where FUNCTION `Two` sets `v` to 2 and returns 0, then
+  `CASE 2` and `CASE 1`
+- **THEN** the `CASE 1` body runs
+
+#### Scenario: A body that changes the variable
+- **WHEN** `v` is 1 and `SELECT EVERYCASE v` in `next` has `CASE 1` with `v = 2`, then `CASE 2`
+- **THEN** only the `CASE 1` body runs, and `v` is 2
+
+#### Scenario: Recursion between two tests
+- **WHEN** a FUNCTION of `next` runs `SELECT CASE n * 10` for `n` = 1, and its first `CASE` calls the same FUNCTION for
+  `n` = 2, before `CASE 10` and `CASE 20`
+- **THEN** the outer call runs its `CASE 10` body
+
+### Requirement: The comparisons of a CASE in the edition next
+In the edition `next`, an item of a `CASE` SHALL match exactly when the same comparison in an `IF` is true: `e = v` for a
+value, `e >= a` and `e <= b` for `a TO b`, and `e op v` for `IS op v`. No item SHALL be rounded or converted to the
+selector's type first.
+
+#### Scenario: A fraction and an integer selector
+- **WHEN** `SELECT CASE i` in `next`, with `i` an `INTEGER` of 2, has `CASE 1.6`, then `CASE IS > 1.6`
+- **THEN** the second body runs
+
+#### Scenario: A range of fractions
+- **WHEN** `SELECT CASE m` in `next`, with `m` a `LONG` of 1, has `CASE 1.4 TO 1.6` and `CASE ELSE`
+- **THEN** the `CASE ELSE` body runs
+
+#### Scenario: A range around a whole number
+- **WHEN** the same `m` meets `CASE 0.6 TO 1.4`
+- **THEN** its body runs
+
+### Requirement: A variable belongs to its block in the edition next
+In the edition `next`, a variable or array that a `DIM` or `STATIC` declares in a block SHALL be known from there to the
+end of that block, and in the blocks inside it. A use below the block, and a declaration of the name there in a block
+around it, SHALL be a compile error that names the block and its line. Two blocks of which neither holds the other MAY
+declare one name, with any type.
+
+#### Scenario: Two parts of an IF
+- **WHEN** a program of `next` holds `DIM x AS LONG` in the `IF` part and `DIM x AS STRING` in the `ELSE` part of one `IF`
+- **THEN** it compiles, and each part uses its own `x`
+
+#### Scenario: Used after the block
+- **WHEN** a `FOR` on line 2 holds `DIM total AS LONG`, and line 6, below its `NEXT`, is `PRINT total`
+- **THEN** the compile fails at line 6 with an error that says `total` is known only inside the `FOR` of line 2
+
+#### Scenario: The name of the surrounding code
+- **WHEN** `DIM x AS LONG` stands above an `IF` that holds `DIM x AS LONG`
+- **THEN** the compile fails at the second `x`
+
+#### Scenario: Declared again below the block
+- **WHEN** an `IF` on line 2 holds `DIM x AS LONG`, and `DIM x AS LONG` stands below its `END IF`
+- **THEN** the compile fails at the second `x` with an error that names the `IF` of line 2
+
+#### Scenario: A STATIC in a block
+- **WHEN** a SUB that is called three times holds a loop with `STATIC n AS LONG`, `n = n + 1` and `PRINT n`, run once a call
+- **THEN** it prints 1, 2 and 3
+
+#### Scenario: The edition qb64pe
+- **WHEN** a program of the edition `qb64pe` holds `DIM x AS LONG` in an `IF` and uses `x` below it
+- **THEN** it compiles as before this change
+
+### Requirement: What a block is for a declaration
+Each of these SHALL be a block of its own: each part of an `IF`, also of an `IF` on one line; the body of a `FOR`, `FOR EACH`,
+`DO` and `WHILE`; each `CASE`; and the `TRY`, `CATCH` and `FINALLY` part. The header of a block and the test after `LOOP`
+SHALL stand outside its body. The branches of a `$IF` SHALL be no blocks.
+
+#### Scenario: The test after LOOP
+- **WHEN** a `DO` of `next` holds `DIM done AS LONG` and ends with `LOOP UNTIL done`
+- **THEN** the compile fails at `done` in the `LOOP` line, and the error says to declare it above the `DO`
+
+#### Scenario: A variable of the TRY part
+- **WHEN** a `TRY` part holds `DIM f AS LONG` and the `FINALLY` part `CLOSE #f`
+- **THEN** the compile fails at `f` in the `FINALLY` part
+
+#### Scenario: A $IF
+- **WHEN** a taken `$IF` holds `DIM x AS LONG` and `PRINT x` stands below its `$END IF`
+- **THEN** the program compiles
+
+### Requirement: A FOR EACH line that declares its variable
+Where `DIMINIT` is on, `FOR EACH name AS type IN source` SHALL declare its variable. It SHALL be known only in the loop,
+under the rules of a declared `FOR` counter ("The scope of a declared FOR counter", "Names a declared FOR counter cannot
+take"), and SHALL have a type that the loop accepts for a variable declared before it.
+
+#### Scenario: Over a list
+- **WHEN** a program holds `FOR EACH n AS LONG IN [3, 1, 2]: PRINT n;: NEXT`
+- **THEN** it prints ` 3  1  2 `
+
+#### Scenario: Over an enum
+- **WHEN** a program holds `FOR EACH h AS Hue IN Hue: PRINT ENUMNAME$(h): NEXT h`
+- **THEN** it prints the name of each member
+
+#### Scenario: Used after the loop
+- **WHEN** `PRINT n` stands below that loop over a list
+- **THEN** the compile fails there with an error that names the line of the `FOR EACH`
+
+#### Scenario: Another type
+- **WHEN** `names` is a `LIST OF STRING` and a line is `FOR EACH n AS LONG IN names`
+- **THEN** the compile fails at `n`
+
+#### Scenario: With the extension off
+- **WHEN** a file has `COLLECTIONS` on and `DIMINIT` off, and holds `FOR EACH n AS LONG IN items`
+- **THEN** the compile fails at that line
+
+### Requirement: The values of a FOR with a whole-number counter in the edition next
+In the edition `next`, the first value and the step of a `FOR` whose counter has an integer type SHALL be whole numbers: one that
+may be a fraction SHALL be a compile error, whose message names `\`. The limit MAY be a fraction, and SHALL NOT be rounded:
+the body SHALL run while the counter's value is not beyond it. This SHALL hold for a limit that the counter's type does not
+hold, and for every value of an `_UNSIGNED _INTEGER64` counter.
+
+#### Scenario: A limit with a fraction
+- **WHEN** `FOR i AS LONG = 1 TO 7 / 2: PRINT i;: NEXT` runs
+- **THEN** it prints ` 1  2  3 `
+
+#### Scenario: Counting down to a fraction
+- **WHEN** `FOR i AS LONG = 3 TO .5 STEP -1: PRINT i;: NEXT` runs
+- **THEN** it prints ` 3  2  1 `
+
+#### Scenario: A limit below an unsigned counter
+- **WHEN** `v` is an `_UNSIGNED _INTEGER64` and `FOR v = 0 TO -1: PRINT v;: NEXT` runs
+- **THEN** nothing is printed, and no error is raised
+
+#### Scenario: A step that is a fraction
+- **WHEN** a line is `FOR i AS LONG = 1 TO 10 STEP .5` or `FOR i AS LONG = 1 TO 10 STEP n / 2`
+- **THEN** the compile fails at the step, and the error names `\`
+
+#### Scenario: A counter with a fraction
+- **WHEN** `FOR s AS DOUBLE = 0 TO 1 STEP .25: PRINT s;: NEXT` runs
+- **THEN** it prints ` 0  .25  .5  .75  1 `
+
+### Requirement: A FOR step of zero in the edition next
+In the edition `next`, a step of 0 SHALL raise error 5 at the `FOR` line, whatever the counter's type, and the body SHALL NOT run.
+
+#### Scenario: A step from a variable
+- **WHEN** `n` is 0 and `FOR i AS LONG = 1 TO 3 STEP n` runs in a `TRY` part
+- **THEN** `ERR` is 5 in the `CATCH` part, and the body has not run
+
+### Requirement: A FOR that ends at its counter's largest value in the edition next
+In the edition `next`, a `FOR` SHALL end without an error when the counter's next value does not fit its type. The counter SHALL then
+keep its last value. When the next value fits, the counter SHALL hold it after the loop.
+
+#### Scenario: Up to 255
+- **WHEN** `b` is an `_UNSIGNED _BYTE` and `FOR b = 250 TO 255: PRINT b;: NEXT: PRINT b` runs
+- **THEN** it prints ` 250  251  252  253  254  255  255 `
+
+#### Scenario: Down to 0
+- **WHEN** `u` is an `_UNSIGNED INTEGER` and `FOR u = 2 TO 0 STEP -1: PRINT u;: NEXT: PRINT u` runs
+- **THEN** it prints ` 2  1  0  0 `
+
+#### Scenario: The largest _INTEGER64
+- **WHEN** `FOR q = 9223372036854775800 TO 9223372036854775807 STEP 5` runs with `q` an `_INTEGER64`
+- **THEN** the body runs twice, and the loop ends
+
+#### Scenario: The largest _UNSIGNED _INTEGER64
+- **WHEN** `FOR v = 18446744073709551613 TO 18446744073709551615: PRINT v;: NEXT` runs with `v` an `_UNSIGNED _INTEGER64`
+- **THEN** it prints ` 18446744073709551613  18446744073709551614  18446744073709551615 `, and the loop ends
+
+#### Scenario: The largest SINGLE
+- **WHEN** `s` is a `SINGLE` and `FOR s = 3E+38 TO 3.4E+38 STEP 1E+38: NEXT: PRINT s` runs
+- **THEN** it prints ` 3E+38 `, and no error is raised
+
+#### Scenario: Any other loop
+- **WHEN** `FOR i = 1 TO 3: NEXT: PRINT i` runs with `i` a `LONG`
+- **THEN** it prints ` 4 `

@@ -5,9 +5,11 @@
 use crate::Session;
 use crate::format::{Kind, Radix, bits_value, float80, integer, show, show_bits, show_string};
 use crate::proxy::Proxy;
-use crate::symbols::{Reach, Shape, Variable};
+use crate::symbols::{Reach, Shape, Storage, Variable};
+use crate::waits;
 use crate::wire::base64_decode;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 /// The proxy's variable references start here. `lldb-dap`'s are below it: small numbers for those of a stop, and
 /// from 2^32 for the lasting ones a `repl` evaluate makes. It stays well within the integers a JavaScript client
@@ -158,16 +160,51 @@ fn pointer_value(p: &mut Proxy, frame: &Value, c_name: &str) -> u64 {
     .unwrap_or(0)
 }
 
-/// A variable of the symbol file, seen from `frame`.
-pub fn variable_val(p: &mut Proxy, frame: &Value, v: &Variable) -> Val {
-    let kind = Kind::of(&v.ty);
+/// The C expression of a variable's address.
+fn address_of(v: &Variable) -> String {
     // A list or map variable or parameter is a C pointer to its `qbr_list` or `qbr_map`, which is null until the
     // storage is made: its own address is the slot, as a member's is.
-    let ptr = if kind == Kind::Collection && v.shape == Shape::Scalar {
-        pointer_value(p, frame, &format!("&{}", v.c_name))
+    if Kind::of(&v.ty) == Kind::Collection && v.shape == Shape::Scalar {
+        format!("&{}", v.c_name)
     } else {
-        pointer_value(p, frame, &v.c_name)
-    };
+        v.c_name.clone()
+    }
+}
+
+/// The values of the C pointers of main storage among `vars`, by [`address_of`], in one command of `lldb`'s: 337 take
+/// 30 ms, and 0.8 s to 2 s one by one (measured, 2026-12-28). They are global in C, so the frame does not matter. A
+/// procedure's own are not asked for: the command would give those of the innermost call. One that `lldb` does not
+/// know ends its answer, so what is missing in it is still to be read by [`pointer_value`].
+fn main_pointers(p: &mut Proxy, vars: &[Variable]) -> HashMap<String, u64> {
+    let wanted: Vec<String> = vars
+        .iter()
+        .filter(|v| v.storage == Storage::Main)
+        .map(address_of)
+        .collect();
+    if wanted.len() < 2 {
+        return HashMap::new();
+    }
+    let said = waits::lldb(p, &format!("target variable {}", wanted.join(" "))).unwrap_or_default();
+    said.lines().filter_map(pointer_line).collect()
+}
+
+/// The expression and the value in a line of `lldb`'s: `(uint8_t *) __UBYTE_B = 0x00000227544f5050 "B"`.
+fn pointer_line(line: &str) -> Option<(String, u64)> {
+    let (declared, value) = line.split_once(" = 0x")?;
+    let (_, name) = declared.strip_prefix('(')?.split_once(") ")?;
+    let digits = value.split_whitespace().next()?;
+    Some((name.to_string(), u64::from_str_radix(digits, 16).ok()?))
+}
+
+/// A variable of the symbol file, seen from `frame`.
+pub fn variable_val(p: &mut Proxy, frame: &Value, v: &Variable) -> Val {
+    let ptr = pointer_value(p, frame, &address_of(v));
+    val_at(frame, v, ptr)
+}
+
+/// The variable whose C pointer is `ptr`.
+fn val_at(frame: &Value, v: &Variable, ptr: u64) -> Val {
+    let kind = Kind::of(&v.ty);
     let loc = match (ptr, v.reach) {
         (0, _) => Loc::Unallocated,
         (a, Reach::Descriptor) => Loc::Desc(a),
@@ -633,10 +670,19 @@ pub fn listed(p: &mut Proxy, reference: i64) -> Result<Vec<(String, Val)>, Strin
         }
     };
     match what {
-        What::Vars(frame, vars) => Ok(vars
-            .into_iter()
-            .map(|var| (var.name.clone(), variable_val(p, &frame, &var)))
-            .collect()),
+        What::Vars(frame, vars) => {
+            let known = main_pointers(p, &vars);
+            Ok(vars
+                .into_iter()
+                .map(|var| {
+                    let val = match known.get(&address_of(&var)) {
+                        Some(&ptr) => val_at(&frame, &var, ptr),
+                        None => variable_val(p, &frame, &var),
+                    };
+                    (var.name, val)
+                })
+                .collect())
+        }
         What::Val(v) => {
             let (kids, more) = children(p, &v)?;
             let mut out: Vec<(String, Val)> = kids.into_iter().map(|k| (short_name(&k.path), k)).collect();
@@ -717,6 +763,19 @@ mod tests {
         assert_eq!(subscripts(2, &dims), [3, 0]);
         assert_eq!(subscripts(3, &dims), [1, 1]);
         assert_eq!(in_place_dims(&[(1, 3), (0, 1)]), [(1, 3, 1), (0, 2, 3)]);
+    }
+
+    #[test]
+    fn pointers_in_what_lldb_says() {
+        let read = |line| pointer_line(line).map(|(name, at)| format!("{name} {at:x}"));
+        assert_eq!(
+            read("(int32_t *) __LONG_N = 0x0000000000001000").unwrap(),
+            "__LONG_N 1000"
+        );
+        assert_eq!(read("(uint8_t *) __UBYTE_B = 0x20 \"= 0x3\"").unwrap(), "__UBYTE_B 20");
+        assert_eq!(read("(qbr_list **) &__LIST_L = 0x30").unwrap(), "&__LIST_L 30");
+        assert_eq!(read("(int32_t *) __LONG_N = <not available>"), None);
+        assert_eq!(read("error: can't find global variable '__LONG_N'"), None);
     }
 
     #[test]

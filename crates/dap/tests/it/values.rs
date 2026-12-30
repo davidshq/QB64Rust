@@ -51,6 +51,43 @@ fn memory(fake: &mut Fake) {
     fake.put(0x5400, &10i32.to_le_bytes());
 }
 
+/// The main module's variables come in one command of `lldb`'s; one missing in its answer is read alone, and a
+/// procedure's own always are, since the command does not take the frame.
+#[test]
+fn the_main_modules_variables_are_read_in_one_command() {
+    let mut l = stopped_in_show();
+    let all = "target variable __LONG_TOTAL __STRING_S __ARRAY_SINGLE_A __UDT_P";
+    let said = "(int32_t *) __LONG_TOTAL = 0x1000\n(qbs *) __STRING_S = 0x2000\n\
+                error: can't find global variable '__ARRAY_SINGLE_A'\n";
+    l.fake.said = vec![(all, said.to_string())];
+    l.fake.seen.clear();
+    let scopes = request(&mut l, "scopes", json!({"frameId": 1}));
+    let mut asked = Vec::new();
+    for (scope, shown) in [(0, "10 1 10.5"), (1, "7 \"hi\" (1 TO 3) AS SINGLE PT")] {
+        let reference = &scopes["body"]["scopes"][scope]["variablesReference"];
+        let r = request(&mut l, "variables", json!({"variablesReference": reference}));
+        let rows = r["body"]["variables"].as_array().unwrap();
+        let values: Vec<&str> = rows.iter().map(|v| v["value"].as_str().unwrap()).collect();
+        assert_eq!(values.join(" "), shown);
+        let evaluated = l.fake.seen.drain(..).filter(|m| m["command"] == "evaluate");
+        asked.push(
+            evaluated
+                .map(|m| {
+                    m["arguments"]["expression"]
+                        .as_str()
+                        .unwrap()
+                        .replace("(unsigned long long)", "")
+                })
+                .collect::<Vec<_>>(),
+        );
+    }
+    assert_eq!(
+        asked[0],
+        ["_SUB_SHOW_LONG_N", "_SUB_SHOW_INTEGER_CALLS", "_SUB_SHOW_SINGLE_X"]
+    );
+    assert_eq!(asked[1], [&format!("`{all}"), "__ARRAY_SINGLE_A", "__UDT_P"]);
+}
+
 /// The session stopped at the breakpoint in `SUB show`, its stack listed once (so that the frames are known).
 fn stopped_in_show() -> Launched {
     stopped_in_show_with(support::Fake::default())
@@ -431,6 +468,18 @@ fn data_breakpoints_up_to_8_bytes() {
 
 /// Sends a `stopped` event of the backend at its breakpoint `id`.
 fn hit(l: &mut Launched, reason: &str, id: i64) {
+    went_on(l);
+    at_breakpoint(l, reason, id);
+}
+
+/// The backend says that the program goes on.
+fn went_on(l: &mut Launched) {
+    l.backend
+        .send(json!({"seq": 49, "type": "event", "event": "continued", "body": {"threadId": THREAD}}));
+}
+
+/// The backend's event of a stop at breakpoint `id`.
+fn at_breakpoint(l: &mut Launched, reason: &str, id: i64) {
     l.backend.send(json!({"seq": 51, "type": "event", "event": "stopped",
                           "body": {"reason": reason, "threadId": THREAD, "hitBreakpointIds": [id]}}));
 }
@@ -525,6 +574,71 @@ fn a_watch_for_a_value() {
     assert_eq!(l.stop()["body"]["reason"], "data breakpoint");
 }
 
+/// A condition on a data breakpoint that has no id, neither in the answer nor at the stop, as from `lldb-dap` 20.
+#[test]
+fn a_watch_for_a_value_without_an_id() {
+    let mut l = stopped_in_show();
+    let data = request(&mut l, "dataBreakpointInfo", json!({"name": "total", "frameId": 1}))["body"]["dataId"].clone();
+    l.client.send(
+        json!({"seq": 90, "type": "request", "command": "setDataBreakpoints", "arguments": {
+        "breakpoints": [{"dataId": data, "accessType": "write", "condition": "> 100"}]}}),
+    );
+    let sent = l.fake.until(&mut l.backend, "setDataBreakpoints");
+    l.backend.send(
+        json!({"seq": 50, "type": "response", "request_seq": sent["seq"], "command": "setDataBreakpoints",
+                          "success": true, "body": {"breakpoints": [{"verified": true}]}}),
+    );
+    let r = l.wait(|m| m["type"] == "response" && m["request_seq"] == 90);
+    assert_eq!(r["body"]["breakpoints"][0]["verified"], true);
+    let stop = json!({"seq": 51, "type": "event", "event": "stopped",
+                      "body": {"reason": "breakpoint", "description": "watchpoint 1", "threadId": THREAD}});
+    went_on(&mut l);
+    l.backend.send(stop.clone());
+    l.fake.through(&mut l.backend, "continue");
+    l.fake.put(0x1000, &101i32.to_le_bytes());
+    went_on(&mut l);
+    l.backend.send(stop);
+    assert_eq!(l.stop()["body"]["reason"], "data breakpoint");
+}
+
+/// A data breakpoint without an id goes on counting its hits when one before it in the list is taken away.
+#[test]
+fn a_watch_without_an_id_keeps_its_count() {
+    let mut l = stopped_in_show();
+    let data = request(&mut l, "dataBreakpointInfo", json!({"name": "total", "frameId": 1}))["body"]["dataId"].clone();
+    let name = request(&mut l, "dataBreakpointInfo", json!({"name": "p.nm", "frameId": 1}))["body"]["dataId"].clone();
+    let watch = json!({"dataId": data, "accessType": "write", "condition": "> 100", "hitCondition": "2"});
+    let first = json!({"dataId": name, "accessType": "write", "condition": "= \"none\""});
+    let set = |l: &mut Launched, list: Value| {
+        let verified: Vec<_> = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|_| json!({"verified": true}))
+            .collect();
+        l.client.send(
+            json!({"seq": 90, "type": "request", "command": "setDataBreakpoints", "arguments": {"breakpoints": list}}),
+        );
+        let sent = l.fake.until(&mut l.backend, "setDataBreakpoints");
+        l.backend.send(
+            json!({"seq": 50, "type": "response", "request_seq": sent["seq"], "command": "setDataBreakpoints",
+                              "success": true, "body": {"breakpoints": verified}}),
+        );
+        l.wait(|m| m["type"] == "response" && m["request_seq"] == 90);
+    };
+    let stop = json!({"seq": 51, "type": "event", "event": "stopped",
+                      "body": {"reason": "breakpoint", "description": "watchpoint 1", "threadId": THREAD}});
+    l.fake.put(0x1000, &101i32.to_le_bytes());
+    set(&mut l, json!([first, watch]));
+    went_on(&mut l);
+    l.backend.send(stop.clone());
+    l.fake.through(&mut l.backend, "continue");
+    set(&mut l, json!([watch]));
+    went_on(&mut l);
+    l.backend.send(stop);
+    assert_eq!(l.stop()["body"]["reason"], "data breakpoint", "the second hit");
+}
+
 /// A pause while a condition is checked: the program is stopped then, so the pause brings no stop of its own. The next
 /// stop is reported as the pause, though the condition does not hold.
 #[test]
@@ -559,6 +673,68 @@ fn a_pause_during_a_condition() {
     l.backend.send(json!({"seq": 52, "type": "event", "event": "stopped",
                           "body": {"reason": "step", "threadId": THREAD}}));
     assert_eq!(l.stop()["body"]["reason"], "pause");
+}
+
+/// A pause and a breakpoint in one halt, each with an event of its own, in either order (`lldb-dap` on Linux, where
+/// the pause is a signal to another thread): the client is told once, and the program stays stopped.
+#[test]
+fn a_pause_and_a_breakpoint_in_one_halt() {
+    for pause_first in [true, false] {
+        let mut l = stopped_in_show();
+        let source = json!({"path": bas(&l)});
+        let r = request(
+            &mut l,
+            "setBreakpoints",
+            json!({"source": source, "breakpoints": [{"line": 24, "condition": "total = 8"}]}),
+        );
+        let id = r["body"]["breakpoints"][0]["id"].as_i64().unwrap();
+        request(&mut l, "continue", json!({"threadId": THREAD}));
+        request(&mut l, "pause", json!({"threadId": THREAD}));
+        let signal = json!({"seq": 52, "type": "event", "event": "stopped",
+                            "body": {"reason": "exception", "description": "signal SIGSTOP", "threadId": 3}});
+        if pause_first {
+            l.backend.send(signal);
+            at_breakpoint(&mut l, "breakpoint", id);
+        } else {
+            at_breakpoint(&mut l, "breakpoint", id);
+            l.backend.send(signal);
+        }
+        assert_eq!(l.stop()["body"]["reason"], "pause");
+        while let Some(m) = l.backend.try_recv() {
+            assert_ne!(m["command"], "continue", "pause first: {pause_first}");
+            l.fake.answer(&mut l.backend, &m);
+        }
+        // The next stop the client sees is that of its next `continue`.
+        request(&mut l, "continue", json!({"threadId": THREAD}));
+        l.fake.put(0x1000, &8i32.to_le_bytes());
+        hit(&mut l, "breakpoint", id);
+        assert_eq!(l.stop()["body"]["reason"], "breakpoint", "pause first: {pause_first}");
+    }
+}
+
+/// A pause while `lldb` takes the program past a breakpoint: the halt has an event for the pause and a `step` of the
+/// program's thread (`lldb-dap` on macOS), in either order. The client is told once, of a pause.
+#[test]
+fn a_pause_and_a_step_past_a_breakpoint_in_one_halt() {
+    for pause_first in [true, false] {
+        let mut l = stopped_in_show();
+        request(&mut l, "continue", json!({"threadId": THREAD}));
+        request(&mut l, "pause", json!({"threadId": THREAD}));
+        let signal = json!({"seq": 52, "type": "event", "event": "stopped",
+                            "body": {"reason": "exception", "description": "signal SIGSTOP", "threadId": 3}});
+        let step = json!({"seq": 53, "type": "event", "event": "stopped",
+                          "body": {"reason": "step", "description": "trace", "threadId": THREAD}});
+        let events = if pause_first { [signal, step] } else { [step, signal] };
+        for event in events {
+            l.backend.send(event);
+        }
+        assert_eq!(l.stop()["body"]["reason"], "pause", "pause first: {pause_first}");
+        // An answer that comes after both events, with no other stop before it.
+        l.client
+            .send(json!({"seq": 91, "type": "request", "command": "threads", "arguments": {}}));
+        let next = l.wait(|m| m["event"] == "stopped" || m["request_seq"] == 91);
+        assert_eq!(next["type"], "response", "pause first: {pause_first}: {next}");
+    }
 }
 
 /// A watched value that libqb changes, compared with a parameter: that of the nearest BASIC frame.

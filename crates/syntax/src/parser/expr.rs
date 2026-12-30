@@ -49,13 +49,13 @@ fn binary_level(p: &Parser) -> Option<u8> {
 }
 
 /// Precedence level of a prefix operator at the current token: the operand takes operators of this level and up.
-/// There is no unary `+` (measured: `PRINT +5`, `x = +n` and `2 * +n` are compile errors, `verification\v15_plus_*`);
-/// a `+` is only dropped after another sign ([`signs_after`]), and in a `CONST` it may start a run of signs
-/// ([`sign_run`]).
+/// Only the edition `next` has a unary `+` (Q1 of the specification). QB64pe has none (measured: `PRINT +5`, `x = +n`
+/// and `2 * +n` are compile errors, `verification\v15_plus_*`): there a `+` is only dropped after another sign
+/// ([`signs_after`]), and in a `CONST` it may start a run of signs ([`sign_run`]).
 fn prefix_level(p: &Parser) -> Option<u8> {
     match p.current()? {
         Minus => Some(15),
-        Plus if p.in_const => Some(15),
+        Plus if p.in_const || p.pp.reads_next_forms() => Some(15),
         Ident if p.at_word("NOT") => Some(9),
         Ident if p.at_word("_NEGATE") => Some(8),
         _ => None,

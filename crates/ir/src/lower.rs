@@ -13,16 +13,16 @@
 //! | `EXIT SELECT` | `Jump(Lend)` of the `SELECT` whose `CASE` it stands in ([`Lowerer::select`]) |
 //! | `EXIT CASE` | `Jump` to the end of its `CASE` body ([`Lowerer::case_end`]); in a `CASE ELSE` as `EXIT SELECT` |
 //! | `GOTO x` / `GOSUB x` / `RETURN` | `Jump(x)` / `Gosub(x)` / `Return` |
-//! | `TRY a CATCH b END TRY` | see [`Lowerer::try_block`] |
+//! | `TRY a CATCH b FINALLY c END TRY` | see [`Lowerer::try_block`] |
 //!
 //! `IF c GOTO x` is an `IF` whose branch is `GOTO x`. Conditions of `IF`, `WHILE`, `DO` and `LOOP` are
 //! [`OnError::Skip`] branches.
 
-use crate::RunTarget;
 use crate::{
     Allocation, Body, EventHandler, Expr, ExprKind, Label, LabelId, OnError, Op, Place, PrintItem, Proc, ProcId,
     Program, Resume, Stmt, Storage, Ty, Var, VarId, When,
 };
+use crate::{ErrorTo, RunTarget, Takes};
 use qb64rust_base::fixes::Fix;
 use qb64rust_base::{Span, to_u32};
 use qb64rust_sema as sema;
@@ -54,6 +54,7 @@ pub fn lower(p: &sema::Program) -> Program {
             shape: v.shape.clone(),
             conventional: v.conventional,
             instance: v.instance,
+            sizing: v.sizing,
         })
         .collect();
     // The main module first, so the temporaries are numbered in source order as far as possible.
@@ -69,6 +70,7 @@ pub fn lower(p: &sema::Program) -> Program {
                 sema::ProcKind::Sub => sema::ProcKind::Sub,
             },
             params: q.params.iter().map(|v| VarId(v.0)).collect(),
+            copied: q.copied.iter().map(|(hidden, _)| VarId(hidden.0)).collect(),
             result: q.result.map(|v| VarId(v.0)),
             body,
             file: q.file,
@@ -114,6 +116,8 @@ pub fn lower(p: &sema::Program) -> Program {
         data: p.data.clone(),
         start_allocations: p.start_allocations.clone(),
         start_values: p.start_values.clone(),
+        commons: p.commons.clone(),
+        lends: p.lends,
         libraries: p.libraries.clone(),
         settings: crate::Settings {
             console: p.settings.console,
@@ -126,6 +130,8 @@ pub fn lower(p: &sema::Program) -> Program {
             exe_icon: p.settings.exe_icon.is_some(),
             version_info: p.settings.version_info.clone(),
             error_location: p.settings.error_location,
+            errors_end: p.settings.errors_end,
+            source_order: p.settings.source_order,
             fixes: p.settings.fixes,
         },
         platform: p.platform,
@@ -138,6 +144,31 @@ pub fn lower(p: &sema::Program) -> Program {
         panic!("the lowering made an invalid IR:\n{}", problems.join("\n"));
     }
     program
+}
+
+/// A part of a `TRY` block that stands around a statement.
+#[derive(Clone, Copy)]
+struct Part {
+    /// Of a `TRY` part, the label of its `CATCH` part.
+    catch: Option<LabelId>,
+    /// Of a `TRY` or a `CATCH` part, the label of the block's `FINALLY` part.
+    finally: Option<LabelId>,
+    /// It is a `CATCH` part.
+    is_catch: bool,
+}
+
+/// The `FINALLY` part of an open block: the label it starts at, and the ways out of the block met so far.
+struct Finally {
+    label: LabelId,
+    ways: Vec<Way>,
+}
+
+/// Where a way out of a block with a `FINALLY` part goes after that part.
+#[derive(Clone, Copy, PartialEq)]
+enum Way {
+    Label(LabelId),
+    /// Out of the procedure.
+    Exit,
 }
 
 /// How many blocks of each kind with hidden variables the lowering has met in the program.
@@ -159,9 +190,10 @@ struct Lowerer<'a> {
     /// Blocks lowered so far in the program, for the names of their hidden variables.
     counts: &'a mut Counts,
     labels: Vec<Label>,
-    /// The parts of `TRY` blocks around the statement being lowered, innermost last: the `CATCH` label of a `TRY`
-    /// part, `None` for a `CATCH` part.
-    parts: Vec<Option<LabelId>>,
+    /// The parts of `TRY` blocks around the statement being lowered, innermost last.
+    parts: Vec<Part>,
+    /// The `FINALLY` parts of the blocks around it, the outermost first; its own part, when it stands in one, too.
+    finallys: Vec<Finally>,
     /// How many of them stand around each label of `labels`. No jump enters a part, so the parts around a jump's
     /// target are the first ones of those around the jump.
     label_parts: Vec<usize>,
@@ -222,6 +254,7 @@ impl<'a> Lowerer<'a> {
             counts,
             label_parts: vec![0; labels.len()],
             parts: Vec::new(),
+            finallys: Vec::new(),
             labels,
             stmts: Vec::new(),
             exits: Vec::new(),
@@ -330,32 +363,78 @@ impl<'a> Lowerer<'a> {
         self.labels[l.0 as usize].catch = self.catch();
     }
 
-    /// The `CATCH` label of the innermost `TRY` part around the statement being lowered.
-    fn catch(&self) -> Option<LabelId> {
-        self.parts.iter().rev().copied().flatten().next()
+    /// Where an error of the statement being lowered goes ([`Stmt::catch`]).
+    fn catch(&self) -> Option<ErrorTo> {
+        self.parts
+            .iter()
+            .rev()
+            .find_map(|p| p.catch.map(ErrorTo::Catch).or(p.finally.map(ErrorTo::Finally)))
+    }
+
+    /// How deep in `CATCH` parts the body runs inside the first `n` of the parts around the statement, and who waits
+    /// for an error there.
+    fn state(&self, n: usize) -> (u32, Takes) {
+        let parts = &self.parts[..n];
+        let takes = if parts.iter().any(|p| p.catch.is_some()) {
+            Takes::Catch
+        } else if parts.iter().any(|p| p.finally.is_some()) {
+            Takes::Finally
+        } else {
+            Takes::Around
+        };
+        (to_u32(parts.iter().filter(|p| p.is_catch).count()), takes)
     }
 
     /// The operation that says that the body runs inside the first `n` of the parts around the statement
     /// ([`Op::TryState`]).
     fn try_state(&self, n: usize) -> Op {
-        let parts = &self.parts[..n];
-        Op::TryState {
-            level: to_u32(parts.iter().filter(|p| p.is_none()).count()),
-            protected: parts.iter().any(Option::is_some),
-        }
+        let (level, takes) = self.state(n);
+        Op::TryState { level, takes }
     }
 
     /// The operations of a jump: `jump`, and before it, where it leaves a part of a `TRY` block, the test for an
-    /// error that a `TRY` part around it takes ([`Op::TryEnd`]) and the state of the place it goes to, which `n` parts
-    /// stand around.
-    fn jump_out(&self, n: usize, jump: Op) -> Vec<Op> {
+    /// error that a `TRY` block around it takes ([`Op::TryEnd`]) and the state of the place it goes to, which `n` parts
+    /// stand around. Where it leaves a block with a `FINALLY` part, it goes to that part instead, which goes on with the
+    /// jump. The end of the procedure puts the state back by itself.
+    fn jump_out(&mut self, n: usize, jump: Op) -> Vec<Op> {
         let mut ops = Vec::new();
         if n < self.parts.len() {
             ops.extend(self.catch().map(|_| Op::TryEnd));
-            ops.push(self.try_state(n));
+            let way = if let Op::Jump(l) = &jump {
+                Some(Way::Label(*l))
+            } else if matches!(jump, Op::Exit) {
+                Some(Way::Exit)
+            } else {
+                // A `RUN` starts the program again, and no `RESUME` stands in a block with a `FINALLY` part.
+                None
+            };
+            if self.parts[n..].iter().any(|p| p.finally.is_some())
+                && let Some(way) = way
+                && let Some(f) = self.finallys.last_mut()
+            {
+                let number = f.ways.iter().position(|w| *w == way).unwrap_or_else(|| {
+                    f.ways.push(way);
+                    f.ways.len() - 1
+                });
+                ops.push(self.leave(to_u32(number + 1)));
+                return ops;
+            }
+            if !matches!(jump, Op::Exit) {
+                ops.push(self.try_state(n));
+            }
         }
         ops.push(jump);
         ops
+    }
+
+    /// The way out `way` through the innermost `FINALLY` part.
+    fn leave(&self, way: u32) -> Op {
+        let f = self.finallys.last().expect("a block with a `FINALLY` part is open");
+        Op::Leave {
+            slot: to_u32(self.finallys.len() - 1),
+            way,
+            to: f.label,
+        }
     }
 
     /// `TRY` … `CATCH` … `END TRY` (design D3 to D5 of `try-catch`), in a place that `n` `CATCH` parts stand around:
@@ -370,34 +449,122 @@ impl<'a> Lowerer<'a> {
     ///         TryState(n, as around)
     /// Lend:
     /// ```
-    fn try_block(&mut self, s: &sema::Stmt, body: &[sema::Stmt], catch: &[sema::Stmt], lines: (u32, u32)) {
-        let (catch_line, end_line) = lines;
+    ///
+    /// With a `FINALLY` part (design D2 to D5 of `try-finally`) both parts end with a way out, and so does each jump that
+    /// leaves them ([`Self::jump_out`]). A block without a `CATCH` has no `Lcatch`, and every statement of its `TRY` part
+    /// has `catch` Lfinally:
+    ///
+    /// ```text
+    ///         the TRY part and the CATCH part, whose statements have `catch` Lcatch and Lfinally; a way out is
+    ///         TryEnd; Leave(slot, way, Lfinally), with 0 for the end of a part
+    /// Lfinally: Finally(slot, n, as around)
+    ///         the FINALLY part                     `catch` as around the block
+    ///         FinallyEnd(slot, [L1, …]); Jump(Lend)
+    /// L1:     the jump of way 1, from around the block; a label there that needs no more is the way itself
+    /// Lend:
+    /// ```
+    fn try_block(
+        &mut self,
+        s: &sema::Stmt,
+        body: &[sema::Stmt],
+        catch: Option<&sema::TryPart>,
+        finally: Option<&sema::TryPart>,
+        end_line: u32,
+    ) {
         let around = self.parts.len();
         let lend = self.label(end_line);
-        let lcatch = self.label(catch_line);
+        let lcatch = catch.map(|c| self.label(c.line));
+        let lfinally = finally.map(|f| self.label(f.line));
         // An `EXIT CASE` met before the block goes on after it, not at a `CASE` inside it ([`Self::case_end`]).
         let case_ends = std::mem::take(&mut self.case_ends);
         self.emit_own(s.span, s.line, vec![Op::TryStart]);
-        self.parts.push(Some(lcatch));
+        if let Some(label) = lfinally {
+            self.finallys.push(Finally {
+                label,
+                ways: Vec::new(),
+            });
+        }
+        self.parts.push(Part {
+            catch: lcatch,
+            finally: lfinally,
+            is_catch: false,
+        });
         let start = self.try_state(around + 1);
         self.emit_own(s.span, s.line, vec![start]);
         self.stmts_of(body);
-        let end = self.jump_out(around, Op::Jump(lend));
-        self.emit_own(s.span, catch_line, end);
-        self.parts.pop();
-        let protected = self.catch().is_some();
-        self.parts.push(None);
-        self.place(lcatch);
-        let Op::TryState { level, .. } = self.try_state(around + 1) else {
-            unreachable!("`try_state` makes a `TryState`")
+        let next_line = catch.or(finally).map_or(end_line, |p| p.line);
+        let end = if finally.is_some() {
+            vec![Op::TryEnd, self.leave(0)]
+        } else {
+            self.jump_out(around, Op::Jump(lend))
         };
-        self.emit_own(s.span, catch_line, vec![Op::Catch { level, protected }]);
-        self.stmts_of(catch);
-        self.emit_own(s.span, end_line, vec![self.try_state(around)]);
+        self.emit_own(s.span, next_line, end);
         self.parts.pop();
+        if let (Some(catch), Some(lcatch)) = (catch, lcatch) {
+            self.parts.push(Part {
+                catch: None,
+                finally: lfinally,
+                is_catch: true,
+            });
+            let (level, takes) = self.state(around + 1);
+            self.place(lcatch);
+            self.emit_own(s.span, catch.line, vec![Op::Catch { level, takes }]);
+            self.stmts_of(&catch.stmts);
+            let (line, end) = match finally {
+                Some(f) => (f.line, vec![Op::TryEnd, self.leave(0)]),
+                None => (end_line, vec![self.try_state(around)]),
+            };
+            self.emit_own(s.span, line, end);
+            self.parts.pop();
+        }
+        if let (Some(finally), Some(at)) = (finally, lfinally) {
+            self.finally_part(s, finally, at, lend, end_line);
+        }
         self.place(lend);
         // Those met in the block wait for the same `CASE`.
         self.case_ends.extend(case_ends);
+    }
+
+    /// The `FINALLY` part of the block `s` ([`Self::try_block`]), which starts at `at`, and where the program goes after
+    /// it. No jump leaves the part, so its ways are all known.
+    fn finally_part(&mut self, s: &sema::Stmt, part: &sema::TryPart, at: LabelId, lend: LabelId, end_line: u32) {
+        let around = self.parts.len();
+        let slot = to_u32(self.finallys.len() - 1);
+        let (level, takes) = self.state(around);
+        self.place(at);
+        self.emit_own(s.span, part.line, vec![Op::Finally { slot, level, takes }]);
+        self.parts.push(Part {
+            catch: None,
+            finally: None,
+            is_catch: false,
+        });
+        self.stmts_of(&part.stmts);
+        self.parts.pop();
+        let ways = self.finallys.pop().expect("the block's own").ways;
+        let mut onward: Vec<(LabelId, usize, Op)> = Vec::new();
+        let ways = ways
+            .into_iter()
+            .map(|way| {
+                let (to, jump) = match way {
+                    Way::Label(l) if self.label_parts[l.0 as usize] == around => return l,
+                    Way::Label(l) => (self.label_parts[l.0 as usize], Op::Jump(l)),
+                    Way::Exit => (0, Op::Exit),
+                };
+                let label = self.label(end_line);
+                onward.push((label, to, jump));
+                label
+            })
+            .collect();
+        let mut end = vec![Op::FinallyEnd { slot, at, ways }];
+        if !onward.is_empty() {
+            end.push(Op::Jump(lend));
+        }
+        self.emit_own(s.span, end_line, end);
+        for (label, to, jump) in onward {
+            self.place(label);
+            let ops = self.jump_out(to, jump);
+            self.emit_own(s.span, end_line, ops);
+        }
     }
 
     /// Enters in `label_parts` how many parts of `TRY` blocks stand around each label of `stmts`, which `n` stand
@@ -422,9 +589,14 @@ impl<'a> Lowerer<'a> {
                     self.count_label_parts(&c.body, n);
                 }
                 self.count_label_parts(else_.as_deref().unwrap_or_default(), n);
-            } else if let sema::StmtKind::Try { body, catch, .. } = &s.kind {
+            } else if let sema::StmtKind::Try {
+                body, catch, finally, ..
+            } = &s.kind
+            {
                 self.count_label_parts(body, n + 1);
-                self.count_label_parts(catch, n + 1);
+                for part in [catch, finally].into_iter().flatten() {
+                    self.count_label_parts(&part.stmts, n + 1);
+                }
             }
         }
     }
@@ -537,6 +709,7 @@ impl<'a> Lowerer<'a> {
                 start,
                 end,
                 step,
+                exact,
                 body,
                 end_line,
                 end_at,
@@ -547,6 +720,7 @@ impl<'a> Lowerer<'a> {
                     start,
                     end,
                     step: step.as_ref(),
+                    exact: *exact,
                 };
                 return self.for_loop(s, parts, body, (*end_line, end_at.unwrap_or(s.span)));
             }
@@ -595,9 +769,9 @@ impl<'a> Lowerer<'a> {
             sema::StmtKind::Try {
                 body,
                 catch,
-                catch_line,
+                finally,
                 end_line,
-            } => return self.try_block(s, body, catch, (*catch_line, *end_line)),
+            } => return self.try_block(s, body, catch.as_ref(), finally.as_ref(), *end_line),
             sema::StmtKind::Continue => {
                 let open = self.exits.last().map(|e| (e.1, e.2));
                 let (exit, cont) = open.expect("the parser checked that a loop is open");
@@ -714,6 +888,7 @@ impl<'a> Lowerer<'a> {
                 }
                 op
             }
+            sema::StmtKind::Reset(var) => Op::Reset { var: *var },
             sema::StmtKind::EraseParam { array } => Op::EraseParam { array: *array },
             sema::StmtKind::CopyArray { from, to } => Op::CopyArray {
                 from: from.clone(),
@@ -830,17 +1005,12 @@ impl<'a> Lowerer<'a> {
         // A jump out of a `TRY` block says so. The `RETURN` of a `GOSUB` stands in none (`sema` refuses it there).
         let to = if let Op::Jump(l) | Op::Resume(Resume::To(l)) = &op {
             self.label_parts[l.0 as usize]
-        } else if let Op::Run(RunTarget::Restart | RunTarget::Label(_)) = &op {
+        } else if let Op::Exit | Op::Run(RunTarget::Restart | RunTarget::Label(_)) = &op {
             0
         } else {
             self.parts.len()
         };
-        let ops = if matches!(op, Op::Exit) && self.catch().is_some() {
-            // The end of the procedure puts the state back by itself.
-            vec![Op::TryEnd, Op::Exit]
-        } else {
-            self.jump_out(to, op)
-        };
+        let ops = self.jump_out(to, op);
         self.emit(s.span, s.line, ops);
         self.keep(s);
     }
@@ -961,7 +1131,13 @@ impl<'a> Lowerer<'a> {
     /// The header is one statement, so `RESUME` re-runs all of it (measured). With an error pending its jump is
     /// not taken: the body runs with `v` unassigned, after the limits were stored from the placeholder values.
     /// The step statement carries the `NEXT` line and keyword (`end`).
+    ///
+    /// One that a program of the edition `next` writes ends, as [`Self::exact_for_loop`] does, when the sum is infinite in
+    /// the type of `v`, and a first value that is raises error 6.
     fn for_loop(&mut self, s: &sema::Stmt, f: ForParts, body: &[sema::Stmt], (end_line, end_at): (u32, Span)) {
+        if f.exact && f.temp.is_int() {
+            return self.exact_for_loop(s, f, body, (end_line, end_at));
+        }
         let lbody = self.label(s.line);
         let entry = self.label(end_line);
         let exit = self.label(end_line);
@@ -991,7 +1167,8 @@ impl<'a> Lowerer<'a> {
             ]),
             Op::Jump(entry),
         ];
-        self.emit(s.span, s.line, header);
+        let maybe_zero = f.exact && f.step.is_some_and(|e| !is_not_zero(e));
+        self.for_header(s, header, maybe_zero.then(|| m.var(st, f.temp)), exit);
 
         self.place(lbody);
         self.exits.push((sema::LoopKind::For, exit, None));
@@ -1000,13 +1177,42 @@ impl<'a> Lowerer<'a> {
 
         // The step is added to the variable's current value (measured: `k = k + 1` in the body counts on from it).
         let current = m.convert(m.expr(var_ty, ExprKind::Load(f.var.clone())), f.temp);
-        let next = Op::Assign {
-            place: Place::Var(t),
-            value: m.binary(BinOp::Add, f.temp, m.var(st, f.temp), current),
+        let next = if f.exact {
+            let fits = self.temp(format!("for{n}.fits"), Ty::I32);
+            let count = Op::NextCount {
+                value: current,
+                step: m.var(st, f.temp),
+                next: t,
+                counter: var_ty,
+                fits,
+            };
+            let leave = Op::Branch {
+                cond: m.var(fits, Ty::I32),
+                when: When::Zero,
+                to: exit,
+                on_error: if s.checked { OnError::Skip } else { OnError::UseValue },
+            };
+            vec![count, leave]
+        } else {
+            vec![Op::Assign {
+                place: Place::Var(t),
+                value: m.binary(BinOp::Add, f.temp, m.var(st, f.temp), current),
+            }]
         };
+        let count = m.var(t, f.temp);
         let store = Op::Assign {
             place: f.var.clone(),
-            value: m.convert(m.var(t, f.temp), var_ty),
+            value: if f.exact && var_ty != f.temp {
+                m.expr(
+                    var_ty,
+                    ExprKind::Convert {
+                        how: sema::ConvKind::Finite,
+                        from: Box::new(count),
+                    },
+                )
+            } else {
+                m.convert(count, var_ty)
+            },
         };
         let neg_v = || m.var(neg, Ty::I32);
         let below = m.binary(BinOp::Lt, Ty::I32, m.var(t, f.temp), m.var(lim, f.temp));
@@ -1037,15 +1243,20 @@ impl<'a> Lowerer<'a> {
                 to: exit,
                 on_error: OnError::UseValue,
             };
-            self.emit(end_at, s.line, vec![next, store.clone(), test()]);
+            let mut step = next;
+            step.extend([store.clone(), test()]);
+            self.emit(end_at, s.line, step);
             self.emit(s.span, s.line, vec![Op::Jump(lbody)]);
             self.place(entry);
             self.emit(s.span, s.line, vec![store, test()]);
+            if f.exact {
+                self.keep(s);
+            }
             self.emit(s.span, s.line, vec![Op::Jump(lbody)]);
             self.place(exit);
             return;
         }
-        self.emit(end_at, end_line, vec![next]);
+        self.emit(end_at, end_line, next);
 
         self.place(entry);
         // The old compiler's test is `if (value>final) break;`, which an error left pending does not stop. Below
@@ -1060,7 +1271,115 @@ impl<'a> Lowerer<'a> {
             to: exit,
             on_error: if s.checked { OnError::Skip } else { OnError::UseValue },
         };
-        self.emit(s.span, end_line, vec![store, test, Op::Jump(lbody)]);
+        // Only the first value of an exact loop can raise an error here, so it is the `FOR` line's.
+        let line = if f.exact { s.line } else { end_line };
+        self.emit(s.span, line, vec![store, test, Op::Jump(lbody)]);
+        if f.exact {
+            self.keep(s);
+        }
+        self.place(exit);
+    }
+
+    /// The header of a `FOR`, whose last operation is the jump to the loop's entry. With `step`, a step that may be 0
+    /// (the edition `next`): the jump is taken when it is not, else error 5 is raised, and the body does not run (spec
+    /// `language/control-flow`, "A FOR step of zero in the edition next").
+    fn for_header(&mut self, s: &sema::Stmt, mut header: Vec<Op>, step: Option<Expr>, exit: LabelId) {
+        let Some(cond) = step else {
+            return self.emit(s.span, s.line, header);
+        };
+        let Some(Op::Jump(to)) = header.pop() else {
+            unreachable!("a `FOR` header ends with its jump");
+        };
+        header.push(Op::Branch {
+            cond,
+            when: When::NonZero,
+            to,
+            on_error: OnError::Skip,
+        });
+        header.push(Op::Raise(Make(s.span).number(5, Ty::I32)));
+        self.emit(s.span, s.line, header);
+        self.emit_own(s.span, s.line, vec![Op::Jump(exit)]);
+    }
+
+    /// [`Self::for_loop`] of a whole-number counter that a program of the edition `next` writes (OpenSpec change
+    /// `next-numbers`, design D7). The count `t` has the counter's type, the limit `f` its own, a fraction too, and the two
+    /// are compared by value. A step written as a number needs no temporary.
+    ///
+    /// ```text
+    ///         AssignAll(t = a, f = b, st = s); Jump(Lentry)               FOR line, one statement
+    /// Lbody:  body
+    ///         NextCount(t = v + st, fits); Branch(fits, Zero → Lexit)     NEXT line
+    /// Lentry: v = t; Branch(t past f, NonZero → Lexit); Jump(Lbody)
+    /// Lexit:
+    /// ```
+    fn exact_for_loop(&mut self, s: &sema::Stmt, f: ForParts, body: &[sema::Stmt], (end_line, end_at): (u32, Span)) {
+        let lbody = self.label(s.line);
+        let entry = self.label(end_line);
+        let exit = self.label(end_line);
+        self.counts.fors += 1;
+        let n = self.counts.fors;
+        let t = self.temp(format!("for{n}.value"), f.temp);
+        let lim = self.temp(format!("for{n}.limit"), f.end.ty);
+        let fits = self.temp(format!("for{n}.fits"), Ty::I32);
+        let m = Make(s.span);
+        let mut stores = vec![(t, f.start.clone()), (lim, f.end.clone())];
+        let step = match f.step {
+            None => m.number(1, Ty::I64),
+            Some(e) if is_not_zero(e) => e.clone(),
+            Some(e) => {
+                let st = self.temp(format!("for{n}.step"), Ty::I64);
+                stores.push((st, e.clone()));
+                m.var(st, Ty::I64)
+            }
+        };
+        let known = is_not_zero(&step);
+        let header = vec![Op::AssignAll(stores), Op::Jump(entry)];
+        self.for_header(s, header, (!known).then(|| step.clone()), exit);
+
+        self.place(lbody);
+        self.exits.push((sema::LoopKind::For, exit, None));
+        self.stmts_of(body);
+        self.place_continue();
+        let count = Op::NextCount {
+            value: m.expr(f.temp, ExprKind::Load(f.var.clone())),
+            step: step.clone(),
+            next: t,
+            counter: f.temp,
+            fits,
+        };
+        let on_error = if s.checked { OnError::Skip } else { OnError::UseValue };
+        let leave = |cond: Expr, when: When| Op::Branch {
+            cond,
+            when,
+            to: exit,
+            on_error,
+        };
+        self.emit(end_at, end_line, vec![count, leave(m.var(fits, Ty::I32), When::Zero)]);
+
+        self.place(entry);
+        let past = |op: BinOp| m.by_value(op, m.var(t, f.temp), m.var(lim, f.end.ty));
+        let zero = || m.number(0, Ty::I64);
+        let past = if let (true, ExprKind::Int(by)) = (known, &step.kind) {
+            past(if *by > 0 { BinOp::Gt } else { BinOp::Lt })
+        } else {
+            let down = m.binary(BinOp::Lt, Ty::I32, step.clone(), zero());
+            let up = m.binary(BinOp::Gt, Ty::I32, step, zero());
+            m.binary(
+                BinOp::Or,
+                Ty::I32,
+                m.binary(BinOp::And, Ty::I32, down, past(BinOp::Lt)),
+                m.binary(BinOp::And, Ty::I32, up, past(BinOp::Gt)),
+            )
+        };
+        let store = Op::Assign {
+            place: f.var.clone(),
+            value: m.var(t, f.temp),
+        };
+        self.emit(
+            s.span,
+            end_line,
+            vec![store, leave(past, When::NonZero), Op::Jump(lbody)],
+        );
         self.place(exit);
     }
 
@@ -1081,7 +1400,8 @@ impl<'a> Lowerer<'a> {
     /// `||` and `&&` (a later item is not evaluated once one matched). A test that raises takes its `CASE`, as `IF`
     /// does (measured). The copy of a selector that is not a plain variable is one per `SELECT` statement: a global
     /// variable in the main module, a `STATIC` one in a procedure, so a recursive call overwrites it
-    /// (`DIVERGENCES-QB45.md` Q-002); its name starts with a digit, so no BASIC name meets it. The `EVERYCASE` flag
+    /// (`DIVERGENCES-QB45.md` Q-002); its name starts with a digit, so no BASIC name meets it. In the edition `next` it is
+    /// a local variable, one per call (design D6 of `next-evaluation-order`). The `EVERYCASE` flag
     /// is a temporary of the body (per call in a procedure, measured from the C++).
     fn select(&mut self, s: &sema::Stmt, sel: SelectParts) {
         self.counts.selects += 1;
@@ -1089,9 +1409,10 @@ impl<'a> Lowerer<'a> {
         let m = Make(s.span);
         let end = self.label(sel.end_line);
         let mut head = Vec::new();
-        let value = if sel.copied {
+        let value = if sel.copied && !self.unchanged(&sel) {
             let storage = match self.owner {
                 None => Storage::Global,
+                Some(q) if self.p.settings.source_order => Storage::Local(ProcId(q.0)),
                 Some(q) => Storage::Static(ProcId(q.0)),
             };
             let copy = self.hidden(format!("{n}SELECT"), sel.selector.ty, storage);
@@ -1114,15 +1435,16 @@ impl<'a> Lowerer<'a> {
         if !head.is_empty() {
             self.emit(s.span, s.line, head);
         }
+        let by_value = self.p.settings.source_order;
         for c in sel.cases {
             let next = self.label(sel.end_line);
             let mut tests = c.items.iter().map(|item| match item {
-                sema::CaseItem::Is(op, v) => m.compare(*op, &value, v),
+                sema::CaseItem::Is(op, v) => m.compare(by_value, *op, &value, v),
                 sema::CaseItem::Range(low, high) => m.binary(
                     BinOp::AndAlso,
                     Ty::I32,
-                    m.compare(BinOp::Ge, &value, low),
-                    m.compare(BinOp::Le, &value, high),
+                    m.compare(by_value, BinOp::Ge, &value, low),
+                    m.compare(by_value, BinOp::Le, &value, high),
                 ),
             });
             let first = tests.next().expect("a `CASE` has an item");
@@ -1172,6 +1494,21 @@ impl<'a> Lowerer<'a> {
             self.selects.pop();
         }
         self.place(end);
+    }
+
+    /// Whether the selector is a variable that nothing can change between two tests, so that it needs no copy: a long
+    /// string costs more to copy than to compare (measured; design D6 of `next-evaluation-order`).
+    fn unchanged(&self, sel: &SelectParts) -> bool {
+        let calls = |c: &sema::Case| {
+            c.items.iter().any(|item| match item {
+                sema::CaseItem::Is(_, v) => v.calls_procedure(),
+                sema::CaseItem::Range(low, high) => low.calls_procedure() || high.calls_procedure(),
+            })
+        };
+        matches!(sel.selector.kind, sema::ExprKind::Load(Place::Var(_)))
+            && !sel.every
+            && !self.p.events
+            && !sel.cases.iter().any(calls)
     }
 
     /// `ON n GOTO …` / `ON n GOSUB …` (design D8 of `m2-core-builtins`, as the old compiler emits it, `qb64pe.bas`
@@ -1274,6 +1611,7 @@ impl<'a> Lowerer<'a> {
             shape: crate::Shape::Scalar,
             conventional: false,
             instance: 0,
+            sizing: crate::Sizing::Old,
         });
         VarId(to_u32(self.vars.len() - 1))
     }
@@ -1298,6 +1636,19 @@ struct ForParts<'e> {
     start: &'e sema::Expr,
     end: &'e sema::Expr,
     step: Option<&'e sema::Expr>,
+    /// [`sema::StmtKind::For`]'s.
+    exact: bool,
+}
+
+/// Whether the step of a `FOR` is a number written in the program that is not 0.
+fn is_not_zero(e: &Expr) -> bool {
+    if let ExprKind::Int(v) = e.kind {
+        v != 0
+    } else if let ExprKind::Float(text) = &e.kind {
+        text.parse::<f64>().is_ok_and(|v| v != 0.0)
+    } else {
+        false
+    }
 }
 
 /// Makes the values of a lowered statement, all with its span (`qb` is the type: the emitter does not read it).
@@ -1330,6 +1681,7 @@ impl Make {
     fn binary(&self, op: BinOp, ty: Ty, lhs: Expr, rhs: Expr) -> Expr {
         let kind = ExprKind::Binary {
             op,
+            checked: false,
             lhs: Box::new(lhs),
             rhs: Box::new(rhs),
         };
@@ -1337,8 +1689,9 @@ impl Make {
     }
 
     /// A comparison of a `SELECT`'s value with a `CASE` value, which is already of the comparison's type (the value
-    /// is converted to it, never narrower): -1 or 0, LONG.
-    fn compare(&self, op: BinOp, value: &Expr, item: &Expr) -> Expr {
+    /// is converted to it; narrower only in the edition `next`, as `=` does): -1 or 0, LONG. In the edition `next` two whole
+    /// numbers of which one is signed and the other an `_UNSIGNED _INTEGER64` stay as they are, and compare by value.
+    fn compare(&self, by_value: bool, op: BinOp, value: &Expr, item: &Expr) -> Expr {
         if item.ty == Ty::Str {
             let kind = ExprKind::StrCompare {
                 op,
@@ -1347,7 +1700,39 @@ impl Make {
             };
             return self.expr(Ty::I32, kind);
         }
-        self.binary(op, Ty::I32, self.convert(value.clone(), item.ty), item.clone())
+        let as_they_are = by_value
+            && value.ty.is_int()
+            && item.ty.is_int()
+            && sema::conversion(value.ty, item.ty) != crate::Conv::Widen;
+        let value = if as_they_are {
+            value.clone()
+        } else {
+            self.convert(value.clone(), item.ty)
+        };
+        self.binary(op, Ty::I32, value, item.clone())
+    }
+
+    /// A comparison of a whole number with a number of any type, by their values: two whole numbers in a type that holds
+    /// both, or as they are when none does ([`ExprKind::Binary`]); with a fraction in a type that holds every value of
+    /// both, a `DOUBLE` or a `_FLOAT`.
+    fn by_value(&self, op: BinOp, a: Expr, b: Expr) -> Expr {
+        let wide = |t: Ty| t.is_unsigned() && t.int_bits() == Some(64);
+        let to = if b.ty.is_float() {
+            if a.ty.int_bits() == Some(64) || b.ty == Ty::F80 {
+                Ty::F80
+            } else {
+                Ty::F64
+            }
+        } else if wide(a.ty) != wide(b.ty) {
+            return self.binary(op, Ty::I32, a, b);
+        } else if a.ty == b.ty {
+            a.ty
+        } else if wide(a.ty) {
+            Ty::U64
+        } else {
+            Ty::I64
+        };
+        self.binary(op, Ty::I32, self.convert(a, to), self.convert(b, to))
     }
 
     /// Between a `FOR` variable's type and the type its loop counts in: wider (exact), or back (an integer keeps

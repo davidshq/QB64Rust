@@ -1,0 +1,14 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+lints_next_warnings_next.bas:5:17: warning: BASIC computes a chain of `^` from the left, unlike Python and mathematics: write `(2 ^ 3) ^ 2` to say so, or `2 ^ (3 ^ 2)`
+lints_next_warnings_next.bas:9:7: warning: BASIC computes a chain of `^` from the left, unlike Python and mathematics: write `(2 ^ 3) ^ 2` to say so, or `2 ^ (3 ^ 2)`
+lints_next_warnings_next.bas:9:18: warning: BASIC computes a chain of `^` from the left, unlike Python and mathematics: write `((x ^ y) ^ 2) ^ n` to say so, or `x ^ (y ^ (2 ^ n))`
+lints_next_warnings_next.bas:10:8: warning: BASIC computes a chain of `^` from the left, unlike Python and mathematics: write `(n ^ 2) ^ 2` to say so, or `n ^ (2 ^ 2)`
+lints_next_warnings_next.bas:13:4: warning: a computed fraction is seldom exactly equal to another number: to ask whether they are nearly equal, write `ABS((x + y) - .3) < .000001`
+lints_next_warnings_next.bas:14:4: warning: a computed fraction is seldom exactly equal to another number: to ask whether they differ, write `ABS(.3 - (x + y)) >= .000001`
+lints_next_warnings_next.bas:15:4: warning: a computed fraction is seldom exactly equal to another number: to ask whether they are nearly equal, write `ABS(SQR(x) - y) < .000001`
+lints_next_warnings_next.bas:16:4: warning: a computed fraction is seldom exactly equal to another number: to ask whether they are nearly equal, write `ABS((n / 3) - x) < .000001`
+lints_next_warnings_next.bas:17:7: warning: a computed fraction is seldom exactly equal to another number: to ask whether they are nearly equal, write `ABS(-(x * y) - y) < .000001`
+lints_next_warnings_next.bas:17:21: warning: a computed fraction is seldom exactly equal to another number: to ask whether they are nearly equal, write `ABS((x * y) - half) < .000001`

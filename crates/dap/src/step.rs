@@ -8,6 +8,8 @@
 //! | the main module or a procedure, on a line of no listed file or past a file's end (`qbx.cpp`, `maindata.txt`, `data1.txt`) | `next` |
 //! | a procedure's header line | `next` (on to the first statement) |
 //! | the caller after a return, or a line after a `stepOut` of libqb's, at a column other than 1 (the rest of a `CALL`, of the line) | `next`; `stepIn` for a client's `stepIn` |
+//! | after a pause in code that is no BASIC code, the line that code was called from | the client's own step |
+//! | on entry, the setup before the first BASIC line | a run to that line (`thread until`); `next` when there is none, or when `lldb` counts a breakpoint's hits |
 //! | on entry, a line with no statement (blank, a comment, a metacommand) | `next` |
 //! | anything else | the stop is reported |
 
@@ -15,6 +17,7 @@ use crate::breakpoints::{self, Own, error_text};
 use crate::conditions;
 use crate::proxy::Proxy;
 use crate::stack;
+use crate::waits;
 use serde_json::{Value, json};
 
 /// The bound on the steps the proxy takes for one step of the client's: a bound on a rule's mistake, not on a long
@@ -28,6 +31,17 @@ pub enum Kind {
     Out,
     /// From the proxy's breakpoint on the main module to the first BASIC line.
     Entry,
+}
+
+impl Kind {
+    /// The request that takes such a step.
+    fn command(self) -> &'static str {
+        match self {
+            Kind::In => "stepIn",
+            Kind::Out => "stepOut",
+            Kind::Next | Kind::Entry => "next",
+        }
+    }
 }
 
 pub struct Step {
@@ -44,6 +58,9 @@ pub struct Step {
     /// line is at its start, whatever its column. `clang` on Windows gives each BASIC line one entry, at column 1;
     /// `g++` on Linux one per C++ statement, at its own column (`steps.bas:4:29`; measured, task 4.2 of `m7-linux`).
     mid_line: Option<(usize, u64)>,
+    /// The step began at a pause in code that is no BASIC code, such as the wait of `_LIMIT`, and has not come back to
+    /// the BASIC line yet: the client's own step is taken from there.
+    waiting: bool,
 }
 
 impl Step {
@@ -71,15 +88,26 @@ pub fn start(p: &mut Proxy, m: Value) -> Result<(), String> {
         Some("stepOut") => Kind::Out,
         _ => Kind::Next,
     };
-    let (top, depth) = match stack::backend_frames(p, &json!(thread)) {
-        Ok((frames, total)) => (frames.into_iter().next(), total),
+    let (frames, total) = match stack::backend_frames(p, &json!(thread)) {
+        Ok(f) => f,
         Err(e) => return p.respond(&m, Err(e)),
     };
     p.respond(&m, Ok(Value::Null))?;
+    let mut waiting = None;
     if let Some(s) = p.state.session.as_mut() {
         s.resumed();
+        s.told = false;
         s.pausing = false;
-        let from = top.and_then(|f| mid_line_of(s, &f));
+        // The frame the step is from: the BASIC one that called what the program was paused in.
+        let at = if s.paused && frames.first().is_some_and(|f| s.basic_function(f).is_none()) {
+            frames.iter().position(|f| s.basic_frame(f).is_some())
+        } else {
+            None
+        };
+        waiting = at.map(|at| at - 1);
+        let at = at.unwrap_or(0);
+        let from = frames.get(at).and_then(|f| mid_line_of(s, f));
+        let depth = total - i64::try_from(at).unwrap_or(0);
         s.step = Some(Step {
             kind,
             depth,
@@ -87,13 +115,22 @@ pub fn start(p: &mut Proxy, m: Value) -> Result<(), String> {
             count: 0,
             returning: false,
             mid_line: None,
+            waiting: waiting.is_some(),
         });
     }
-    let command = m["command"].as_str().unwrap_or("next").to_string();
-    p.send(&command, json!({"threadId": thread}))
+    match waiting {
+        Some(frame) => waits::leave(p, thread, frame),
+        None => p.send(kind.command(), json!({"threadId": thread})),
+    }
 }
 
-/// Starts the steps from the proxy's breakpoint on the main module to the first BASIC line.
+/// The most lines [`run_to_first_line`] runs to at once: the first the program reaches ends the run.
+const ENTRY_LINES: usize = 20;
+
+/// Goes from the proxy's breakpoint on the main module to the first BASIC line, past the setup of the variables: in
+/// one run of `lldb`'s, or by steps when it finds no address to run to. Civil War Strategy's setup takes over 2,600
+/// steps, more than [`MAX_STEPS`] (measured, 2026-12-28). By steps too when `lldb` counts the hits of a breakpoint:
+/// one on the first line whose count is not reached takes the run's stop there with it.
 fn start_entry(p: &mut Proxy, thread: i64) -> Result<(), String> {
     if let Some(s) = p.state.session.as_mut() {
         s.step = Some(Step {
@@ -102,10 +139,88 @@ fn start_entry(p: &mut Proxy, thread: i64) -> Result<(), String> {
             from: None,
             count: 0,
             returning: false,
+            waiting: false,
             mid_line: None,
         });
     }
+    let counts = p.state.session.as_ref().is_some_and(|s| s.conditions.lldb_counts());
+    if !counts && run_to_first_line(p, thread).unwrap_or(false) {
+        return Ok(());
+    }
     p.send("next", json!({"threadId": thread}))
+}
+
+/// Has `lldb` run `thread` to the first of the main module's lines with a statement; false when it cannot.
+fn run_to_first_line(p: &mut Proxy, thread: i64) -> Result<bool, String> {
+    let Some(main) = p.state.session.as_ref().map(|s| s.symbols.main_c_name.clone()) else {
+        return Ok(false);
+    };
+    let entries = waits::lldb(p, &format!("source info -n {main}"))?;
+    let addresses = match p.state.session.as_ref() {
+        Some(s) => first_lines(s, &entries),
+        None => Vec::new(),
+    };
+    if addresses.is_empty() {
+        return Ok(false);
+    }
+    let until: String = addresses.iter().map(|a| format!(" -a 0x{a:x}")).collect();
+    for command in [format!("thread select -t {thread}"), format!("thread until{until}")] {
+        if waits::lldb(p, &command)?.contains("error:") {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Has `lldb` forget the run of [`run_to_first_line`] when something else, such as a breakpoint, stopped the program
+/// first: it would stop there once more when the program goes on.
+fn drop_run(p: &mut Proxy) {
+    let Some(s) = p.state.session.as_ref() else {
+        return;
+    };
+    let entry = s.step.as_ref().is_some_and(|step| step.kind == Kind::Entry);
+    let Some(thread) = s.program_thread.filter(|_| entry) else {
+        return;
+    };
+    // Without a run to forget `lldb` only says so.
+    for command in [
+        format!("thread select -t {thread}"),
+        "thread plan discard 1".to_string(),
+    ] {
+        let _ = waits::lldb(p, &command);
+    }
+}
+
+/// Where the first [`ENTRY_LINES`] BASIC lines with a statement begin, from the line entries `lldb` lists:
+/// `[0x7ff6cfd4312f-0x7ff6cfd4313d): <folder>/game.bas:14:5`, at times without the column.
+fn first_lines(s: &crate::Session, entries: &str) -> Vec<u64> {
+    let mut lines = std::collections::HashMap::new();
+    for (at, path, line) in entries.lines().filter_map(line_entry) {
+        let Some(file) = s.file_of(path).filter(|&f| s.within(f, line)) else {
+            continue;
+        };
+        if s.line_text(file, line).is_some_and(no_statement) {
+            continue;
+        }
+        let first = lines.entry((file, line)).or_insert(at);
+        *first = at.min(*first);
+    }
+    let mut addresses: Vec<u64> = lines.into_values().collect();
+    addresses.sort_unstable();
+    addresses.truncate(ENTRY_LINES);
+    addresses
+}
+
+/// The address, the path and the line of one of `lldb`'s line entries.
+fn line_entry(entry: &str) -> Option<(u64, &str, u64)> {
+    let (range, place) = entry.trim().strip_prefix("[0x")?.split_once("): ")?;
+    let at = u64::from_str_radix(range.split_once('-')?.0, 16).ok()?;
+    let (rest, last) = place.rsplit_once(':')?;
+    let last = last.parse().ok()?;
+    match rest.rsplit_once(':').map(|(path, line)| (path, line.parse())) {
+        Some((path, Ok(line))) => Some((at, path, line)),
+        _ => Some((at, rest, last)),
+    }
 }
 
 /// What to do at a stop during a step.
@@ -162,13 +277,18 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
     let body = &m["body"];
     let reason = body["reason"].as_str().unwrap_or("").to_string();
     let thread = body["threadId"].as_i64().unwrap_or(0);
+    // A negative one is `lldb`'s own, such as that of a `thread until` at the address of the client's.
     let hits: Vec<i64> = body["hitBreakpointIds"]
         .as_array()
-        .map(|h| h.iter().filter_map(Value::as_i64).collect())
+        .map(|h| h.iter().filter_map(Value::as_i64).filter(|&id| id >= 0).collect())
         .unwrap_or_default();
+    if reason != "step" || p.state.session.as_ref().is_some_and(|s| s.pausing) {
+        drop_run(p);
+    }
     let Some(s) = p.state.session.as_mut() else {
         return p.send_client(m).map(|_| ());
     };
+    let was_paused = std::mem::take(&mut s.paused);
     match s.breakpoints.own_stop(&hits) {
         Some(Own::Main) => {
             s.program_thread = Some(thread);
@@ -194,6 +314,16 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
     if reason == "step" && s.step.is_some() && !s.pausing {
         return step_on(p, thread);
     }
+    // `lldb-dap` sends an event for each thread with a reason to stop. On Linux a pause is a signal to one thread,
+    // and the program's thread may be at a breakpoint in the same halt (measured, 2026-12-29). When the client has
+    // been told of the halt, another event of it neither resumes the program nor takes the pause back. On macOS the
+    // other event is a `step` when `lldb` was taking the program past a breakpoint (measured, 2026-12-29).
+    let told = s.told;
+    let other_thread = s.program_thread.is_some_and(|t| t != thread);
+    if told && was_paused && (reason == "step" || reason == "exception" && other_thread) {
+        s.paused = true;
+        return Ok(());
+    }
     // `lldb-dap` 19 reports a stop at a data breakpoint as `breakpoint`, described `watchpoint <n>`; later ones as
     // `data breakpoint` (measured, task 4.2 of `m7-linux`).
     let watchpoint = reason == "breakpoint"
@@ -204,6 +334,12 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
     let skipped = (data || reason == "breakpoint")
         && !hits.iter().any(|&h| s.breakpoints.is_own(Some(h)))
         && !conditions::stops(p, thread, &hits, data)?;
+    if skipped && told {
+        if let Some(s) = p.state.session.as_mut() {
+            s.paused = was_paused;
+        }
+        return Ok(());
+    }
     // A pause that came while the program was stopped here brings no stop of its own: this one is it.
     if skipped && p.state.session.as_ref().is_none_or(|s| !s.pausing) {
         return conditions::go_on(p, thread);
@@ -225,6 +361,7 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
     } else {
         reason
     };
+    s.paused = paused;
     let client_hits: Vec<i64> = hits.into_iter().filter(|&h| !s.breakpoints.is_own(Some(h))).collect();
     let mut out = json!({"reason": reason, "allThreadsStopped": true});
     for key in ["description", "text"] {
@@ -235,6 +372,10 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
     if !client_hits.is_empty() && !paused {
         out["hitBreakpointIds"] = json!(client_hits);
     }
+    // Without the line the pause is still one.
+    if paused && let Err(e) = waits::find_line(p) {
+        eprintln!("qb64rust dap: the line of a wait: {e}");
+    }
     report(p, out, thread)
 }
 
@@ -244,6 +385,7 @@ pub(crate) fn report(p: &mut Proxy, mut body: Value, thread: i64) -> Result<(), 
         Some(s) => {
             s.step = None;
             s.starting = false;
+            s.told = true;
             s.resumed();
             s.program_thread.unwrap_or(thread)
         }
@@ -272,6 +414,17 @@ pub(crate) fn step_on(p: &mut Proxy, thread: i64) -> Result<(), String> {
                 "qb64rust dap: the step was cut short after {MAX_STEPS} steps of lldb's\n")}),
         )?;
         return report(p, json!({"reason": reason}), thread);
+    }
+    if step.waiting
+        && let Some(at) = frames.first().and_then(|f| mid_line_of(s, f))
+        && let Some(step) = s.step.as_mut()
+    {
+        step.waiting = false;
+        if step.from == Some(at) && step.depth == total {
+            // From here on it is a step from the BASIC line, as from a breakpoint on it.
+            step.returning = false;
+            return p.send(kind.command(), json!({"threadId": thread}));
+        }
     }
     let then = match (frames.first(), s.step.as_ref()) {
         (Some(top), Some(step)) => decide(s, step, top, total),
@@ -323,7 +476,7 @@ fn error_stop(p: &mut Proxy, thread: i64) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::no_statement;
+    use super::{line_entry, no_statement};
 
     #[test]
     fn lines_without_a_statement() {
@@ -332,5 +485,19 @@ mod tests {
         assert!(no_statement(b"REM x"));
         assert!(no_statement(b""));
         assert!(!no_statement(b"x = 1"));
+    }
+
+    #[test]
+    fn line_entries_with_and_without_a_column() {
+        let read = |place: &str| {
+            let entry = format!("[0x00007ff6000000a0-0x00007ff6000000af): {place}");
+            line_entry(&entry).map(|(at, path, line)| (at, path.to_string(), line))
+        };
+        let found = |path: &str| Some((0x7ff6_0000_00a0, path.to_string(), 14));
+        assert_eq!(read("<c:>/a.bas:14:5"), found("<c:>/a.bas"));
+        assert_eq!(read("<c:>/a.bas:14"), found("<c:>/a.bas"));
+        assert_eq!(read("a.bas:14"), found("a.bas"));
+        assert_eq!(read("a.bas"), None);
+        assert_eq!(line_entry("Lines found in module `a.exe"), None);
     }
 }

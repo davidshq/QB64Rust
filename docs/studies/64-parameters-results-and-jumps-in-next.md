@@ -246,4 +246,4 @@ Read on 2026-12-13.
 - Suffixes: Microsoft Learn, "Type Characters" and the Visual Basic language specification, "Lexical
   grammar"; `perlintro`; Ruby's documentation, "Assignment".
 - Kemeny and Kurtz: `..\basic-renaissance\04-kemeny-and-kurtz-after-1964.md`.
-- The game's counts: `studies\63` §3.
+- The game's counts: `studies\63` §2.

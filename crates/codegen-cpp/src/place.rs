@@ -264,9 +264,9 @@ impl Emitter<'_> {
             return write(self);
         }
         let mut own = Vec::new();
-        let mut first = self.hold_each(base.indexes(), &mut own);
+        let mut first = self.hold_each(base.indexes(), true, &mut own);
         first.push(format!("(void)({})", self.bytes_of(base)));
-        first.extend(self.hold_each(index, &mut own));
+        first.extend(self.hold_each(index, false, &mut own));
         let text = write(self);
         for e in own {
             self.release_expr(e);

@@ -4,6 +4,12 @@ Part of the project rules. `AGENTS.md` imports this file; the numbers are its wo
 Claude may do with the index (stage, unstage, stash) only when the user allows it is human rule 1, in `AGENTS.md` itself.
 
 12. **A new branch tracks itself, never `main`** (2026-11-07).
+    - **Nothing is committed directly to `main`** (user, 2026-12-27). This holds in every repo. When a repo is on
+      `main` and work is about to start, Claude makes a branch first. Before giving a commit message or asking for a
+      push, it checks the branch, and says so if it is `main`.
+
+      *Why:* on 2026-12-27 Claude handed over four rounds of work on the IDE's installer while `qb64rust-ide` was on
+      `main`.
 13. **Check what is staged every time; never rely on memory of it** (user, 2026-11-09).
     - Before a review of the staged changes, a commit message, or any statement about what is staged, run
       `git status --short` and `git diff --cached --stat` in that turn. Read the result.

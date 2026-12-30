@@ -2,21 +2,15 @@
 //! turns on, the keys that go over it, `--edition`, `--no-settings` and `--list-editions`. Each run stops at a dump
 //! or an error, so none builds.
 
-use crate::support::{self, COMPILER_LIMIT, run};
+use crate::support::{self, qb64rust, write};
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 /// An `ENUM` block and a use of it: it compiles only where `ENUM` is on.
 const BLOCK: &str = "ENUM Hue\n    Red\n    Green\nEND ENUM\nDIM c AS Hue\nc = Hue.Green\n";
 
 /// The error `OPTION _EXPLICIT` gives for `x`.
 const UNDECLARED: &str = "variable `x` (SINGLE) is not declared (`OPTION _EXPLICIT`)";
-
-fn qb64rust(dir: &Path, args: &[&str]) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
-    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
-    run(cmd.current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
-}
 
 #[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
 fn text(o: &Output) -> String {
@@ -25,11 +19,6 @@ fn text(o: &Output) -> String {
         String::from_utf8_lossy(&o.stdout),
         String::from_utf8_lossy(&o.stderr)
     )
-}
-
-fn write(path: &Path, text: &str) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, text).unwrap();
 }
 
 /// The check of `p.bas` in `dir` with `args` before it: its exit status and its output.
@@ -298,9 +287,9 @@ fn a_refused_const_gives_no_second_error() {
     assert_eq!(
         errors,
         [
-            "p.bas:1:15: error: cannot mix strings and numbers",
+            "p.bas:1:11: error: cannot mix strings and numbers",
             "p.bas:6:5: error: variable `nothere` (SINGLE) is not declared (`OPTION _EXPLICIT`)",
-            "p.bas:10:17: error: cannot mix strings and numbers",
+            "p.bas:10:15: error: cannot mix strings and numbers",
         ],
         "{out}"
     );
@@ -369,11 +358,11 @@ fn next_leaves_older_forms_out() {
         ),
         // Declarations without a type. One such name gives no error where it is used.
         (
-            "DIM a, b AS LONG\nPRINT a; b\nREDIM c(5)\nDIM d%, e AS LONG\nREDIM f(2) AS LONG\nREDIM f(5)\nSub1(1)\n\
+            "DIM a, b AS LONG\nPRINT a; b\nDIM c()\nDIM d%, e AS LONG\nDIM f() AS LONG\nREDIM f(5)\nSub1(1)\n\
              SUB Sub1 (n)\n    STATIC k\n    PRINT n; k\nEND SUB\n",
             &[
                 "1:5: error: `a` has no type: write one after it with `AS`, such as `AS LONG`",
-                "3:7: error: `c` has no type: write one after it with `AS`, such as `AS LONG`",
+                "3:5: error: `c` has no type: write one after it with `AS`, such as `AS LONG`",
                 "8:11: error: `n` has no type: write one after it with `AS`, such as `AS LONG`",
                 "9:12: error: `k` has no type: write one after it with `AS`, such as `AS LONG`",
             ],
@@ -494,6 +483,30 @@ fn next_leaves_older_forms_out() {
     assert_eq!(code, Some(0), "{out}");
 }
 
+/// Rule `array.whole.3` of the specification: in `next` a whole array is an argument and no value. The edition turns the fix
+/// `whole-array-value` on, which the frontend tests run without.
+#[test]
+fn a_whole_array_is_no_value_in_next() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "DIM a(3) AS LONG, b(3) AS LONG, n AS LONG\nShow(a())\nn = a() + 1\nPRINT a()\n\
+         IF a() = b() THEN PRINT \"same\"\nn = a()\nPRINT Whole(1)\nSUB Show (x() AS LONG)\n    PRINT x(1)\nEND SUB\n\
+         FUNCTION Whole (k AS LONG) RETURNS LONG\n    DIM own(2) AS LONG\n    RETURN own()\nEND FUNCTION\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(1), "{out}");
+    let at: Vec<&str> = out
+        .lines()
+        .filter_map(|l| l.strip_prefix("p.bas:")?.split_once(": error: "))
+        .map(|(place, message)| {
+            assert!(message.contains("whole array"), "{out}");
+            place
+        })
+        .collect();
+    assert_eq!(at, ["3:5", "4:7", "5:4", "6:5", "13:12"], "{out}");
+}
+
 /// The forms that `next` allows and QB64pe refuses (spec `compiler/editions`, "Forms only the next edition allows";
 /// Q16, Q19, Q20, Q22 and Q31 of the specification; user, 2026-12-18): each program compiles in `next`, and in the
 /// edition `qb64pe` gives the error shown. What they store is in `verification\v93_c1`, `v93_d1`, `v95_d1` and
@@ -562,10 +575,10 @@ fn next_allows_more_forms() {
     let errors = [
         "4:10: error: `a&` has a type suffix, so it takes no `AS`",
         "5:9: error: a constant of an enum takes its type from the member: leave out `AS`",
-        "6:22: error: the value does not fit the `INTEGER` constant",
+        "6:22: error: `40000` does not fit an `INTEGER`, which holds -32768 to 32767; `AS _UNSIGNED INTEGER` holds it (the edition `next`)",
         "7:9: error: a constant of an enum takes no `AS`: `CONST name = Hue.Red`",
         "11:25: error: `v` is a variable, not a constant",
-        "12:28: error: the value does not fit the `INTEGER` variable",
+        "12:28: error: `40000` does not fit an `INTEGER`, which holds -32768 to 32767; `AS _UNSIGNED INTEGER` holds it (the edition `next`)",
         "13:26: error: the array `s3` cannot be given a value in its `STATIC`: assign its elements below",
         "14:23: error: a `STATIC` variable of the type `PT` takes no value: assign it in the procedure",
         "15:24: error: the first value of a `STATIC` enum variable is one of its members",

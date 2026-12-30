@@ -94,6 +94,7 @@ impl Checker<'_> {
             // `ON TIMER(1)`, `ON TIMER(1) GOSUB`: the parser reported it.
             _ => return Err(self.error(span, format!("`ON {word}` needs `GOSUB label` or a SUB's name"))),
         };
+        self.prog.events = true;
         self.push(node, StmtKind::OnEvent { event, handler });
         Ok(())
     }

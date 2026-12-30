@@ -29,8 +29,17 @@ A built-in is named in any letter case, with its required suffix (`LEFT$`) or wi
 Too few or too many arguments, or a string for a number, is a compile error.
 <!-- src: language/builtin-functions "Names and arity" -->
 
-Each argument is converted to its slot's type as QB64pe converts it: a float to an integer slot rounded half to even.
+Each argument is converted to its parameter's type as QB64pe converts it: a float for an integer parameter is rounded
+half to even.
 <!-- src: language/builtin-functions "Argument conversion" -->
+
+In the edition `next`, an argument is converted to the parameter's type by the same rules as an assignment. A fraction for
+a whole-number parameter is a compile error, and a value that does not fit raises error 6. A parameter that takes a color
+takes any value that a LONG or an `_UNSIGNED LONG` holds. Each function gives one type: `INT`, `FIX`,
+`_CEIL` and `_ROUND` an `_INTEGER64`, the mathematical functions a DOUBLE, or a SINGLE for a SINGLE and a `_FLOAT` for a
+`_FLOAT`
+([Numbers in the edition next](numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\sema\tests\it\next_builtins.rs; crates\driver\tests\it\numbers\builtins.bas; tests\frontend\next_fractions_errors.bas -->
 
 A built-in with no required argument may be written without parentheses: `RND`, `TIMER`, `COMMAND$`.
 <!-- src: language/builtin-functions "Built-ins without parentheses" -->

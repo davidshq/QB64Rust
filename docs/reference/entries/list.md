@@ -56,7 +56,7 @@ so capital letters come first, and enum values by their number.
 <!-- src: language/collections "Asking a list"; language/collections "Sorting a list"; verification\v85_d5_list_operations -->
 
 `ToArray` and `FromArray` take a one-dimensional array of the item's type. `ToArray` gives the array new bounds as
-`REDIM` does, so the array must be dynamic. `ToArray` of an empty list releases the array as `ERASE` does: `LBOUND`
+`REDIM` does, so the array must be dynamic, and in the edition `next` one that `REDIM` may resize. `ToArray` of an empty list releases the array as `ERASE` does: `LBOUND`
 and `UBOUND` of it then raise error 9, as they do after `ERASE`. `FromArray` of a dynamic array that is not
 allocated raises error 9 and leaves the list as it was.
 <!-- src: language/collections "A list and an array"; verification\v85_e1_list_array; verification\v85_b4_erased_bounds -->

@@ -290,6 +290,20 @@ that is not "not supported yet".
 `CHAIN name$` SHALL compile, for any string expression, to the runtime call the old compiler writes. No name, a
 number or two arguments SHALL be a compile error.
 
+On Windows, the values of the variables and arrays that the `COMMON` statements name SHALL pass to the program started,
+in the order of the names, before its first statement: an array with its bounds, one without elements as such. An
+array the program started never gives a number of dimensions SHALL be passed on by its own `CHAIN` as it was
+received. The bytes SHALL be those QB64pe writes and reads, so that a program built by either compiler can chain to one
+built by the other. A program without `COMMON` SHALL hold no code for this.
+
+#### Scenario: COMMON values
+- **WHEN** a program sets `COMMON` variables and arrays of each kind and chains to itself
+- **THEN** it reads them there, and a variable not in `COMMON` is 0 (`verification\v106_a1_chain_common`)
+
+#### Scenario: Three programs
+- **WHEN** `a` chains to `b`, which lists the same arrays, gives them no bounds and chains to `c`
+- **THEN** `c` has the elements that `a` stored
+
 #### Scenario: The call
 - **WHEN** `CHAIN "next" + ".bas"` is compiled by both compilers
 - **THEN** the runtime calls are the same

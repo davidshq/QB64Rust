@@ -30,6 +30,7 @@ void clear_error();
 
 double get_error_erl();
 void error_set_erl(); // QB64Rust: to the last line number that ran
+const char *error_included_file(); // QB64Rust: the file name error_set_line was last given
 uint32_t get_error_err();
 
 int32_t func__errorline();

@@ -52,7 +52,8 @@ and a procedure changes `n` only through `BYREF` on both the parameter and the a
 Where the extension is on, a call whose arguments are not all inside one pair of parentheses is a compile error
 that shows the line to write: "a call takes its arguments in parentheses: `Show(3, 4)`". The formatter's rewrite
 `CallParens` changes a file's calls to the new form and keeps what each passes: `Bump (n)`, a copy, becomes
-`Bump((n))`.
+`Bump((n))`. A call with no arguments becomes `Refresh()`. With `CallKeyword` as well, each call has `CALL`:
+`CALL Show(3, 4)`.
 <!-- src: language/procedures "A call without parentheses where they are required"; compiler/format "Calls rewritten with parentheses"; tests\frontend\callparens_old_form_errors -->
 
 ## RETURN and several results
@@ -120,8 +121,14 @@ The program prints `count 6`: `total` is shared and changes, and `label` is copi
 The copy covers numbers, strings, records, lists, maps and whole arrays, and it is made at every call, a call
 of the procedure by itself included. Parentheses around an argument change nothing, since it is a copy anyway.
 A whole array arrives with the caller's bounds, and a `REDIM` of it inside changes only the copy; an array that
-is not allocated arrives not allocated.
+is not allocated arrives not allocated. In the edition `next` a copy cannot be resized, and a procedure that resizes the
+caller's array has [`BYREF REDIM a()`](../entries/byref.md) in its header.
 <!-- src: tests\frontend\params_ir.bas; verification\v97_e1_arrays.bas -->
+
+In the edition `next` the copy holds what the argument was when its turn came: in `Show(t, Change())` the procedure gets `t`
+as it was before `Change` ran. In the edition `qb64pe` a string, record, list, map or array is copied after all arguments
+are computed, so `Change` can change it first ([The order of evaluation](evaluation-order.md)).
+<!-- src: crates\driver\tests\it\source_order.rs -->
 
 A `BYREF` argument is a variable, an array element, a record's member or a whole array, of the parameter's exact
 type. A number, an expression, a value in parentheses and a variable of another type are compile errors, and so

@@ -764,11 +764,24 @@ fn rewrites_give_the_same_cpp() {
 /// "The output does what the input does"): the text it writes, read with the extension `CALLPARENS` turned on by a
 /// line before the first, checks and compiles to the source's C++, line numbers masked (or to the C++ of the source
 /// moved down one line, for a line number the C++ holds as a value). Formatting it again with
-/// the rewrite changes nothing. `cpp` is the source's C++.
+/// the rewrite changes nothing. The same with `CallKeyword`. `cpp` is the source's C++.
 fn call_parens_rewrite(p: &Program, fe: &Frontend, cpp: &str) -> Option<String> {
+    [false, true]
+        .into_iter()
+        .find_map(|keyword| call_rewrite(p, fe, cpp, keyword))
+}
+
+/// [`call_parens_rewrite`] with `CallKeyword` off or on.
+fn call_rewrite(p: &Program, fe: &Frontend, cpp: &str, keyword: bool) -> Option<String> {
     let mut settings = p.settings;
     settings.call_parens = true;
+    let plain = format_program(fe, &settings, true);
+    settings.call_keyword = keyword;
     let out = format_program(fe, &settings, true);
+    if keyword && out == plain {
+        // No SUB call: the check without `CALL` holds for it.
+        return None;
+    }
     let mut text = b"$EXTENSIONS:CALLPARENS\r\n".to_vec();
     text.extend_from_slice(&out);
     let again = load(p, text.clone());

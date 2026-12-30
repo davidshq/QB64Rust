@@ -55,8 +55,8 @@ screen size does not change, and the mouse still points at the same pixels.
 <!-- src: compiler/wasm-target "The canvas fits the browser window"; read: crates\driver\src\build.rs -->
 
 A `$CONSOLE` program's console output goes to the browser's console. libqb's own messages, such as an unhandled
-error's "Continue?", are the page's dialogs. `_FULLSCREEN` asks for the browser's full screen; asked outside a key
-press or a click, the browser grants it at the next one.
+error's (with "Continue?" in the edition `qb64pe`), are the page's dialogs. `_FULLSCREEN` asks for the browser's full
+screen; asked outside a key press or a click, the browser grants it at the next one.
 <!-- src: compiler/wasm-target "The page's script"; compiler/wasm-target "libqb's messages in a page"; compiler/wasm-target "Full screen in a page" -->
 
 A browser starts sound only after the player acts on the page: a click, a touch, or a key other than Escape. A
@@ -199,7 +199,7 @@ variable in place of the number 8.
 On this target `$IF WASM` and `$IF 32BIT` are true, and `$IF WIN`, `WINDOWS`, `LINUX`, `MAC`, `MACOSX` and
 `64BIT` false. On Windows and Linux `WASM` is not defined, so `$IF WASM` is false there. `_OS$` is
 `[WASM][32BIT]`.
-<!-- src: compiler/wasm-target "The target's name in a program"; read: crates\syntax\src\pp.rs:411-438; libqb\internal\c\libqb.cpp -->
+<!-- src: compiler/wasm-target "The target's name in a program"; read: crates\syntax\src\pp.rs:419-446; libqb\internal\c\libqb.cpp -->
 
 ## How a program behaves
 

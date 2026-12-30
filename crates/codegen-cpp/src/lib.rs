@@ -32,8 +32,10 @@
 mod arrays;
 mod builtins;
 mod call_trace;
+mod chain;
 mod cmem;
 mod collections;
+mod copies;
 mod coverage;
 mod debug;
 mod decl;
@@ -65,7 +67,7 @@ pub use trace::Trace;
 use decl::is_qbs;
 use names::{c_string, line_name};
 use qb64rust_base::FileId;
-use qb64rust_ir::{Body, LabelId, Op, Program, RunTarget, Shape, StartBounds, Var};
+use qb64rust_ir::{Body, ErrorTo, LabelId, Op, Program, RunTarget, Shape, StartBounds, Var};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -206,6 +208,8 @@ fn emit_all(
         held_exprs: HashMap::new(),
         held_places: HashMap::new(),
         held_bytes: HashMap::new(),
+        held_args: HashMap::new(),
+        lent_places: HashMap::new(),
         slots: Vec::new(),
         byte_element: 0,
         runs: 0,
@@ -218,7 +222,10 @@ fn emit_all(
                 .any(|op| matches!(op, Op::Run(t) if !matches!(t, RunTarget::File(_))))
         }),
         tries: tries::in_program(p),
+        finallys: tries::finally_in_program(p),
+        nums: false,
         try_test: String::new(),
+        try_to: None,
         handlers: Vec::new(),
         body: &p.main,
         k: 0,
@@ -259,6 +266,8 @@ fn emit_all(
         writeln!(dyninfo, "ScreenResizeScale={scale};").unwrap();
     }
     set("dyninfo.txt", dyninfo);
+    set("chain.txt", e.chain_save());
+    set("inpchain.txt", e.chain_load());
     // The libraries' headers and prototypes first: a program procedure's prototype names no type of theirs.
     set("regsf.txt", e.library_prototypes() + &e.prototypes());
     set("clear.txt", e.per_program_var(|v, n| e.clear(v, n)) + &e.start_values());
@@ -409,8 +418,20 @@ fn emit_all(
         global.push_str(tries::RUNTIME);
     }
     global.push_str(tries::message_header(p));
+    global.push_str(tries::errors_end(p));
+    if e.finallys {
+        global.push_str(tries::FINALLY_RUNTIME);
+    }
+    if p.lends {
+        global.push_str(value::LENT_RUNTIME);
+    }
+    // Also last: known once the bodies are emitted.
+    if e.nums {
+        global.push_str(value::NUM_RUNTIME);
+    }
     // A UTF-8 program's screen reads characters (OpenSpec change `utf8-screen`, design D1).
     global.push_str(text::screen_flag(p));
+    global.push_str(&e.chain_globals());
     // Also last: the statements are numbered while the bodies are emitted.
     if let Some(c) = &e.coverage {
         global.push_str(&c.table());
@@ -427,6 +448,9 @@ fn emit_all(
     // Also last: the sites of a call-trace build are numbered while the bodies are emitted.
     if let Some(c) = &e.call_trace {
         global.push_str(&c.table(p));
+        if e.keeps_stack() {
+            global.push_str(tries::FINALLY_STACK);
+        }
     }
     let info = debug_files.map(|f| e.debug_info(f));
     (Fragments { files }, info)
@@ -491,6 +515,11 @@ struct Emitter<'a> {
     /// The bytes of an array or a place held as a whole `byte_element` call, by [`order::Bytes::key`], which `block`
     /// and `rest_bytes` give.
     held_bytes: HashMap<*const (), order::Hold<String>>,
+    /// The arguments copied before a later one is evaluated ([`Emitter::early_copy`]), which `arg` passes.
+    held_args: HashMap<*const qb64rust_ir::Arg, order::Hold<String>>,
+    /// The places that the call being written lends and that are not written yet, each with the array it lies in
+    /// ([`Emitter::note_lent`]).
+    lent_places: HashMap<*const qb64rust_ir::Place, qb64rust_ir::VarId>,
     /// The slots in conventional memory of the body being emitted, each with the number of variables made before
     /// it ([`Emitter::cmem_slot`]).
     slots: Vec<(u32, String)>,
@@ -506,8 +535,13 @@ struct Emitter<'a> {
     /// The program has a `TRY` block: `try_rt.h` goes into `global.txt`, and the statements get their tests
     /// ([`Emitter::try_test_at`]).
     tries: bool,
-    /// The test of the statement being emitted.
+    /// The program has a `FINALLY` part: `finally_rt.h` goes into `global.txt` too.
+    finallys: bool,
+    /// A body calls a helper of `num_rt.h`.
+    nums: bool,
+    /// The test of the statement being emitted, and where it goes.
     try_test: String,
+    try_to: Option<ErrorTo>,
     /// Handler labels; handler number N is entry N - 1.
     handlers: Vec<LabelId>,
     /// The body being emitted, whose labels the jumps name, and its number K (0 for the main module).

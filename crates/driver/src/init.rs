@@ -605,6 +605,11 @@ pub fn render(plan: &Plan, c: &Choice) -> String {
             false,
             "each SUB call written with its arguments in parentheses and no CALL",
         ),
+        (
+            "call-keyword = false".into(),
+            false,
+            "with call-parens, each SUB call written with CALL",
+        ),
     ];
     let lints: Vec<Line> = vec![(
         "all = false".into(),

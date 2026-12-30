@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+try_finally_tested_errors.bas:20:23: error: `b` may be `NOTHING` here, which has no fields: use it inside `IF b <> NOTHING THEN`
+try_finally_tested_errors.bas:25:23: error: `b` may be `NOTHING` here, which has no fields: use it inside `IF b <> NOTHING THEN`
+try_finally_tested_errors.bas:26:23: error: `c` may be `NOTHING` here, which has no fields: use it inside `IF c <> NOTHING THEN`
+try_finally_tested_errors.bas:30:19: error: `b` may be `NOTHING` here, which has no fields: use it inside `IF b <> NOTHING THEN`
+try_finally_tested_errors.bas:31:19: error: `a` may be `NOTHING` here, which has no fields: use it inside `IF a <> NOTHING THEN`
+try_finally_tested_errors.bas:46:15: error: `a` may be `NOTHING` here, which has no fields: use it inside `IF a <> NOTHING THEN`

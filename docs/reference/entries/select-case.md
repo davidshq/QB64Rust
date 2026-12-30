@@ -38,11 +38,19 @@ The selector may be a number of any type or a string: `CASE "a" TO "m"` matches 
 selector is compared with its padding spaces.
 <!-- src: language/control-flow "SELECT CASE"; language/fixed-length-strings "Assignment to a fixed-length string" -->
 
-The selector is computed once. A selector that is a plain variable is the exception: it is read again for each
-test, so a `CASE` item that calls a FUNCTION which changes the variable changes what later items are compared with.
+The selector is computed once. In the edition `qb64pe` a selector that is a plain variable is the exception: it is read
+again for each test, so a `CASE` item that calls a FUNCTION which changes the variable changes what later items are compared with.
 <!-- src: language/control-flow "SELECT CASE"; verification\v20_h_select -->
 
-An item is compared with the selector in the selector's type. A fractional item against an integer selector is first
+In the edition `next` a variable is read once too, before the first test. What a `CASE` item or the statements of a `CASE`
+store in it changes no later test, also in `SELECT EVERYCASE`.
+<!-- src: crates\driver\tests\it\source_order.rs -->
+
+In the edition `next` an item matches exactly when the same comparison in an `IF` is true: `CASE 1.6` does not match an
+`INTEGER` of 2, and `CASE IS > 1.6` does.
+<!-- src: crates\driver\tests\it\source_order.rs -->
+
+In the edition `qb64pe` an item is compared with the selector in the selector's type. A fractional item against an integer selector is first
 rounded half to even: `CASE 2.4` matches a selector of 2. An integer item against an unsigned selector is compared
 as written, so `CASE -1` matches an `_UNSIGNED LONG` holding 4294967295 but not an `_UNSIGNED INTEGER` holding 65535.
 <!-- src: language/control-flow "SELECT CASE"; verification\v21_d_select -->
@@ -51,10 +59,10 @@ as written, so `CASE -1` matches an `_UNSIGNED LONG` holding 4294967295 but not 
 `CASE`. `EXIT CASE` does the same in `SELECT CASE`; in `SELECT EVERYCASE` it goes on with the next `CASE` line.
 <!-- src: language/control-flow "EXIT SELECT and EXIT CASE"; verification\v30_f_exit_select; verification\v30_x62_exit_case_in_plain_select -->
 
-The selector of a `SELECT CASE` is held in one place per `SELECT` statement, not one per call. In a recursive
+In the edition `qb64pe` the selector of a `SELECT CASE` is held in one place per `SELECT` statement, not one per call. In a recursive
 procedure, a call made from a `CASE` item before the matching one changes the value that the later items are
-compared with.
-<!-- src: language/control-flow "SELECT CASE"; verification\v04_accidental; Q-002 -->
+compared with. In the edition `next` each call has its own.
+<!-- src: language/control-flow "SELECT CASE"; verification\v04_accidental; Q-002; crates\driver\tests\it\source_order.rs -->
 
 When an item raises a run-time error under a handler that resumes with the next statement, the item counts as
 matching and its `CASE` runs, as a test that raises does in `IF`.
@@ -86,7 +94,8 @@ With `-w`, a `SELECT CASE` with no `CASE` at all gets the warning "Empty SELECT 
 ## Differences
 
 From QuickBASIC 4.5: QB 4.5 keeps a copy of the selector for each call of a procedure, so a recursive call does not
-change it. QB64Rust keeps one copy per statement, as QB64pe does (`DIVERGENCES-QB45.md` Q-002).
+change it. QB64Rust keeps one copy per statement, as QB64pe does (`DIVERGENCES-QB45.md` Q-002). In the edition `next` it
+keeps one for each call, as QB 4.5 does.
 
 ## Availability
 

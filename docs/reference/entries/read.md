@@ -17,6 +17,9 @@ A quoted item, or an unquoted one that is no number, read into a number raises e
 variable's range raises error 6. The variable is then 0, and the item stays unread for the next `READ`.
 <!-- src: language/data-read "READ" -->
 
+In the edition `next`, a variable keeps its value when its `READ` raises an error.
+<!-- src: crates\driver\tests\it\numbers\builtins.bas -->
+
 ## Errors
 
 - Reading when no item is left raises run-time error 4.

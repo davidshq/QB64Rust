@@ -13,14 +13,14 @@ gives. In which type an operator computes is in chapter 7.
   <!-- src: language/numeric-semantics "Storing into an integer variable"; language/procedures "Arguments are copies where PARAMS is on"; language/procedures "RETURN with a value in a FUNCTION" -->
   <!-- test: tests\corpus\slice\s22_store_rules; verification\v97_a1_copies; verification\v96_a1_return_value -->
 - `conv.where.2` An index of an array or a list, a bound and the dimension of `LBOUND` and `UBOUND` are converted to
-  `_INTEGER64`.
-  <!-- src: language/arrays-and-types "Array elements"; language/arrays-and-types "LBOUND and UBOUND" -->
-  <!-- test: tests\corpus\slice\s20_arrays; verification\v85_d2_list_items -->
-- `conv.where.3` A number is converted to any other numeric type. Every other conversion between two types is an error:
-  between a string and a number, between an enum and anything else, between two record types, between two list or
-  map types.
-  <!-- src: language/numeric-semantics "Storing into an integer variable"; language/enums "A value of another type is refused"; language/arrays-and-types "Whole user-type values" -->
-  <!-- test: verification\v17_g_err_string_number; tests\frontend\enum_refuse_number_errors; tests\frontend\coll_value_errors -->
+  `_INTEGER64`, by the rules of section 6.2.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\corpus\slice\s20_arrays; verification\v85_d2_list_items; tests\frontend\next_fractions_errors -->
+- `conv.where.3` A number is converted to any other numeric type, but a floating-point value to no integer type (`conv.num.1`). Every
+  other conversion between two types is an error: between a string and a number, between an enum and anything else,
+  between two record types, between two list or map types.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: verification\v17_g_err_string_number; tests\frontend\enum_refuse_number_errors; tests\frontend\coll_value_errors; tests\frontend\next_fractions_errors -->
 
 ### Remarks
 
@@ -32,43 +32,43 @@ gives. In which type an operator computes is in chapter 7.
 
 ```qb64
 DIM i AS INTEGER, n AS LONG
-n = 2.5             ' 2
-n = 3.5             ' 4
-i = 70000           ' 4464
-n = 3000000000      ' -1294967296
+n = 1E3             ' 1000
+n = CLNG(3.5)       ' 4
+n = 7 / 2           ' an error when the program is compiled
+i = n * 20000       ' error 6: 80000 does not fit
+i = 70000           ' an error when the program is compiled
 ```
 
 ### Semantics
 
-- `conv.num.1` (open: Q11) A floating-point value that is stored as an integer is rounded to the nearest whole number, and a half to
-  the even one. Nothing reports the lost fraction.
-  <!-- open: Q11 -->
-  <!-- src: language/numeric-semantics "Storing into an integer variable" -->
-  <!-- test: tests\corpus\slice\s03_float_to_int; tests\frontend\store_integer; tests\differential\store\long.bas -->
-- `conv.num.2` (open: Q17) For a type of 16 bits or fewer, the value is made a `SINGLE` before it is rounded. 2.5000001 stored in an
-  `INTEGER` is 2, since the `SINGLE` nearest to it is 2.5, and stored in a `LONG` it is 3.
-  <!-- open: Q17 -->
-  <!-- src: language/numeric-semantics "Storing into an integer variable" -->
-  <!-- test: tests\differential\store\integer.bas; tests\frontend\store_integer -->
-- `conv.num.3` (open: Q10) A whole number that is out of the range of an integer type keeps its lowest bits, as many as the type has.
-  No error is raised.
-  <!-- open: Q10 -->
-  <!-- src: language/numeric-semantics "Storing into an integer variable"; language/numeric-semantics "_BIT stores" -->
-  <!-- test: tests\corpus\slice\s02_integer_wrap; tests\corpus\slice\s22_store_rules; tests\differential\store\bit24.bas -->
-- `conv.num.4` (open: Q7) A value stored in a floating-point type is the nearest one that the type has, and of two equally near the
-  one whose last bit is 0. A value beyond the type's range becomes infinity, with its sign. No error is raised.
-  <!-- open: Q7 -->
-  <!-- src: crates\codegen-cpp\src\value.rs -->
-  <!-- test: tests\differential\store\single.bas; tests\differential\store\double.bas -->
-
-### Not fixed
-
-- `conv.num.5` (open: Q8) What a floating-point value beyond the range of `_INTEGER64` gives as an integer is
-  implementation-defined. On x86-64 Windows, 1D+30 gives 0 in a `LONG` and an `INTEGER`, and -9223372036854775808 in an
-  `_INTEGER64`.
-  <!-- open: Q8 -->
-  <!-- src: language/numeric-semantics "Storing into an integer variable" -->
-  <!-- test: tests\differential\store\int64.bas -->
+- `conv.num.1` A value of a floating-point type is an error where an integer is needed, whatever it is when the program runs. That
+  is a place of `conv.where.1` or `conv.where.2` with an integer type, an argument of a built-in that takes an integer, an
+  operand of `\`, `MOD`, `AND`, `OR`, `XOR`, `EQV`, `IMP` and `NOT`, the number of `ON … GOTO` and an exit code. A number written in the program, or a constant, that is whole is
+  allowed. `READ` and `INPUT` round the number they read to the nearest whole one, and a half to the even one.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\frontend\next_fractions_errors; tests\frontend\next_numbers_errors; tests\frontend\next_bits_errors -->
+- `conv.num.3` A whole number that the integer type does not hold raises error 6, and nothing is stored.
+  `_CAST` gives the lowest bits, as many as the type has, and raises no error.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\whole.bas; crates\driver\tests\it\numbers\generated_stores.bas -->
+- `conv.num.6` A number written in the program that the integer type does not hold is an error where it is stored: `i = 70000`
+  with `i` an `INTEGER`. A computed one, `i = 300 * 300`, raises error 6 when it runs.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\frontend\next_numbers_errors; crates\driver\tests\it\numbers\whole.bas -->
+- `conv.num.7` The value of `_RGB32`, `_RGBA32`, `_HSB32` or `_HSBA32`, and a color's name that `$COLOR:32` gives, is an error
+  where it is stored in a signed type of 32 bits or fewer. An `_UNSIGNED LONG` holds it.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\frontend\next_numbers_errors -->
+- `conv.num.4` A value stored in a floating-point type is the nearest one that the type has, and of two equally near the
+  one whose last bit is 0. A value beyond the type's range raises error 6, and nothing is stored. A number written in the
+  program that is beyond it is an error.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: tests\differential\store\single.bas; tests\differential\store\double.bas; crates\driver\tests\it\numbers\finite.bas; tests\frontend\next_fractions_errors -->
+- `conv.num.5` `INT`, `FIX`, `_CEIL` and `_ROUND` make an `_INTEGER64` of a floating-point value, `CINT` an `INTEGER` and `CLNG` a `LONG`.
+  They round once: down, towards 0, up, and the last three to the nearest whole number, a half to the even one. A result that
+  the type does not hold raises error 6.
+  <!-- src: crates\sema\src\check\numbers.rs -->
+  <!-- test: crates\driver\tests\it\numbers\builtins.bas -->
 
 ## 6.3 Conditions
 
@@ -78,13 +78,13 @@ A condition is the expression after `IF`, `ELSEIF`, `WHILE` and `UNTIL`.
 
 ```qb64
 IF .4 THEN PRINT "true"         ' true
-IF .4 OR 0 THEN PRINT "true"    ' nothing: OR rounds .4 to 0
+IF .4 _ORELSE 0 THEN PRINT "true"  ' true
+IF .4 OR 0 THEN PRINT "true"    ' an error: OR works on bits
 ```
 
 ### Semantics
 
-- `conv.cond.1` (open: Q18) A condition is a number. It is true when it is not 0, and is not rounded first: .4 is true.
-  <!-- open: Q18 -->
+- `conv.cond.1` A condition is a number. It is true when it is not 0, and is not rounded first: .4 is true.
   <!-- src: language/control-flow "IF" -->
   <!-- test: tests\corpus\slice\s13_if; tests\frontend\blocks_typed_if -->
 - `conv.cond.2` A condition of any other type is an error: a string, an enum, a record, a list.
@@ -141,7 +141,7 @@ PRINT $"{n} of {n * 2}"     ' 5 of 10
 - `conv.text.2` An enum's value stands as `PRINT` writes it: its member's name. A value of any other type in braces is
   an error: a record, a list, a map.
   <!-- src: language/string-interpolation "The text of a value in an interpolated string" -->
-  <!-- test: verification\v95_d1_interp_enum; tests\frontend\interpolation_errors -->
+  <!-- test: verification\v95_d1_interp_enum; tests\frontend\interpolation_errors; crates\driver\tests\it\numbers\features.bas -->
 - `conv.text.3` The expressions are evaluated from left to right, and each value's text is taken before the next
   expression is evaluated.
   <!-- src: language/string-interpolation "An interpolated string is a value" -->

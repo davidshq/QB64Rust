@@ -1,8 +1,11 @@
 # 74. An MCP server for QB64Rust: `qb64rust mcp`
 
-**Status:** open until the user answers §9. Written by Claude on 2026-12-21, at the user's request: "write a
-study on a qb64rust MCP server, make sure to reference these". "These" are the three MCP servers for QB64pe compared
-in the same conversation, which §3 covers.
+**Status:** the server is built only when someone asks (user, 2026-12-29). The skill `skills\qb64rust` and the command
+line serve every assistant that has a terminal. Two commands are to take the place of what else the server would give:
+one saves a program's screen, one prints a word's page (`docs\todo\someday\tools.md`, group `ai-agents`). The design
+below is for the day the server is wanted. Written by Claude on 2026-12-21, at the user's request: "write a study on
+a qb64rust MCP server, make sure to reference these". "These" are the three MCP servers for QB64pe compared in
+the same conversation, which §3 covers.
 
 All the recommendations and judgments here are Claude's. The user's rulings this study rests on:
 
@@ -10,11 +13,11 @@ All the recommendations and judgments here are Claude's. The user's rulings this
 - New tools are not held to QB64pe compatibility (`AGENTS.md` working rule 20, 2026-12-08).
 
 The idea was first written down in `studies\archive\44` §3.5 (a `qb64rust mcp` command next to `qb64rust lsp`). It
-is a row of `docs\todo\someday\tools.md`, P4, marked as Claude's.
+is a row of `docs\todo\someday\tools.md`, on demand.
 
 ## 1. Short answer
 
-- **Build it, as a subcommand of the compiler, `qb64rust mcp`, the way Go's `gopls mcp` is a subcommand of its
+- **If it is built, it is a subcommand of the compiler, `qb64rust mcp`, the way Go's `gopls mcp` is a subcommand of its
   language server** (§4). It speaks the Model Context Protocol over stdin and stdout, so Claude Code, Copilot,
   Cursor and the other MCP clients can start it.
 - **What sets it apart from the three QB64pe servers:** they guess at the language from outside, with regular
@@ -26,8 +29,8 @@ is a row of `docs\todo\someday\tools.md`, P4, marked as Claude's.
   for this reason. A second step adds `screen`, which shows what a program drew, and `test`.
 - **Nearly all of it exists already** (§5). The new code is the protocol loop, the tool table and a way to run a
   program under a time limit. That is a mechanism, so it is an OpenSpec change (working rule 11).
-- **One question needs the user before anything else** (§9 Q2): the server would send the reference's pages from
-  inside the binary. The ruling of 2026-12-01 says "there is no offline help", and this may fall under it.
+- **The server sends the reference's pages from inside the binary** (user, 2026-12-29; §9 Q2). The editor's help
+  still links to the website, as ruled on 2026-12-01.
 
 ## 2. What the Model Context Protocol is
 
@@ -201,7 +204,7 @@ hook shipped with the compiler (§7.4), and a PNG writer in Rust.
   driver. It could even reuse the same `Hooks`, plus one for building and one for running.
 - The command `qb64rust mcp` in `crates\driver\src\main.rs`, next to `lsp` and `dap`.
 - The reference pages compiled into the crate by `reference.py render`. `help_table.rs` already holds their first
-  sentences this way (only if §9 Q2 allows it).
+  sentences this way.
 
 ### 7.2 The protocol by hand, not with an SDK
 
@@ -274,24 +277,18 @@ them. The topic is how a model uses the tools, which none of the five covers.
   context in every session. Return structured JSON and the same as text, as the 2025-06-18 specification advises.
   Text pages of the screen as text, not images, are a real advantage. Never shorten a reference page.
 
-**The panel's recommendation:** an OpenSpec change for the first step (§6.1, §6.3, §7.1 to §7.3, §7.5), after the
-user answers Q2. `screen` and `test` come as a second change.
+**The panel's recommendation, if the server is built:** an OpenSpec change for the first step (§6.1, §6.3, §7.1 to
+§7.3, §7.5). `screen` and `test` come as a second change.
 
 ## 9. Questions for the user
 
-1. **Build `qb64rust mcp`, and when?** It is P4 in `someday\tools.md`. *Panel:* yes, as an OpenSpec change. It
-   follows no other change and could go before or after the open work on `next`.
-2. **May the server send the reference's pages from inside the binary?** The ruling of 2026-12-01 (user) says
-   "there is no offline help": F1 links to the website. That ruling was about the editor. A model reading pages
-   from the binary is a kind of offline help. The other way is links to the website only, which the model then
-   fetches. *Panel:* from the binary. The pages then match the compiler's version exactly and work without the
-   network. They add about 1.3 MB before compression to a binary of about 10 MB. The language server already
-   embeds each page's first sentence.
-3. **`run` in the first step, and `screen` in the second?** `run` starts programs on the user's machine (with the
-   client's permission, a time limit and no network programs). `screen` also needs the screen-state hook moved
-   into libqb (§7.4). *Panel:* yes to both, in that order.
-4. **Tell grymmjack?** His notes ask for a linter built on a compiler's own name resolution. That is outward
-   facing, so it is only for the user to decide. *Panel:* after the first step is released, not before.
+1. Answered (user, 2026-12-29): `qb64rust mcp` is built when someone asks for it, as an OpenSpec change.
+2. Answered (user, 2026-12-29): the server sends the reference's pages from inside the binary, so they match the
+   compiler's version and work without the network. They are about 1.3 MB, or 0.35 MB compressed. This is for the
+   server only: F1 and the hover in the editor still link to the website (user, 2026-12-01).
+3. Answered (user, 2026-12-29): if the server is built, `run` is in the first step and `screen` in the second. `run`
+   has a time limit and refuses network programs. `screen` also needs the screen-state hook moved into libqb (§7.4).
+4. Dropped (user, 2026-12-29): whether to tell grymmjack about the server. It comes up again only if it is built.
 
 ## Sources
 

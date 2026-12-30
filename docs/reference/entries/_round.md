@@ -30,6 +30,10 @@ An `_INTEGER64`.
 A value beyond the `_INTEGER64` range, such as `_ROUND(1E30)`, gives -9223372036854775808, with no error.
 <!-- src: verification\v20_f_math_edges -->
 
+In the edition `next`, `_ROUND` raises error 6 for a value that an `_INTEGER64` does not hold
+([Numbers in the edition next](../chapters/numeric-semantics.md#numbers-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\numbers\builtins.bas -->
+
 ## Errors
 
 - A string as the argument is a compile error.

@@ -49,12 +49,23 @@ When a stop is not reported while a step is under way:
 
 `lldb-dap` names the breakpoints of a stop by id. If an older one gives no id for a data breakpoint, each data
 breakpoint with a condition is judged by its value, unless one without a condition is set. Then the stop is reported.
+Version 20, which Ubuntu has, also gives no id in its answer when the breakpoint is set (measured on 2026-12-29). The
+adapter then keeps the condition under a number of its own.
 
 ### D5. Pause
 
 A program on such a line is stopped much of the time. `lldb-dap` does nothing with a pause that comes then, or refuses
 it. So once a pause has been asked for, the next stop is reported as the pause, whether the condition holds or not.
 Without this, 3 of 6 pauses never stopped the program. With it, 20 of 20 did (Windows, 2026-12-26).
+
+On Linux a pause is a signal to one thread, while the program's thread may be at such a line. `lldb-dap` then sends
+an event for each. Once the client has been told of a halt, another event of the same halt does not resume the
+program.
+
+On macOS the second event is a `step`, when the pause comes while `lldb` takes the program past the breakpoint. The
+program then stands one instruction after it, to which `clang` gave line 0, so the pause showed no BASIC line. A debug
+build for macOS therefore has `-fno-global-isel`, with which such an instruction has its line (measured on
+2026-12-29).
 
 ### D6. Function breakpoints are left as they are
 

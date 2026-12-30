@@ -118,7 +118,7 @@ END FUNCTION
 FUNCTION Bytes$ (v AS LONG, nb AS LONG)
     DIM u AS _UNSIGNED LONG, i AS LONG, r AS STRING
     IF nb = 0 THEN ERROR 5: EXIT FUNCTION
-    u = v
+    u = _CAST(_UNSIGNED LONG, v)
     FOR i = 1 TO nb
         r = r + CHR$(u AND 255)
         u = u \ 256

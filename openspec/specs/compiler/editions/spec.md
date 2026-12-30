@@ -84,8 +84,8 @@ files that the compiler adds to a program SHALL NOT be held to them.
   `name = DEFINED`, `name = UNDEFINED` and `name <> UNDEFINED`, the word after a comparison, and `WASM` SHALL need
   no value.
 - A variable, array, parameter or FUNCTION declared without a type: with neither an `AS` clause (`RETURNS` for a
-  FUNCTION) nor a suffix on its name. `REDIM` and `COMMON` of a name that a declaration above typed with `AS`
-  SHALL be accepted.
+  FUNCTION) nor a suffix on its name. `REDIM` of an array that a declaration above typed SHALL be
+  accepted, and so SHALL `COMMON` of a name typed with `AS`.
 - `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFDBL`, `DEFSTR` and `_DEFINE`.
 - A `GOTO`, an `ON … GOTO` or a line number after `THEN` or `ELSE` whose target stands in a block that the jump is not
   in. Each part of an `IF` and each `CASE` is a block. A jump out of a block SHALL be accepted. `RUN label` whose
@@ -97,6 +97,13 @@ files that the compiler adds to a program SHALL NOT be held to them.
   (`verification\v100_a1`).
 - A SUB and a FUNCTION of one name, a library's procedures among them.
 - The argument of an event's SUB without parentheses, `ON TIMER(1) Tick 3`.
+- `'$DYNAMIC` and `'$STATIC`, `REDIM SHARED`, and a `REDIM` that declares an array or a scalar (spec
+  `language/arrays-and-types`, "REDIM in the edition next"): the `DIM` says what an array is.
+- `DIM SHARED` and `COMMON` in a block (spec `language/control-flow`, "What a block is for a declaration"): the
+  procedures below would see a variable that the main module does not.
+- A value that may be a fraction where a whole number is needed, a fraction as an operand of `AND`, `OR`, `XOR`, `NOT`, `EQV`
+  or `IMP`, a written number that does not fit, and a 32-bit color in a `LONG` (spec `language/numeric-semantics`).
+- A `-` before a string, which `"a" + - -"b"` has (the same spec).
 
 After such an error the check SHALL go on as if the form were accepted, so that one line gives no errors further
 down.
@@ -145,15 +152,30 @@ down.
 - **WHEN** a program with each of these forms is built in the edition `qb64pe`
 - **THEN** none of these errors is given
 
+#### Scenario: A metacommand for arrays
+- **WHEN** a program of `next` holds the comment `'$DYNAMIC`
+- **THEN** the compile fails at that line, and the error says to declare a resizable array with `DIM name() AS` and a
+  type
+
+#### Scenario: DIM SHARED in a block
+- **WHEN** an `IF` of the main module holds `DIM SHARED total AS LONG`
+- **THEN** the compile fails at that `DIM`
+
+#### Scenario: A fraction for a LONG
+- **WHEN** `n` is a `LONG` and a line of `next` is `n = 7 / 2`
+- **THEN** the compile fails at `7 / 2`
+
 ### Requirement: Forms only the next edition allows
-In the edition `next`, two forms that QB64pe refuses and no language extension covers SHALL be accepted (Q20 and
-Q31 of the language specification; user, 2026-12-18). No key of the settings file and no option SHALL turn them on in
+In the edition `next`, three forms that QB64pe refuses and no language extension covers SHALL be accepted (Q1, Q20
+and Q31 of the language specification; user, 2026-12-18). No key of the settings file and no option SHALL turn them on in
 the edition `qb64pe`, where each SHALL keep its error.
 
 - A parameter whose `TYPE` block stands below its SUB or FUNCTION, in the file or in another procedure. The
   parameter of a `DECLARE LIBRARY` block SHALL keep its rule.
-- `_ANDALSO`, `_ORELSE` and `_NEGATE` in a `CONST`. Each SHALL give -1 or 0, as in a statement: an operand counts as a
-  whole number, a fraction rounded half to even. Both operands SHALL be evaluated.
+- `_ANDALSO`, `_ORELSE` and `_NEGATE` in a `CONST`. Each SHALL give -1 or 0, as in a statement: an operand is true when
+  it is not 0, a fraction too. Both operands SHALL be evaluated.
+- A `+` before any operand that is a number (spec `language/numeric-semantics`, "Signs before a value in the edition
+  next").
 
 The other forms of these rulings come with the extensions that `next` turns on: a value in a `STATIC` and a type
 after a `CONST`'s name with `DIMINIT` (spec `language/arrays-and-types`, `language/constants`), an enum's value in
@@ -167,7 +189,47 @@ targets with `RETURNVALUE` and `CALLPARENS` (spec `language/procedures`).
 
 #### Scenario: The logical words in a CONST
 - **WHEN** a program of the edition `next` holds `CONST a = 1 _ANDALSO 2, b = 0 _ORELSE 0, c = _NEGATE 0.4`
-- **THEN** `a` is -1, `b` 0 and `c` -1; in the edition `qb64pe` the line is an error marked "not supported yet"
+- **THEN** `a` is -1, `b` 0 and `c` 0; in the edition `qb64pe` the line is an error marked "not supported yet"
+
+#### Scenario: A plus sign
+- **WHEN** a program of the edition `next` holds `PRINT +5`
+- **THEN** it compiles; in the edition `qb64pe` the line is an error
+
+### Requirement: An error that nothing takes in the next edition
+In the edition `next`, an error that no `TRY` block takes SHALL end the program with the exit code 1, after the open `FINALLY`
+parts have run (spec `language/try-blocks`). The program SHALL show its report and SHALL NOT ask whether to go on (user,
+2026-12-26): a message box SHALL have only an "OK", and `QB64PE_NOPROMPT=continue` SHALL work as `QB64PE_NOPROMPT=y`. No setting
+SHALL change this. The edition `qb64pe` SHALL keep the question.
+
+#### Scenario: The setting that goes on
+- **WHEN** a program of `next` stores into `a(9)` of an array of 3 on line 5, a `PRINT` stands on line 6, and it runs with
+  `QB64PE_NOPROMPT=continue`
+- **THEN** the `PRINT` does not run, and the exit code is 1
+
+#### Scenario: The message box
+- **WHEN** the same program has a window and runs without `QB64PE_NOPROMPT`
+- **THEN** its message box has an "OK" and no "Continue?", and the program ends after it
+
+#### Scenario: The edition qb64pe goes on
+- **WHEN** the program of the first scenario is built in the edition `qb64pe` and runs with `QB64PE_NOPROMPT=continue`
+- **THEN** the `PRINT` runs
+
+### Requirement: The number in the next edition's report
+In the edition `next`, the report of an error that nothing takes SHALL give the error's text followed by its number, as
+`Subscript out of range (error 9)`. A program of the edition `qb64pe` SHALL keep QB64pe's text.
+
+#### Scenario: The text on stderr
+- **WHEN** a program of `next` stores into `a(9)` of an array of 3 on line 5, with `QB64PE_NOPROMPT=y`
+- **THEN** stderr holds `Runtime error: Line: 5 (in main module)` and `Subscript out of range (error 9)`, and the exit code
+  is 1
+
+#### Scenario: A message of the program's own
+- **WHEN** a program of `next` runs `ERROR 100, "No level file"` with no `TRY`
+- **THEN** its report shows `No level file (error 100)`
+
+#### Scenario: The edition qb64pe
+- **WHEN** the program of "The text on stderr" is built in the edition `qb64pe`
+- **THEN** its report shows `Subscript out of range` with no number
 
 ### Requirement: The qb64pe edition
 `edition = "qb64pe"` SHALL set every fix off, every extension off, the encoding code page 437 and declared

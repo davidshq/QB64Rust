@@ -206,7 +206,7 @@ the line SHALL be written as read.
 ### Requirement: Format table of the settings file
 `-y` SHALL read the `[format]` table of the first `qb64rust.toml` found in the folder of the file it formats or a
 folder above it. The table SHALL hold `auto-indent`, `indent-subs`, `auto-layout`, `one-statement-per-line`,
-`block-if` and `call-parens` (each `true` or `false`), `indent-size` (an integer from 1 to 64) and
+`block-if`, `call-parens` and `call-keyword` (each `true` or `false`), `indent-size` (an integer from 1 to 64) and
 `keyword-case` (`"camel"`, `"upper"` or `"lower"`). A key that is absent SHALL leave its setting as it was given
 otherwise.
 
@@ -393,7 +393,8 @@ and `END IF`.
 ### Requirement: The start of a rewritten line
 A line number, a label, or a SUB's name and a colon at the start of a line SHALL stay on the first output line,
 with the first statement after it, written as without the settings. A built-in statement's name and a colon
-(`CLS:`) is a statement: it SHALL get its own line, without the colon.
+(`CLS:`) is a statement: it SHALL get its own line, without the colon. So SHALL a SUB's name and a colon that
+`CallParens` writes as a call.
 
 #### Scenario: A label before two statements
 - **WHEN** `top: x = 9: b = 9` is formatted with `OneStatementPerLine`
@@ -411,6 +412,11 @@ with the first statement after it, written as without the settings. A built-in s
 #### Scenario: A built-in statement's name and a colon
 - **WHEN** `CLS: LOCATE 1, 1: PRINT "Ready"` is formatted with `OneStatementPerLine`
 - **THEN** the output is `Cls`, `Locate 1, 1` and `Print "Ready"`
+
+#### Scenario: A SUB's name and a colon with CallParens
+- **WHEN** `Refresh: n = 1` is formatted with `OneStatementPerLine` and `CallParens`, `Refresh` a SUB that no jump
+  names
+- **THEN** the output is `Refresh()` and `n = 1`, and formatting it again changes nothing
 
 ### Requirement: The comment of a rewritten line
 When a line that ends in a comment is written as two or more lines, the comment SHALL be written first, on a
@@ -624,8 +630,9 @@ keep the parentheses. In a file where it is off, a call SHALL be laid out as bef
 ### Requirement: Calls rewritten with parentheses
 `-y` SHALL take the setting `CallParens`, a boolean read as the other settings are, false by default. With it
 true, `-y` SHALL write each SUB call, and each operation statement of a list or a map, in the form `CALLPARENS`
-asks for, so that the output, compiled with `CALLPARENS` on, does what the input does. An argument that was a
-copy because it stood in parentheses SHALL get a second pair, and `-y` SHALL print one line for each such call,
+asks for, so that the output, compiled with `CALLPARENS` on, does what the input does. A call with no argument
+SHALL get empty parentheses, also where a colon follows it and it reads as a label. An argument that was a copy
+because it stood in parentheses SHALL get a second pair, and `-y` SHALL print one line for each such call,
 with its file and line.
 
 #### Scenario: A file of old calls
@@ -640,10 +647,30 @@ with its file and line.
 - **WHEN** a program with no `$EXTENSIONS` line is formatted with `-f:CallParens=true`
 - **THEN** the C++ of the output, compiled with `CALLPARENS` on, equals the C++ of the input
 
+#### Scenario: A call with no argument
+- **WHEN** `p.bas` has `SUB Refresh`, holds `CALL Refresh`, `Refresh` and `Refresh: n = 1`, and is formatted with
+  `-f:CallParens=true`
+- **THEN** the output holds `Refresh()` twice and `Refresh(): n = 1`
+
+### Requirement: Calls rewritten with CALL
+`-y` SHALL take the setting `CallKeyword`, a boolean, false by default. With it and `CallParens` true, each SUB call
+SHALL be written with `CALL` and its arguments in parentheses, whichever form it had. An operation of a list or a map
+SHALL be written without `CALL`, which it does not take.
+
+#### Scenario: Every call with CALL
+- **WHEN** `p.bas` holds `Show 3, 4`, `Refresh` and `names.Add "Ann"`, and is formatted with `-f:CallParens=true
+  -f:CallKeyword=true`
+- **THEN** the output holds `Call Show(3, 4)`, `Call Refresh()` and `names.Add("Ann")`
+
+#### Scenario: CallKeyword alone
+- **WHEN** `p.bas` is formatted with `-f:CallKeyword=true` and `CallParens` is off
+- **THEN** the output is as without the setting, and one warning says that `CallKeyword` has no effect while
+  `CallParens` is off, with the other rewrite settings that have no effect, if any, after it
+
 ### Requirement: What the CallParens rewrite leaves as it is
-The rewrite SHALL NOT change a built-in statement or a call with no argument. It SHALL read each call as the
-file's own setting reads it: in a file where `CALLPARENS` is on, a call that already has its arguments in one
-pair of parentheses is in the new form and SHALL be left as it is.
+The rewrite SHALL NOT change a built-in statement, a call on lines joined with `_`, nor any call of a program that
+has an error. It SHALL read each call as the file's own setting reads it: in a file where `CALLPARENS` is on, a call
+that already has its arguments in one pair of parentheses is in the new form and SHALL be left as it is.
 
 #### Scenario: A project already in the next edition
 - **WHEN** a project's edition is `next`, its `p.bas` holds `Show 3, 4`, its `[extensions]` table holds
@@ -655,14 +682,20 @@ pair of parentheses is in the new form and SHALL be left as it is.
   `-f:CallParens=true`
 - **THEN** the output holds `Bump(n)` twice
 
+#### Scenario: A call on two lines
+- **WHEN** `p.bas` holds `Show 3, _` and `4`, and is formatted with `-f:CallParens=true`
+- **THEN** both lines are written as read
+
 #### Scenario: A built-in statement
 - **WHEN** `p.bas` holds `LOCATE 1, 2` and `KILL f$` and is formatted with `-f:CallParens=true`
 - **THEN** both lines are written as without the setting
 
 ### Requirement: Layout of a TRY block
 In a file with `TRYCATCH` or `_TRYCATCH` on (spec `compiler/extensions`), the formatter SHALL indent the statements of
-each part of a `TRY` block one level under the `TRY` line, and SHALL write `CATCH` and `END TRY` at the `TRY` line's level.
-The words `TRY`, `CATCH` and `END TRY` SHALL follow the keyword settings, written `Try`, `Catch` and `End Try` in CamelCase.
+each part of a `TRY` block one level under the `TRY` line, and SHALL write `CATCH`, `FINALLY` and `END TRY` at the `TRY` line's
+level.
+The words `TRY`, `CATCH`, `FINALLY` and `END TRY` SHALL follow the keyword settings, written `Try`, `Catch`, `Finally`
+and `End Try` in CamelCase.
 Where `format.oneStatementPerLine` is on, a block written on one line SHALL be cut into its lines.
 
 #### Scenario: A block in a SUB
@@ -676,3 +709,7 @@ Where `format.oneStatementPerLine` is on, a block written on one line SHALL be c
 #### Scenario: A block on one line
 - **WHEN** a line is `try: error 100: catch: print err: end try`, and `format.oneStatementPerLine` is on
 - **THEN** it becomes `Try`, `    Error 100`, `Catch`, `    Print Err` and `End Try`
+
+#### Scenario: A FINALLY part
+- **WHEN** a file with `$EXTENSIONS:TRYCATCH` holds the lines `try`, `x = 1`, `finally`, `close` and `end try`
+- **THEN** they become `Try`, `    x = 1`, `Finally`, `    Close` and `End Try`

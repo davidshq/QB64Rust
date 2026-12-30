@@ -12,8 +12,8 @@ Each language extension SHALL be a feature with a fixed name. A group SHALL be a
 features. The features in this release SHALL be `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
 `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS`, `REFTYPES` and `TRYCATCH`; the one group SHALL be
 `QB64RUST`, which holds all eleven. `REFTYPES` SHALL add the words `REF`, `NEW` and `NOTHING`, so it has an underscore spelling
-(`_REFTYPES`: `_REF TYPE`, `_NEW` and `_NOTHING`). `TRYCATCH` SHALL add the words `TRY` and `CATCH`, so it has one
-too (`_TRYCATCH`: `_TRY`, `_CATCH` and `END _TRY`). A feature that is off SHALL change nothing: the file SHALL
+(`_REFTYPES`: `_REF TYPE`, `_NEW` and `_NOTHING`). `TRYCATCH` SHALL add the words `TRY`, `CATCH` and `FINALLY`, so
+it has one too (`_TRYCATCH`: `_TRY`, `_CATCH`, `_FINALLY` and `END _TRY`). A feature that is off SHALL change nothing: the file SHALL
 compile as with no switch at all.
 
 #### Scenario: Off is QB64pe's
@@ -76,7 +76,7 @@ compile as with no switch at all.
 
 #### Scenario: The underscore spelling of TRYCATCH
 - **WHEN** a file holds `$EXTENSIONS:_TRYCATCH`, then `try = 3`, then a block `_TRY`, `ERROR 100`, `_CATCH`,
-  `PRINT ERR`, `END _TRY`
+  `PRINT ERR`, `_FINALLY`, `CLOSE`, `END _TRY`
 - **THEN** the file compiles: `try` is a variable
 
 #### Scenario: The group without one feature
