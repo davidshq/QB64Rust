@@ -3636,19 +3636,15 @@ def read_by_runs(selected: list[tuple[str, Path, list[Path]]], args) -> list[str
     return sorted(p.relative_to(repo).as_posix() for p in found if p.is_relative_to(repo))
 
 
-def check_list(
-    suite: str, wanted: set[Path], root: Path, data: dict, compiler: Path
-) -> tuple[list[str], list[tuple[str, str]], int]:
-    """Judges a pass list from the results of a full run of its suite instead of running it again
-    (--check-list, studies/archive/31 item 3). Returns (the run's problems, the failures as (key, why), the
-    number passed). A problem of the run (another compiler build or runner, another root, folding,
-    a partial run, no run record) fails every program; so does a program with no result, a known
-    failure (a pass list needs a pass), any failure, or an input changed after the run started. A
-    program the pass cache served passed with the same build inputs and expected files, so it counts
-    as passed (OpenSpec change merge-pass-cache, design D4)."""
+def run_record_problems(
+    suite: str, root: Path, data: dict, compiler: Path
+) -> tuple[dict, list[str]]:
+    """The run record of a suite's results, and why it cannot stand for a full run of the suite now: no record of
+    this runner (the record is then {}), a partial run, another root, another compiler build or runner. The checks
+    that check_list and rejudge share."""
     run = data.get("run")
     if not isinstance(run, dict) or run.get("version") != RUN_RECORD_VERSION:
-        return ["the results hold no run record of this runner: run the suite again"], [], 0
+        return {}, ["the results hold no run record of this runner: run the suite again"]
     problems = []
     if run.get("suite") != suite or run.get("selection"):
         problems.append(
@@ -3662,6 +3658,22 @@ def check_list(
         problems.append("the results are from another build of the compiler")
     if run.get("runner_sha256") != file_sha256(Path(__file__).resolve()):
         problems.append("the runner has changed since the run")
+    return run, problems
+
+
+def check_list(
+    suite: str, wanted: set[Path], root: Path, data: dict, compiler: Path
+) -> tuple[list[str], list[tuple[str, str]], int]:
+    """Judges a pass list from the results of a full run of its suite instead of running it again
+    (--check-list, studies/archive/31 item 3). Returns (the run's problems, the failures as (key, why), the
+    number passed). A problem of the run (another compiler build or runner, another root, folding,
+    a partial run, no run record) fails every program; so does a program with no result, a known
+    failure (a pass list needs a pass), any failure, or an input changed after the run started. A
+    program the pass cache served passed with the same build inputs and expected files, so it counts
+    as passed (OpenSpec change merge-pass-cache, design D4)."""
+    run, problems = run_record_problems(suite, root, data, compiler)
+    if not run:
+        return problems, [], 0
     if run.get("no_fold") != fold_is_off():
         problems.append(f"the run had QB64RUST_NO_FOLD={'1' if run.get('no_fold') else 'unset'}")
     # A run with --coverage stands for one (its counters change no value; the full suites at a merge
@@ -3805,22 +3817,9 @@ def rejudge(
     and the lists then make it known again or not; a program the lists now skip is skipped. Returns the problems
     that refuse it, with `data` left as it was, or [] with `data`'s results, summary and run record rewritten. A
     program added since the run is not seen: tools/check/steps.py plans a run when any file of a suite changes."""
-    run = data.get("run")
-    if not isinstance(run, dict) or run.get("version") != RUN_RECORD_VERSION:
-        return ["the results hold no run record of this runner: run the suite again"]
-    problems = []
-    if run.get("suite") != suite or run.get("selection"):
-        problems.append(
-            f"not a full run of suite {suite}: {run.get('suite')} {run.get('selection')}"
-        )
-    if run.get("roots", {}).get(suite) != repo_relative(root):
-        problems.append(
-            f"another root: {run.get('roots', {}).get(suite)}, not {repo_relative(root)}"
-        )
-    if run.get("compiler_sha256") != file_sha256(compiler):
-        problems.append("the results are from another build of the compiler")
-    if run.get("runner_sha256") != file_sha256(Path(__file__).resolve()):
-        problems.append("the runner has changed since the run")
+    run, problems = run_record_problems(suite, root, data, compiler)
+    if not run:
+        return problems
     if run.get("platform", "windows") != platform:
         problems.append(f"the run was judged for {run.get('platform', 'windows')}, not {platform}")
     if run.get("record"):

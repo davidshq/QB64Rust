@@ -49,8 +49,7 @@ The tools of study `43` that are not built:
 - **Workflow:** run a selection or a scratch file, a timing profiler on the procedure stack of `--call-trace`,
   `--watch`, a web playground (proposed in `studies\61`, not built). The editor's part of
   `[dependencies]`: completion, hover and an "add library" command (`studies\50` §6.4 step 2).
-- **Language:** default and optional parameters, procedures as values, methods on a `TYPE`. `FINALLY` in the `TRY`
-  block is decided and comes after 0.11.0 (user, `DECISIONS.md` 2026-12-26).
+- **Language:** default and optional parameters, procedures as values, methods on a `TYPE`.
 - **Portability:** ARM Linux and ARM Windows.
 
 The language items here, and in sections 4 and 5, are built as extensions behind the switch (user,

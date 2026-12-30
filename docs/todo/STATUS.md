@@ -12,9 +12,9 @@ Pull request 48 (`6ca44375`, branch `fixing-things`) is the last release merged 
 `gosub-no-return`, QB64pe's later fixes, smaller programs, and fixes for conventional memory and for files on Linux.
 The GitHub release has its six files, and the website shows it. No milestone is open.
 
-The branch in progress is `fix-more-things`. It holds the `FINALLY` part of `TRY`, the rulings on `next`
+The branch `fix-more-things` is being merged, as 0.12.0. It holds the `FINALLY` part of `TRY`, the rulings on `next`
 (evaluation order, declarations, numbers), `CHAIN` with `COMMON`, `--check`, the skill for AI agents, and fixes to
-the debugger and the language server (`CHANGELOG.md` and `vscode\CHANGELOG.md`, "Unreleased"). The workflow
+the debugger and the language server (`CHANGELOG.md` and `vscode\CHANGELOG.md`, 0.12.0). The workflow
 `rust.yml` passed on Windows, Linux and macOS at `e7429e19` (run 52793025063, 2026-12-30). No merge run has tried
 the branch yet.
 
@@ -27,7 +27,7 @@ A question left open is put again at the next merge into `main`. None is open.
 - **No merge has used the pass cache yet** (archived OpenSpec change `merge-pass-cache`, task 5.2). The runs of
   2026-12-23 and 2026-12-26 saved their caches on GitHub under their own branches. GitHub lets a run read only the
   caches of its own branch and of `main`, so the first merge run of a new branch finds none and runs every program.
-  **After the next release, make the uncached run on GitHub, on `main`** (user, 2026-12-29): about an hour and a half
+  **After 0.12.0 is released, make the uncached run on GitHub, on `main`** (user, 2026-12-29): about an hour and a half
   (`gh workflow run merge.yml --ref main -f force=true`). It saves the cache where every new branch can read it. At the
   first merge that uses it, record the times of `verification-whole` and `linux-verification`, and how many programs
   were not run. If it saves little, do not repeat it for the cache.
@@ -36,7 +36,7 @@ A question left open is put again at the next merge into `main`. None is open.
   are corrected, and the 9 programs pass by them alone; the next merge run tries them all.
 - **The precompiled headers have no size limit** (user, 2026-12-27). They took about 1.6 GB on 2026-12-30; look
   again when they pass about 3 GB (`libqb\build\*\internal\c\qbx-pch`).
-- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a5007adca`
+- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `4f65c0f32`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **Timeouts in the VM during a merge.** `libqb-unit` (120 s for a build) times out on programs that take seconds
   alone. A different set each run. The merge runs its steps one at a time, so no other step of it causes this. The
@@ -44,9 +44,6 @@ A question left open is put again at the next merge into `main`. None is open.
   §5.2): see at the next merge run in the VM whether they end. `community` checks such a program again alone.
 - **The tutorial and the cookbook are rewritten for `next`** where that fits, as a change after `guide-topics`
   (user, 2026-12-08).
-- **Just before the next merge's run: one function for the checks of a run record** in
-  `tools\legacy_tests\run_legacy_tests.py`, which writes them twice (suite, root, compiler, runner; user, 2026-12-29).
-  Not earlier: a record holds the runner's hash, so an edit of the runner makes every record on hand out of date.
 - **The editor's part of dependencies per project** (`studies\50` §6.4 step 2): completion, hover and an "add
   library" command.
 - **Then the language features, in the order of `studies\48` §5** (user, 2026-12-27): default parameters,

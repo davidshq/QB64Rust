@@ -3,7 +3,7 @@
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 0.12.0
 
 - **The editor knows the `FINALLY` part of a `TRY` block** (see the compiler's changelog): colors, hover, completion, folding
   and the formatter's layout.

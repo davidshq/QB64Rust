@@ -4,7 +4,7 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
-## Unreleased
+## 0.12.0
 
 - **A `TRY` block can have a `FINALLY` part**, which runs last, whether or not something went wrong: close a file or free an
   image there. It also runs when `RETURN`, `EXIT` or `GOTO` leaves the block. A block with a `FINALLY` part needs no `CATCH`; the

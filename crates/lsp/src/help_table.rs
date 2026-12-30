@@ -205,7 +205,7 @@ pub(crate) static PAGES: [(&str, &str); 420] = [
     ("_ufontheight", "`_UFONTHEIGHT` gives the height of a font as `_UPRINTSTRING` draws it, and `_ULINESPACING` the distance between its lines."),
     ("_unsigned", "`_UNSIGNED` before an integer type makes it hold only zero and positive numbers, twice as large: an `_UNSIGNED INTEGER` holds 0 to 65535."),
     ("_uprintstring", "`_UPRINTSTRING (x, y), text$` draws Unicode text at a pixel position."),
-    ("_uptime", "`_UPTIME` gives the seconds since the machine started."),
+    ("_uptime", "`_UPTIME` gives the seconds since the program started."),
     ("_wave", "`_WAVE voice, samples%%()` defines the shape of waveform 10 of a voice from a `_BYTE` array, for `SOUND`."),
     ("_whatismyip", "`_WHATISMYIP$`, which once asked a web service for the machine's address, is not part of the language: a call is a compile error."),
     ("_width", "`_WIDTH(handle)` gives the width of an image, and `_HEIGHT(handle)` its height: in pixels, or in characters for a text image."),

@@ -1,7 +1,7 @@
 # 77. Errors and bugs in `next`: the options, and one simple rule
 
 **Status:** option B is chosen, and its first rule is in 0.11.0 (user, 2026-12-26). `FINALLY` and the end of
-"Continue?" in `next` come after 0.11.0 (user, 2026-12-26).
+"Continue?" in `next` are in 0.12.0.
 Written by Claude on 2026-12-26. It builds on `studies\76`, which led to the `TRY` block.
 
 **Question:** what should `CATCH` take in the edition `next`, and does it need named errors, or something like Go's and

@@ -203,7 +203,7 @@ longer name a variable or a procedure, and a statement that fails stores nothing
 name sets `trycatch = "underscore"` in its `[extensions]` table.
 <!-- src: compiler/extensions "The plain spelling and the underscore spelling"; crates\driver\tests\it\tries.rs; verification\v105_a1_failing_stores; verification\v105_a2_failing_stores_off -->
 
-`FINALLY` joined `TRYCATCH` after release 0.11.0, and it is a reserved word too, with the same setting for a project that uses
+`FINALLY` joined `TRYCATCH` in release 0.12.0, and it is a reserved word too, with the same setting for a project that uses
 it as a name. Since then a program of `next` no longer asks "Continue?" at an error that nothing takes: it ends, with the exit
 code 1.
 <!-- src: crates\driver\tests\it\tries.rs -->
@@ -216,7 +216,7 @@ The forms [only `next` allows](#forms-only-next-allows) joined it in release 0.1
 no project changes.
 <!-- src: compiler/editions "Forms only the next edition allows" -->
 
-The [order of evaluation](evaluation-order.md) of `next` came after release 0.11.0: from left to right, each part once,
+The [order of evaluation](evaluation-order.md) of `next` came in release 0.12.0: from left to right, each part once,
 the store last. It changes only a program in which a FUNCTION called in a statement changes a variable of that statement, or
 in which two FUNCTIONs called in one statement depend on each other. No setting turns it off.
 <!-- src: crates\driver\tests\it\source_order.rs -->
@@ -226,11 +226,11 @@ variable, so in `SELECT EVERYCASE` a body that changes the variable no longer le
 as an `IF` does: with an `INTEGER` of 2, `CASE 1.6` no longer matches, and `CASE IS > 1.6` does.
 <!-- src: crates\driver\tests\it\source_order.rs -->
 
-A variable that a [`DIM`](../entries/dim.md) declares in a block became known only in that block after release 0.11.0,
+A variable that a [`DIM`](../entries/dim.md) declares in a block became known only in that block in release 0.12.0,
 and this breaks programs that use one below it. The message names the block and its line. Move the `DIM` above the block.
 <!-- src: tests\frontend\next_blocks_errors.bas -->
 
-Two more changes after release 0.11.0 break programs. A `DIM` that runs again, as in a loop, now gives its variables their
+Two more changes in release 0.12.0 break programs. A `DIM` that runs again, as in a loop, now gives its variables their
 first values again: declare a variable that keeps its value above the loop. And the `DIM` now says whether an array can be
 resized: declare one that a `REDIM` resizes with `DIM a() AS LONG`
 ([Arrays in the edition next](arrays-and-types.md#arrays-in-the-edition-next)). `DIM a() AS LONG` declared a number `a`
@@ -241,7 +241,7 @@ After the last pass of a [`FOR EACH`](../entries/enum.md) over an enum, the vari
 it held the last member again.
 <!-- src: crates\driver\tests\it\declarations.rs -->
 
-[Numbers](numeric-semantics.md#numbers-in-the-edition-next) changed after release 0.11.0, and this breaks programs. A whole
+[Numbers](numeric-semantics.md#numbers-in-the-edition-next) changed in release 0.12.0, and this breaks programs. A whole
 number that does not fit raises error 6 where it lost its high bits before: use a wider type, or `_CAST` where the low bits
 are wanted. A 32-bit color needs an `_UNSIGNED LONG`. `&HFFFF` is 65535. `s = 2.1` stays true for a SINGLE set to 2.1, but a
 SINGLE beside a DOUBLE now compares and computes in DOUBLE. A value that may be a fraction needs `\`, `CLNG`, `INT` or `FIX`
