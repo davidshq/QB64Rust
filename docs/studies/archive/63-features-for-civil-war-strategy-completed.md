@@ -18,6 +18,17 @@ nothing copied) has `Var`, which takes its type from the value; `For … As data
 the loop; `Return expression`, "roughly equivalent to the `Function = expression : Exit Function` idiom"; and the
 operator `+=`.
 
+## What the game took up
+
+| Feature | Before, at `569e8a3` | The game's commit, 2026-12-30 unless dated |
+|---|---|---|
+| A newer QB64Rust for the build on GitHub | v0.6.0, without `OPASSIGN`, `DIMINIT` and `RETURNVALUE` | `7c6bd5e`, v0.11.0, 2026-12-29 |
+| `+=`, `-=`, `*=` | 244 lines in the long form | `c36aa0c` |
+| Declare in the `FOR` line | 202 `DIM` lines of a loop counter | `4795f35` |
+| Declare with a value | 851 local `DIM` lines; 55 procedures opened with five or more, `load_game` with 19 | `27d21fe` |
+| Several results, in `rules\` | 80 SUBs that store into a parameter | `0ea463f` |
+| `RETURN value` for an early result | 27 assignments followed at once by `EXIT FUNCTION` | `2d9a50c` |
+
 ## Nested `IF`s in the game
 
 54 places had an `IF` directly inside an `IF`; in 29 of them the outer one held nothing else, and neither had an

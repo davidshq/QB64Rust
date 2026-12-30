@@ -1,6 +1,6 @@
 # Status and next steps
 
-Updated 2026-12-26, after release 0.11.0.
+Updated 2026-12-30.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
@@ -12,7 +12,11 @@ Pull request 48 (`6ca44375`, branch `fixing-things`) is the last release merged 
 `gosub-no-return`, QB64pe's later fixes, smaller programs, and fixes for conventional memory and for files on Linux.
 The GitHub release has its six files, and the website shows it. No milestone is open.
 
-The branch in progress is `fix-more-things`.
+The branch in progress is `fix-more-things`. It holds the `FINALLY` part of `TRY`, the rulings on `next`
+(evaluation order, declarations, numbers), `CHAIN` with `COMMON`, `--check`, the skill for AI agents, and fixes to
+the debugger and the language server (`CHANGELOG.md` and `vscode\CHANGELOG.md`, "Unreleased"). The workflow
+`rust.yml` passed on Windows, Linux and macOS at `e7429e19` (run 52793025063, 2026-12-30). No merge run has tried
+the branch yet.
 
 ## Waiting on the user
 
@@ -30,7 +34,7 @@ A question left open is put again at the next merge into `main`. None is open.
 - **No merge run on GitHub's runners has passed yet** (OpenSpec change `merge-on-github`, task 6.1). The run for
   0.11.0 failed 4 steps on 9 programs whose recorded output was older than a change made on purpose. The recordings
   are corrected, and the 9 programs pass by them alone; the next merge run tries them all.
-- **The precompiled headers have no size limit** (user, 2026-12-27). They took about 1.5 GB on that day; look
+- **The precompiled headers have no size limit** (user, 2026-12-27). They took about 1.6 GB on 2026-12-30; look
   again when they pass about 3 GB (`libqb\build\*\internal\c\qbx-pch`).
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a5007adca`
   (`docs\todo\UPSTREAM-REVIEW.md`).
@@ -38,8 +42,6 @@ A question left open is put again at the next merge into `main`. None is open.
   alone. A different set each run. The merge runs its steps one at a time, so no other step of it causes this. The
   likely cause was Microsoft Defender's scanning in the VM, which skips our folders since 2026-12-16 (`studies\66`
   §5.2): see at the next merge run in the VM whether they end. `community` checks such a program again alone.
-- **The website's branch `earlier-docs`**, which keeps a copy of the documentation of release 0.5.0
-  (`DECISIONS.md` 2026-12-08), is pushed but not merged into the website's `main`.
 - **The tutorial and the cookbook are rewritten for `next`** where that fits, as a change after `guide-topics`
   (user, 2026-12-08).
 - **Just before the next merge's run: one function for the checks of a run record** in
